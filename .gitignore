@@ -6,4 +6,6 @@ data/
 .env.*
 coverage/
 .vite/
+tests/e2e/.results/
+playwright-report/
 *.tsbuildinfo

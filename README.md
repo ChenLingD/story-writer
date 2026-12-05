@@ -2,7 +2,7 @@
 
 本地运行的 AI 故事写作 harness：对话 + 按章节的 artifact 面板，结构化管理设定、大纲、版本与分支。
 
-当前阶段：**M0 完成 → M1 核心写作闭环**
+当前阶段：**M1 核心写作闭环完成，待用户用真实模型验收 → 下一步 M2 设定集与上下文**
 
 ## 运行
 
@@ -11,7 +11,8 @@
 ```bash
 npm install
 npm run dev        # 后端 http://127.0.0.1:8787 + 前端 http://127.0.0.1:5173
-npm test           # 单元测试
+npm test           # 单元 + 集成测试
+npm run test:e2e   # 浏览器端到端测试（首次需 npx playwright install chromium）
 npm run lint       # ESLint + TypeScript 类型检查
 ```
 

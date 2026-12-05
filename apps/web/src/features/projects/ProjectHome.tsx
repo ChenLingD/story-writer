@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ProjectDTO, WritingPace } from '@sw/shared';
+import { del, post } from '../../api.ts';
+import { Button, Dialog, Field, Input, Textarea, cx } from '../../components/ui.tsx';
+import { PACES } from '../../labels.ts';
+import { qk, useProjects, useProviders } from '../../queries.ts';
+import { useUI } from '../../store.ts';
+
+export function ProjectHome() {
+  const { data: projects = [], isLoading } = useProjects();
+  const { data: providers = [] } = useProviders();
+  const setProject = useUI((s) => s.setProject);
+  const setSettingsOpen = useUI((s) => s.setSettingsOpen);
+  const [creating, setCreating] = useState(false);
+  const qc = useQueryClient();
+  const remove = useMutation({
+    mutationFn: (id: string) => del(`/projects/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.projects }),
+  });
+
+  return (
+    <div className="mx-auto max-w-4xl px-6 py-12">
+      <header className="mb-8 flex items-center gap-3">
+        <h1 className="text-2xl font-semibold">Story Writer</h1>
+        <Button variant="ghost" className="ml-auto" onClick={() => setSettingsOpen(true)}>
+          ⚙ 设置
+        </Button>
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          + 新建项目
+        </Button>
+      </header>
+
+      {providers.length === 0 && (
+        <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
+          还没有配置模型服务。
+          <button className="ml-1 underline" onClick={() => setSettingsOpen(true)}>
+            去设置里添加 DeepSeek 等模型
+          </button>
+        </div>
+      )}
+
+      {isLoading ? (
+        <p className="text-stone-500">加载中…</p>
+      ) : projects.length === 0 ? (
+        <p className="text-stone-500">还没有项目。点击右上角"新建项目"开始。</p>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {projects.map((p) => (
+            <li
+              key={p.id}
+              className="group cursor-pointer rounded-xl border border-stone-200 bg-white p-4 hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900"
+              onClick={() => setProject(p.id)}
+            >
+              <div className="flex items-start">
+                <h2 className="font-medium">{p.title}</h2>
+                <button
+                  className="ml-auto text-xs text-stone-400 opacity-0 group-hover:opacity-100 hover:text-red-600"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (confirm(`删除项目《${p.title}》？此操作不可撤销。`)) remove.mutate(p.id);
+                  }}
+                >
+                  删除
+                </button>
+              </div>
+              {p.description && <p className="mt-1 line-clamp-2 text-sm text-stone-500">{p.description}</p>}
+              <p className="mt-3 text-xs text-stone-400">更新于 {new Date(p.updated_at).toLocaleString()}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <NewProjectDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        onCreated={(p) => {
+          setCreating(false);
+          setProject(p.id);
+        }}
+      />
+    </div>
+  );
+}
+
+function NewProjectDialog({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (p: ProjectDTO) => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [pace, setPace] = useState<WritingPace>('planned');
+  const qc = useQueryClient();
+  const create = useMutation({
+    mutationFn: () => post<ProjectDTO>('/projects', { title, description, default_pace: pace }),
+    onSuccess: (p) => {
+      void qc.invalidateQueries({ queryKey: qk.projects });
+      setTitle('');
+      setDescription('');
+      setPace('planned');
+      onCreated(p);
+    },
+  });
+
+  return (
+    <Dialog open={open} onClose={onClose} title="新建项目">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim()) create.mutate();
+        }}
+      >
+        <Field label="书名">
+          <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例如：雨夜旧宅" />
+        </Field>
+        <Field label="简介（可选）">
+          <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-medium text-stone-600 dark:text-stone-400">默认写作节奏（每章也可单独切换）</legend>
+          {PACES.map((p) => (
+            <label
+              key={p.value}
+              className={cx(
+                'flex cursor-pointer gap-2 rounded-md border p-2 text-sm',
+                pace === p.value ? 'border-stone-800 dark:border-stone-200' : 'border-stone-200 dark:border-stone-800',
+                !p.available && 'cursor-not-allowed opacity-50',
+              )}
+            >
+              <input
+                type="radio"
+                name="pace"
+                disabled={!p.available}
+                checked={pace === p.value}
+                onChange={() => setPace(p.value)}
+              />
+              <span>
+                <span className="font-medium">{p.label}</span>
+                <span className="block text-xs text-stone-500">{p.desc}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {create.error && <p className="text-sm text-red-600">{create.error.message}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>
+            取消
+          </Button>
+          <Button type="submit" variant="primary" disabled={!title.trim() || create.isPending}>
+            创建
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
