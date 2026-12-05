@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   BeatPlanDTO,
+  BibleEntryDTO,
+  ChapterSummaryDTO,
+  StyleGuide,
   ChapterDTO,
   ChapterVersionDTO,
   ConversationDTO,
@@ -26,24 +29,39 @@ export const qk = {
   providers: ['providers'] as const,
   routes: ['routes'] as const,
   prompts: ['prompts'] as const,
+  bible: (id: string) => ['bible', id] as const,
+  style: (id: string) => ['style', id] as const,
+  summary: (pid: string, cid: string) => ['summary', pid, cid] as const,
 };
 
-export const useProjects = () => useQuery({ queryKey: qk.projects, queryFn: () => get<ProjectDTO[]>('/projects') });
+export const useProjects = () =>
+  useQuery({ queryKey: qk.projects, queryFn: () => get<ProjectDTO[]>('/projects') });
 export const useProject = (id: string) =>
   useQuery({ queryKey: qk.project(id), queryFn: () => get<ProjectDTO>(`/projects/${id}`) });
 export const useChapters = (id: string) =>
-  useQuery({ queryKey: qk.chapters(id), queryFn: () => get<ChapterDTO[]>(`/projects/${id}/chapters`) });
+  useQuery({
+    queryKey: qk.chapters(id),
+    queryFn: () => get<ChapterDTO[]>(`/projects/${id}/chapters`),
+  });
 export const useOutline = (id: string) =>
   useQuery({ queryKey: qk.outline(id), queryFn: () => get<OutlineDTO>(`/projects/${id}/outline`) });
 export const useConversation = (id: string) =>
-  useQuery({ queryKey: qk.conversation(id), queryFn: () => get<ConversationDTO>(`/projects/${id}/conversation`) });
-export const useProviders = () => useQuery({ queryKey: qk.providers, queryFn: () => get<ProviderDTO[]>('/providers') });
-export const useRoutes = () => useQuery({ queryKey: qk.routes, queryFn: () => get<TaskRouteDTO[]>('/task-routes') });
+  useQuery({
+    queryKey: qk.conversation(id),
+    queryFn: () => get<ConversationDTO>(`/projects/${id}/conversation`),
+  });
+export const useProviders = () =>
+  useQuery({ queryKey: qk.providers, queryFn: () => get<ProviderDTO[]>('/providers') });
+export const useRoutes = () =>
+  useQuery({ queryKey: qk.routes, queryFn: () => get<TaskRouteDTO[]>('/task-routes') });
 
 export const useContent = (pid: string, cid: string | null) =>
   useQuery({
     queryKey: qk.content(pid, cid ?? ''),
-    queryFn: () => get<ChapterVersionDTO | { id: null; content: string }>(`/projects/${pid}/chapters/${cid}/content`),
+    queryFn: () =>
+      get<ChapterVersionDTO | { id: null; content: string }>(
+        `/projects/${pid}/chapters/${cid}/content`,
+      ),
     enabled: !!cid,
   });
 
@@ -77,7 +95,13 @@ export function useTurn(projectId: string) {
     if (!conv) return;
     const abort = new AbortController();
     setError(null);
-    setStreaming({ assistantId: null, mode: req.mode, chapterId: req.chapter_id ?? null, text: '', abort });
+    setStreaming({
+      assistantId: null,
+      mode: req.mode,
+      chapterId: req.chapter_id ?? null,
+      text: '',
+      abort,
+    });
 
     // 先把用户消息乐观地显示出来
     if (!req.regenerate && req.input) {
@@ -108,7 +132,9 @@ export function useTurn(projectId: string) {
       );
     } else if (req.regenerate && req.parent_id) {
       qc.setQueryData<ConversationDTO>(qk.conversation(projectId), (c) =>
-        c ? { ...c, path: c.path.slice(0, c.path.findIndex((m) => m.id === req.parent_id) + 1) } : c,
+        c
+          ? { ...c, path: c.path.slice(0, c.path.findIndex((m) => m.id === req.parent_id) + 1) }
+          : c,
       );
     }
 
@@ -117,8 +143,11 @@ export function useTurn(projectId: string) {
         projectId,
         { ...req, conversation_id: conv.id },
         (e) => {
-          if (e.type === 'start') setStreaming((s) => (s ? { ...s, assistantId: e.assistant_message_id } : s));
-          else if (e.type === 'delta') setStreaming((s) => (s ? { ...s, text: s.text + e.text } : s));
+          if (e.type === 'start')
+            setStreaming((s) => (s ? { ...s, assistantId: e.assistant_message_id } : s));
+          else if (e.type === 'delta')
+            setStreaming((s) => (s ? { ...s, text: s.text + e.text, status: undefined } : s));
+          else if (e.type === 'status') setStreaming((s) => (s ? { ...s, status: e.text } : s));
           else if (e.type === 'error') setError(e.error);
         },
         abort.signal,
@@ -132,7 +161,22 @@ export function useTurn(projectId: string) {
         qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['content', projectId] }) : null,
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['versions', projectId] }) : null,
+        qc.invalidateQueries({ queryKey: ['summary', projectId] }),
       ]);
     }
   };
 }
+
+export const useBible = (pid: string) =>
+  useQuery({
+    queryKey: qk.bible(pid),
+    queryFn: () => get<BibleEntryDTO[]>(`/projects/${pid}/bible`),
+  });
+export const useStyle = (pid: string) =>
+  useQuery({ queryKey: qk.style(pid), queryFn: () => get<StyleGuide>(`/projects/${pid}/style`) });
+export const useSummary = (pid: string, cid: string | null) =>
+  useQuery({
+    queryKey: qk.summary(pid, cid ?? ''),
+    queryFn: () => get<ChapterSummaryDTO | null>(`/projects/${pid}/chapters/${cid}/summary`),
+    enabled: !!cid,
+  });

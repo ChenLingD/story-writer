@@ -5,7 +5,8 @@
  * - 智能引号 / 全角引号
  * - 被截断的输出（自动补全未闭合的字符串、括号）
  */
-export type LenientResult<T = unknown> = { ok: true; value: T; repaired: boolean } | { ok: false; error: string };
+export type LenientResult<T = unknown> =
+  { ok: true; value: T; repaired: boolean } | { ok: false; error: string };
 
 export function parseLenientJson<T = unknown>(input: string): LenientResult<T> {
   const text = input.trim();

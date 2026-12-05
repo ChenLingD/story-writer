@@ -1,4 +1,15 @@
-import type { Beat, ChapterDTO, ContextSegment, MessageDTO, Outline, WorkMode, WritingPace } from '@sw/shared';
+import type {
+  Beat,
+  BibleEntryDTO,
+  ChapterDTO,
+  ContextSegment,
+  MatchResult,
+  MessageDTO,
+  Outline,
+  StyleGuide,
+  WorkMode,
+  WritingPace,
+} from '@sw/shared';
 import { estimateTokens, tailText } from '@sw/shared';
 import type { ChatMessage } from '../llm/types.ts';
 
@@ -18,7 +29,15 @@ export interface ContextInput {
   /** 当前用户消息之前的对话路径 */
   history: Pick<MessageDTO, 'role' | 'mode' | 'content' | 'target'>[];
   userInput: string;
+  /** 已匹配的设定条目（常驻 + 关键词命中） */
+  bible?: { entry: BibleEntryDTO; match: NonNullable<MatchResult> }[];
+  /** 风格卡（写作、节拍时注入） */
+  style?: StyleGuide | null;
+  /** 前文章节摘要（按章节顺序） */
+  summaries?: { no: number; title: string; summary: string }[];
   budgetTokens?: number;
+  bibleBudgetTokens?: number;
+  summaryBudgetTokens?: number;
 }
 
 export interface AssembledContext {
@@ -30,6 +49,16 @@ export interface AssembledContext {
 const PREV_TAIL_CHARS = 1500;
 const CURRENT_TAIL_CHARS = 4000;
 const HISTORY_MSG_MAX_CHARS = 2000;
+const STYLE_SAMPLE_MAX_CHARS = 1500;
+
+export const BIBLE_TYPE_LABEL: Record<BibleEntryDTO['type'], string> = {
+  character: '人物',
+  location: '地点',
+  faction: '势力',
+  item: '物品',
+  lore: '设定',
+  other: '其他',
+};
 
 function seg(kind: string, label: string, content: string, truncated = false): ContextSegment {
   return { kind, label, content, tokens: estimateTokens(content), truncated };
@@ -42,8 +71,29 @@ function formatOutline(o: Outline): string {
   if (o.arcs.length) lines.push(`主线/副线：${o.arcs.join('；')}`);
   if (o.chapters.length) {
     lines.push('章节：');
-    o.chapters.forEach((c, i) => lines.push(`${i + 1}. ${c.title}${c.gist ? ` —— ${c.gist}` : ''}`));
+    o.chapters.forEach((c, i) =>
+      lines.push(`${i + 1}. ${c.title}${c.gist ? ` —— ${c.gist}` : ''}`),
+    );
   }
+  return lines.join('\n');
+}
+
+export function formatStyle(s: StyleGuide): string {
+  const lines: string[] = [];
+  if (s.voice) lines.push(`文风：${s.voice}`);
+  if (s.pov) lines.push(`人称视角：${s.pov}`);
+  if (s.tense) lines.push(`时态：${s.tense}`);
+  if (s.pacing) lines.push(`节奏：${s.pacing}`);
+  if (s.banned.length) lines.push(`不要使用这些词句：${s.banned.join('、')}`);
+  if (s.notes) lines.push(`其他要求：${s.notes}`);
+  s.samples
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .forEach((t, i) => {
+      const body =
+        t.length > STYLE_SAMPLE_MAX_CHARS ? t.slice(0, STYLE_SAMPLE_MAX_CHARS) + '……' : t;
+      lines.push(`参考范文${i + 1}（模仿语感，不照搬内容）：\n${body}`);
+    });
   return lines.join('\n');
 }
 
@@ -51,7 +101,9 @@ function historyText(m: ContextInput['history'][number]): string {
   if (m.role === 'assistant' && m.mode === 'write') {
     return `（已按要求写出章节正文，约 ${m.content.length} 字，正文见章节内容）`;
   }
-  return m.content.length > HISTORY_MSG_MAX_CHARS ? m.content.slice(0, HISTORY_MSG_MAX_CHARS) + '……' : m.content;
+  return m.content.length > HISTORY_MSG_MAX_CHARS
+    ? m.content.slice(0, HISTORY_MSG_MAX_CHARS) + '……'
+    : m.content;
 }
 
 /** 组装一次请求的上下文（architecture §3.4） */
@@ -67,8 +119,47 @@ export function assembleContext(input: ContextInput): AssembledContext {
   const chNo = ch ? input.chapters.findIndex((c) => c.id === ch.id) + 1 : 0;
 
   if (ch && input.beats.length && (input.mode === 'write' || input.mode === 'beats')) {
-    const text = input.beats.map((b, i) => `${i + 1}. ${b.text}${b.notes ? `（${b.notes}）` : ''}`).join('\n');
+    const text = input.beats
+      .map((b, i) => `${i + 1}. ${b.text}${b.notes ? `（${b.notes}）` : ''}`)
+      .join('\n');
     segments.push(seg('beats', `第${chNo}章节拍${input.mode === 'beats' ? '（现有）' : ''}`, text));
+  }
+
+  if (
+    input.style &&
+    (input.mode === 'write' || input.mode === 'beats' || input.mode === 'revise')
+  ) {
+    const styleText = formatStyle(input.style);
+    if (styleText) segments.push(seg('style', '风格要求', styleText));
+  }
+
+  // 设定：常驻在前，其余按优先级；超出预算的标记为未注入
+  if (input.bible?.length) {
+    let left = input.bibleBudgetTokens ?? 8000;
+    const sorted = [...input.bible].sort(
+      (a, b) =>
+        Number(b.match.by === 'constant') - Number(a.match.by === 'constant') ||
+        b.entry.priority - a.entry.priority,
+    );
+    for (const { entry, match } of sorted) {
+      const typeLabel = BIBLE_TYPE_LABEL[entry.type] ?? '设定';
+      const why = match.by === 'constant' ? '常驻' : `命中「${match.key}」`;
+      const label = `设定 · ${entry.name}（${typeLabel}）· ${why}`;
+      const text = `${entry.name}（${typeLabel}）：${entry.content.trim()}`;
+      const t = estimateTokens(text);
+      if (t > left) {
+        segments.push({
+          kind: 'bible',
+          label: `${label} · 超出预算未注入`,
+          content: '',
+          tokens: 0,
+          truncated: true,
+        });
+        continue;
+      }
+      left -= t;
+      segments.push(seg('bible', label, text));
+    }
   }
 
   const outlineText = formatOutline(input.outline);
@@ -81,18 +172,54 @@ export function assembleContext(input: ContextInput): AssembledContext {
     segments.push(seg('chapters', '章节列表', list));
   }
 
+  if (input.summaries?.length) {
+    // 超预算时保留最近的章节
+    let left = input.summaryBudgetTokens ?? 6000;
+    const kept: string[] = [];
+    for (let i = input.summaries.length - 1; i >= 0; i--) {
+      const x = input.summaries[i]!;
+      const line = `第${x.no}章 ${x.title || '（未命名）'}：${x.summary}`;
+      const t = estimateTokens(line);
+      if (t > left) break;
+      left -= t;
+      kept.unshift(line);
+    }
+    if (kept.length) {
+      const dropped = input.summaries.length - kept.length;
+      segments.push(
+        seg(
+          'summaries',
+          `前情摘要${dropped ? `（省略较早的 ${dropped} 章）` : ''}`,
+          kept.join('\n'),
+          dropped > 0,
+        ),
+      );
+    }
+  }
+
   if (ch && input.prevChapterText) {
     const tail = tailText(input.prevChapterText, PREV_TAIL_CHARS);
-    segments.push(seg('prev_tail', `第${chNo - 1}章结尾`, tail, tail.length < input.prevChapterText.length));
+    segments.push(
+      seg('prev_tail', `第${chNo - 1}章结尾`, tail, tail.length < input.prevChapterText.length),
+    );
   }
 
   if (ch && input.chapterText && input.mode !== 'write') {
     const tail = tailText(input.chapterText, CURRENT_TAIL_CHARS);
-    segments.push(seg('chapter_text', `第${chNo}章现有正文`, tail, tail.length < input.chapterText.length));
+    segments.push(
+      seg('chapter_text', `第${chNo}章现有正文`, tail, tail.length < input.chapterText.length),
+    );
   }
   if (ch && input.chapterText && input.mode === 'write' && input.pace === 'freeform') {
     const tail = tailText(input.chapterText, CURRENT_TAIL_CHARS);
-    segments.push(seg('chapter_text', `第${chNo}章已有正文（从这里续写）`, tail, tail.length < input.chapterText.length));
+    segments.push(
+      seg(
+        'chapter_text',
+        `第${chNo}章已有正文（从这里续写）`,
+        tail,
+        tail.length < input.chapterText.length,
+      ),
+    );
   }
 
   // 对话历史：按预算从最新往前保留
@@ -116,20 +243,38 @@ export function assembleContext(input: ContextInput): AssembledContext {
   segments.push({
     kind: 'history',
     label: `对话历史（${kept.length} 条${dropped ? `，省略较早的 ${dropped} 条` : ''}）`,
-    content: kept.map((m) => `${m.role === 'user' ? '作者' : 'AI'}：${String(m.content)}`).join('\n\n'),
+    content: kept
+      .map((m) => `${m.role === 'user' ? '作者' : 'AI'}：${String(m.content)}`)
+      .join('\n\n'),
     tokens: historyTokens,
     truncated: dropped > 0,
   });
 
-  const contextBlocks = segments
-    .filter((s) => !['system', 'task', 'history'].includes(s.kind))
-    .map((s) => `【${s.label}】\n${s.content}`);
+  const contextBlocks: string[] = [];
+  let bibleAdded = false;
+  for (const s of segments) {
+    if (s.kind === 'system' || s.kind === 'task' || s.kind === 'history') continue;
+    if (s.kind === 'bible') {
+      if (bibleAdded) continue;
+      bibleAdded = true;
+      const items = segments
+        .filter((x) => x.kind === 'bible' && x.content)
+        .map((x) => `- ${x.content}`);
+      if (items.length) contextBlocks.push(`【设定】\n${items.join('\n')}`);
+      continue;
+    }
+    contextBlocks.push(`【${s.label}】\n${s.content}`);
+  }
   const systemContent = [system, ...contextBlocks, input.taskInstruction].join('\n\n');
 
   const userContent = input.userInput || defaultUserInput(input.mode, chNo, ch?.title ?? '');
   segments.push(seg('input', '本次输入', userContent));
 
-  const messages: ChatMessage[] = [{ role: 'system', content: systemContent }, ...kept, { role: 'user', content: userContent }];
+  const messages: ChatMessage[] = [
+    { role: 'system', content: systemContent },
+    ...kept,
+    { role: 'user', content: userContent },
+  ];
   const totalTokens = segments.reduce((s, x) => s + x.tokens, 0);
   return { messages, segments, totalTokens };
 }

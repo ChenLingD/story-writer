@@ -31,7 +31,9 @@ export function SettingsDialog() {
               key={s.key}
               className={cx(
                 'block w-full rounded px-3 py-1.5 text-left',
-                section === s.key ? 'bg-stone-200 font-medium dark:bg-stone-800' : 'text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800',
+                section === s.key
+                  ? 'bg-stone-200 font-medium dark:bg-stone-800'
+                  : 'text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800',
               )}
               onClick={() => setSection(s.key)}
             >
@@ -62,24 +64,35 @@ const PRESETS = [
 
 function ProvidersSection() {
   const { data: providers = [] } = useProviders();
-  const [editing, setEditing] = useState<ProviderDTO | 'new' | null>(providers.length ? null : 'new');
+  const [editing, setEditing] = useState<ProviderDTO | 'new' | null>(
+    providers.length ? null : 'new',
+  );
 
-  if (editing) return <ProviderForm provider={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />;
+  if (editing)
+    return (
+      <ProviderForm provider={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />
+    );
 
   return (
     <div className="space-y-3">
       <div className="flex items-center">
-        <p className="text-sm text-stone-500">支持所有 OpenAI 兼容接口。API key 只保存在本机，界面上只显示掩码。</p>
+        <p className="text-sm text-stone-500">
+          支持所有 OpenAI 兼容接口。API key 只保存在本机，界面上只显示掩码。
+        </p>
         <Button className="ml-auto" variant="primary" onClick={() => setEditing('new')}>
           + 添加
         </Button>
       </div>
       {providers.map((p) => (
-        <div key={p.id} className="flex items-center gap-3 rounded-lg border border-stone-200 p-3 text-sm dark:border-stone-800">
+        <div
+          key={p.id}
+          className="flex items-center gap-3 rounded-lg border border-stone-200 p-3 text-sm dark:border-stone-800"
+        >
           <div className="min-w-0 flex-1">
             <div className="font-medium">{p.name}</div>
             <div className="truncate text-xs text-stone-500">
-              {p.base_url} · {p.default_model || '未选模型'} · key {p.has_key ? p.api_key_masked : '未填写'}
+              {p.base_url} · {p.default_model || '未选模型'} · key{' '}
+              {p.has_key ? p.api_key_masked : '未填写'}
             </div>
             <Capabilities caps={p.model_capabilities} />
           </div>
@@ -99,7 +112,10 @@ function Capabilities({ caps }: { caps: ProviderDTO['model_capabilities'] }) {
   return (
     <div className="mt-1 flex flex-wrap gap-1">
       {entries.map(([m, c]) => (
-        <span key={m} className="rounded bg-stone-100 px-1.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+        <span
+          key={m}
+          className="rounded bg-stone-100 px-1.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+        >
           {m}：{c.vision ? '支持图片' : '不支持图片'}
         </span>
       ))}
@@ -146,7 +162,9 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
   };
 
   const save = async (): Promise<string> => {
-    const p = savedId ? await put<ProviderDTO>(`/providers/${savedId}`, body()) : await post<ProviderDTO>('/providers', body());
+    const p = savedId
+      ? await put<ProviderDTO>(`/providers/${savedId}`, body())
+      : await post<ProviderDTO>('/providers', body());
     setSavedId(p.id);
     setApiKey('');
     await qc.invalidateQueries({ queryKey: qk.providers });
@@ -188,8 +206,17 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
       <Field label="Base URL" hint="OpenAI 兼容接口地址，例如 https://api.deepseek.com">
         <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} required />
       </Field>
-      <Field label="API Key" hint={provider?.has_key ? `已保存（${provider.api_key_masked}），留空则不修改` : undefined}>
-        <Input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-…" />
+      <Field
+        label="API Key"
+        hint={provider?.has_key ? `已保存（${provider.api_key_masked}），留空则不修改` : undefined}
+      >
+        <Input
+          type="password"
+          autoComplete="off"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          placeholder="sk-…"
+        />
       </Field>
       <Field label="默认模型" hint="DeepSeek：deepseek-flash（支持图片输入）或 deepseek-v4-pro">
         <div className="flex gap-2">
@@ -212,14 +239,30 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
             获取模型列表
           </Button>
         </div>
-        {models.length > 0 && <span className="text-xs text-emerald-600">获取到 {models.length} 个模型，可在输入框中选择</span>}
+        {models.length > 0 && (
+          <span className="text-xs text-emerald-600">
+            获取到 {models.length} 个模型，可在输入框中选择
+          </span>
+        )}
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="温度 temperature（可选）">
-          <Input type="number" step="0.1" min="0" max="2" value={temperature} onChange={(e) => setTemperature(e.target.value)} />
+          <Input
+            type="number"
+            step="0.1"
+            min="0"
+            max="2"
+            value={temperature}
+            onChange={(e) => setTemperature(e.target.value)}
+          />
         </Field>
         <Field label="单次最大输出 max_tokens（可选）" hint="默认 8192">
-          <Input type="number" min="1" value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
+          <Input
+            type="number"
+            min="1"
+            value={maxTokens}
+            onChange={(e) => setMaxTokens(e.target.value)}
+          />
         </Field>
       </div>
 
@@ -231,10 +274,13 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
             run(async () => {
               const id = await save();
               setTestResult('测试中…');
-              const r = await post<{ ok: boolean; error?: string; latency_ms?: number; vision?: boolean; vision_error?: string }>(
-                `/providers/${id}/test`,
-                { model, vision: checkVision },
-              );
+              const r = await post<{
+                ok: boolean;
+                error?: string;
+                latency_ms?: number;
+                vision?: boolean;
+                vision_error?: string;
+              }>(`/providers/${id}/test`, { model, vision: checkVision });
               setTestResult(
                 r.ok
                   ? `✓ 连接成功（${r.latency_ms} ms）${r.vision === undefined ? '' : r.vision ? ' · 支持图片输入' : ' · 不支持图片输入'}`
@@ -247,10 +293,23 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
           测试连接
         </Button>
         <label className="flex items-center gap-1 text-xs">
-          <input type="checkbox" checked={checkVision} onChange={(e) => setCheckVision(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={checkVision}
+            onChange={(e) => setCheckVision(e.target.checked)}
+          />
           同时检测图片输入
         </label>
-        {testResult && <span className={cx('text-xs', testResult.startsWith('✕') ? 'text-red-600' : 'text-emerald-700')}>{testResult}</span>}
+        {testResult && (
+          <span
+            className={cx(
+              'text-xs',
+              testResult.startsWith('✕') ? 'text-red-600' : 'text-emerald-700',
+            )}
+          >
+            {testResult}
+          </span>
+        )}
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -292,7 +351,12 @@ const TASKS: { kind: TaskKind; label: string; desc: string; ready: boolean }[] =
   { kind: 'beats', label: '节拍', desc: '', ready: true },
   { kind: 'write', label: '正文写作', desc: '建议用最强的模型', ready: true },
   { kind: 'summarize', label: '摘要与跟踪', desc: '建议用便宜的模型（M2）', ready: false },
-  { kind: 'vision_describe', label: '人物画像描述', desc: '需要支持图片的模型，如 deepseek-flash（M2.5）', ready: false },
+  {
+    kind: 'vision_describe',
+    label: '人物画像描述',
+    desc: '需要支持图片的模型，如 deepseek-flash（M2.5）',
+    ready: false,
+  },
   { kind: 'polish', label: 'Polish 润色', desc: '（M2.5）', ready: false },
 ];
 
@@ -301,8 +365,18 @@ function RoutesSection() {
   const { data: routes = [] } = useRoutes();
   const qc = useQueryClient();
   const set = useMutation({
-    mutationFn: ({ kind, provider_id, model }: { kind: TaskKind; provider_id: string; model: string }) =>
-      provider_id ? put<TaskRouteDTO[]>(`/task-routes/${kind}`, { provider_id, model }) : del<TaskRouteDTO[]>(`/task-routes/${kind}`),
+    mutationFn: ({
+      kind,
+      provider_id,
+      model,
+    }: {
+      kind: TaskKind;
+      provider_id: string;
+      model: string;
+    }) =>
+      provider_id
+        ? put<TaskRouteDTO[]>(`/task-routes/${kind}`, { provider_id, model })
+        : del<TaskRouteDTO[]>(`/task-routes/${kind}`),
     onSuccess: (d) => qc.setQueryData(qk.routes, d),
   });
 
@@ -310,7 +384,9 @@ function RoutesSection() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-stone-500">为不同任务指定不同的模型。不设置时使用"对话"的模型；"对话"也没设置时使用第一个服务的默认模型。</p>
+      <p className="text-sm text-stone-500">
+        为不同任务指定不同的模型。不设置时使用"对话"的模型；"对话"也没设置时使用第一个服务的默认模型。
+      </p>
       <table className="w-full text-sm">
         <tbody>
           {TASKS.map((t) => {
@@ -344,7 +420,9 @@ function RouteRow({
 }) {
   const [model, setModel] = useState(route?.model ?? '');
   return (
-    <tr className={cx('border-b border-stone-200 dark:border-stone-800', !task.ready && 'opacity-60')}>
+    <tr
+      className={cx('border-b border-stone-200 dark:border-stone-800', !task.ready && 'opacity-60')}
+    >
       <td className="py-2 pr-3">
         <div className="font-medium">{task.label}</div>
         {task.desc && <div className="text-xs text-stone-500">{task.desc}</div>}
@@ -371,7 +449,9 @@ function RouteRow({
           disabled={!route}
           placeholder="模型名"
           onChange={(e) => setModel(e.target.value)}
-          onBlur={() => route && model && model !== route.model && onChange(route.provider_id, model)}
+          onBlur={() =>
+            route && model && model !== route.model && onChange(route.provider_id, model)
+          }
         />
       </td>
     </tr>
@@ -399,7 +479,10 @@ const PROMPT_LABELS: Record<string, string> = {
 
 function PromptsSection() {
   const qc = useQueryClient();
-  const { data = [] } = useQuery({ queryKey: qk.prompts, queryFn: () => get<PromptItem[]>('/prompts') });
+  const { data = [] } = useQuery({
+    queryKey: qk.prompts,
+    queryFn: () => get<PromptItem[]>('/prompts'),
+  });
   const [selected, setSelected] = useState('system.base');
   const item = data.find((p) => p.key === selected);
 
@@ -409,7 +492,12 @@ function PromptsSection() {
         {data.map((p) => (
           <li key={p.key}>
             <button
-              className={cx('w-full rounded px-2 py-1 text-left', selected === p.key ? 'bg-stone-200 dark:bg-stone-800' : 'hover:bg-stone-100 dark:hover:bg-stone-800')}
+              className={cx(
+                'w-full rounded px-2 py-1 text-left',
+                selected === p.key
+                  ? 'bg-stone-200 dark:bg-stone-800'
+                  : 'hover:bg-stone-100 dark:hover:bg-stone-800',
+              )}
               onClick={() => setSelected(p.key)}
             >
               {PROMPT_LABELS[p.key] ?? p.key}
@@ -418,7 +506,13 @@ function PromptsSection() {
           </li>
         ))}
       </ul>
-      {item && <PromptEditor key={`${item.key}:${item.content}`} item={item} onSaved={(d) => qc.setQueryData(qk.prompts, d)} />}
+      {item && (
+        <PromptEditor
+          key={`${item.key}:${item.content}`}
+          item={item}
+          onSaved={(d) => qc.setQueryData(qk.prompts, d)}
+        />
+      )}
     </div>
   );
 }
@@ -436,11 +530,21 @@ function PromptEditor({ item, onSaved }: { item: PromptItem; onSaved: (d: Prompt
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
       <p className="text-xs text-stone-500">
-        可用变量：{'{{title}}'} 书名、{'{{chapter_no}}'} 章节序号、{'{{chapter_title}}'} 章节标题。所有提示词完全由你决定。
+        可用变量：{'{{title}}'} 书名、{'{{chapter_no}}'} 章节序号、{'{{chapter_title}}'}{' '}
+        章节标题。所有提示词完全由你决定。
       </p>
-      <Textarea rows={16} className="font-mono text-xs" value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <Textarea
+        rows={16}
+        className="font-mono text-xs"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+      />
       <div className="flex gap-2">
-        <Button variant="primary" disabled={draft === item.content || save.isPending} onClick={() => save.mutate()}>
+        <Button
+          variant="primary"
+          disabled={draft === item.content || save.isPending}
+          onClick={() => save.mutate()}
+        >
           保存
         </Button>
         <Button disabled={!item.is_custom || reset.isPending} onClick={() => reset.mutate()}>
@@ -469,7 +573,12 @@ function ProjectForm({ project }: { project: ProjectDTO }) {
 
   const save = useMutation({
     mutationFn: () =>
-      put<ProjectDTO>(`/projects/${projectId}`, { title, description, default_pace: pace, custom_system_prompt: systemPrompt }),
+      put<ProjectDTO>(`/projects/${projectId}`, {
+        title,
+        description,
+        default_pace: pace,
+        custom_system_prompt: systemPrompt,
+      }),
     onSuccess: (p) => {
       qc.setQueryData(qk.project(projectId), p);
       void qc.invalidateQueries({ queryKey: qk.projects });
@@ -493,7 +602,10 @@ function ProjectForm({ project }: { project: ProjectDTO }) {
           ))}
         </Select>
       </Field>
-      <Field label="项目系统提示（可选）" hint="会追加在基础系统提示之后，例如题材、受众、尺度、文风等要求。">
+      <Field
+        label="项目系统提示（可选）"
+        hint="会追加在基础系统提示之后，例如题材、受众、尺度、文风等要求。"
+      >
         <Textarea rows={6} value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} />
       </Field>
       <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>

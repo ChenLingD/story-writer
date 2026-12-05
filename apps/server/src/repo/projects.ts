@@ -18,7 +18,7 @@ import {
   writingPaceSchema,
 } from '@sw/shared';
 import { z } from 'zod';
-import { HttpError, newId, notFound, now, parseJson } from '../db/util.ts';
+import { HttpError, newId, notFound, now, parseJson, presentOnly } from '../db/util.ts';
 
 /** 同一"手动版本"可持续合并的时间窗口（ADR-0003） */
 const MANUAL_MERGE_WINDOW_MS = 10 * 60 * 1000;
@@ -37,11 +37,14 @@ export class ProjectRepo {
 
   // ---------- 项目 ----------
   list(): ProjectDTO[] {
-    return this.db.prepare('SELECT * FROM projects ORDER BY updated_at DESC').all() as unknown as ProjectDTO[];
+    return this.db
+      .prepare('SELECT * FROM projects ORDER BY updated_at DESC')
+      .all() as unknown as ProjectDTO[];
   }
 
   get(id: string): ProjectDTO {
-    const r = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as ProjectDTO | undefined;
+    const r = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as
+      ProjectDTO | undefined;
     return r ?? notFound('项目');
   }
 
@@ -58,10 +61,14 @@ export class ProjectRepo {
         )
         .run(id, p.title, p.description, p.default_pace, p.custom_system_prompt, branchId, t, t);
       this.db
-        .prepare(`INSERT INTO story_branches (id, project_id, name, created_at) VALUES (?, ?, '主线', ?)`)
+        .prepare(
+          `INSERT INTO story_branches (id, project_id, name, created_at) VALUES (?, ?, '主线', ?)`,
+        )
         .run(branchId, id, t);
       this.db
-        .prepare(`INSERT INTO conversations (id, project_id, branch_id, title, created_at) VALUES (?, ?, ?, '主对话', ?)`)
+        .prepare(
+          `INSERT INTO conversations (id, project_id, branch_id, title, created_at) VALUES (?, ?, ?, '主对话', ?)`,
+        )
         .run(newId(), id, branchId, t);
     });
     return this.get(id);
@@ -69,7 +76,7 @@ export class ProjectRepo {
 
   update(id: string, input: unknown): ProjectDTO {
     const cur = this.get(id);
-    const p = projectInputSchema.partial().parse(input);
+    const p = presentOnly(projectInputSchema.partial().parse(input), input);
     this.db
       .prepare(
         `UPDATE projects SET title=?, description=?, default_pace=?, custom_system_prompt=?, updated_at=? WHERE id=?`,
@@ -96,9 +103,9 @@ export class ProjectRepo {
   // ---------- 分支 ----------
   branch(projectId: string): BranchRow {
     const p = this.get(projectId);
-    const b = this.db.prepare('SELECT * FROM story_branches WHERE id = ?').get(p.current_branch_id) as
-      | BranchRow
-      | undefined;
+    const b = this.db
+      .prepare('SELECT * FROM story_branches WHERE id = ?')
+      .get(p.current_branch_id) as BranchRow | undefined;
     return b ?? notFound('故事线');
   }
 
@@ -107,7 +114,9 @@ export class ProjectRepo {
   }
 
   private setHeads(branchId: string, heads: Heads) {
-    this.db.prepare('UPDATE story_branches SET heads=? WHERE id=?').run(JSON.stringify(heads), branchId);
+    this.db
+      .prepare('UPDATE story_branches SET heads=? WHERE id=?')
+      .run(JSON.stringify(heads), branchId);
   }
 
   // ---------- 章节 ----------
@@ -125,7 +134,10 @@ export class ProjectRepo {
          WHERE c.project_id = ?
          ORDER BY c.order_index`,
       )
-      .all(b.heads, b.id, projectId) as unknown as (ChapterDTO & { wc: number | null; bc: number | null })[];
+      .all(b.heads, b.id, projectId) as unknown as (ChapterDTO & {
+      wc: number | null;
+      bc: number | null;
+    })[];
     return rows
       .filter((r) => r.id in heads)
       .map((r) => ({
@@ -144,7 +156,10 @@ export class ProjectRepo {
     return this.chapters(projectId).find((c) => c.id === chapterId) ?? notFound('章节');
   }
 
-  createChapter(projectId: string, input: { title?: string; after_id?: string | null }): ChapterDTO {
+  createChapter(
+    projectId: string,
+    input: { title?: string; after_id?: string | null },
+  ): ChapterDTO {
     const b = this.branch(projectId);
     const list = this.chapters(projectId);
     let order: number;
@@ -152,13 +167,19 @@ export class ProjectRepo {
       const i = list.findIndex((c) => c.id === input.after_id);
       const a = list[i];
       const next = list[i + 1];
-      order = a ? (next ? (a.order_index + next.order_index) / 2 : a.order_index + 1) : list.length + 1;
+      order = a
+        ? next
+          ? (a.order_index + next.order_index) / 2
+          : a.order_index + 1
+        : list.length + 1;
     } else {
       order = (list.at(-1)?.order_index ?? 0) + 1;
     }
     const id = newId();
     this.db
-      .prepare(`INSERT INTO chapters (id, project_id, order_index, title, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .prepare(
+        `INSERT INTO chapters (id, project_id, order_index, title, created_at) VALUES (?, ?, ?, ?, ?)`,
+      )
       .run(id, projectId, order, input.title ?? '', now());
     this.setHeads(b.id, { ...this.heads(b), [id]: null });
     this.touch(projectId);
@@ -202,7 +223,9 @@ export class ProjectRepo {
     this.tx(() => {
       this.setHeads(b.id, heads);
       const stillUsed = (
-        this.db.prepare('SELECT heads FROM story_branches WHERE project_id = ?').all(projectId) as { heads: string }[]
+        this.db.prepare('SELECT heads FROM story_branches WHERE project_id = ?').all(projectId) as {
+          heads: string;
+        }[]
       ).some((r) => chapterId in parseJson<Heads>(r.heads, {}));
       if (!stillUsed) this.db.prepare('DELETE FROM chapters WHERE id = ?').run(chapterId);
     });
@@ -227,8 +250,7 @@ export class ProjectRepo {
   // ---------- 版本 ----------
   version(versionId: string): ChapterVersionDTO {
     const r = this.db.prepare('SELECT * FROM chapter_versions WHERE id = ?').get(versionId) as
-      | ChapterVersionDTO
-      | undefined;
+      ChapterVersionDTO | undefined;
     return r ?? notFound('版本');
   }
 
@@ -290,7 +312,9 @@ export class ProjectRepo {
         )
         .run(id, chapterId, headId, content, wc, source, note, t, t);
       this.setHeads(b.id, { ...heads, [chapterId]: id });
-      const ch = this.db.prepare('SELECT status FROM chapters WHERE id=?').get(chapterId) as { status: string };
+      const ch = this.db.prepare('SELECT status FROM chapters WHERE id=?').get(chapterId) as {
+        status: string;
+      };
       if (ch.status === 'empty' || ch.status === 'planning')
         this.db.prepare(`UPDATE chapters SET status='draft' WHERE id=?`).run(chapterId);
     });
@@ -304,22 +328,30 @@ export class ProjectRepo {
     return this.saveContent(projectId, chapterId, v.content, 'restore', `恢复自 ${v.created_at}`);
   }
 
-  private versionSharedWithOtherBranch(projectId: string, branchId: string, versionId: string): boolean {
+  private versionSharedWithOtherBranch(
+    projectId: string,
+    branchId: string,
+    versionId: string,
+  ): boolean {
     return (
-      this.db.prepare('SELECT id, heads FROM story_branches WHERE project_id = ?').all(projectId) as {
+      this.db
+        .prepare('SELECT id, heads FROM story_branches WHERE project_id = ?')
+        .all(projectId) as {
         id: string;
         heads: string;
       }[]
-    ).some((r) => r.id !== branchId && Object.values(parseJson<Heads>(r.heads, {})).includes(versionId));
+    ).some(
+      (r) => r.id !== branchId && Object.values(parseJson<Heads>(r.heads, {})).includes(versionId),
+    );
   }
 
   // ---------- 大纲 ----------
   outline(projectId: string): OutlineDTO {
     const b = this.branch(projectId);
     if (!b.outline_version_id) return { version_id: null, data: outlineSchema.parse({}) };
-    const r = this.db.prepare('SELECT data FROM outline_versions WHERE id = ?').get(b.outline_version_id) as
-      | { data: string }
-      | undefined;
+    const r = this.db
+      .prepare('SELECT data FROM outline_versions WHERE id = ?')
+      .get(b.outline_version_id) as { data: string } | undefined;
     return { version_id: b.outline_version_id, data: outlineSchema.parse(parseJson(r?.data, {})) };
   }
 
@@ -329,7 +361,9 @@ export class ProjectRepo {
     const id = newId();
     this.tx(() => {
       this.db
-        .prepare('INSERT INTO outline_versions (id, project_id, parent_id, data, created_at) VALUES (?, ?, ?, ?, ?)')
+        .prepare(
+          'INSERT INTO outline_versions (id, project_id, parent_id, data, created_at) VALUES (?, ?, ?, ?, ?)',
+        )
         .run(id, projectId, b.outline_version_id, JSON.stringify(data), now());
       this.db.prepare('UPDATE story_branches SET outline_version_id=? WHERE id=?').run(id, b.id);
     });

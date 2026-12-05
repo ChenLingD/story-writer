@@ -1,9 +1,13 @@
-import type { TurnEvent, WritingPace } from '@sw/shared';
-import { splitSwBlocks, turnRequestSchema } from '@sw/shared';
+import type { ChapterDTO, TurnEvent, WritingPace } from '@sw/shared';
+import { matchEntry, splitSwBlocks, tailText, turnRequestSchema } from '@sw/shared';
 import { HttpError } from '../db/util.ts';
 import type { Repos } from '../repo/index.ts';
+import { cleanProse } from './clean.ts';
 import { assembleContext } from './context.ts';
 import { render, type PromptKey } from './prompts.ts';
+import { chaptersNeedingSummary, ensureSummary } from './summarize.ts';
+
+export { cleanProse };
 
 const TASK_BY_MODE = {
   brainstorm: 'chat',
@@ -13,18 +17,35 @@ const TASK_BY_MODE = {
   revise: 'revise',
 } as const;
 
+/** 关键词扫描范围：最近几条对话 */
+const SCAN_HISTORY_MESSAGES = 4;
+
 function writePromptKey(pace: WritingPace): PromptKey {
   if (pace === 'quick') return 'mode.write_quick';
   if (pace === 'freeform') return 'mode.write_freeform';
   return 'mode.write';
 }
 
-/** 写作输出清理：去掉模型偶尔包上的代码围栏 */
-export function cleanProse(text: string): string {
-  return text
-    .replace(/^\s*```[a-z]*\s*\n/i, '')
-    .replace(/\n```\s*$/, '')
-    .trim();
+/**
+ * 作者在对话里表示"这章可以了 / 可以写下一章了"（FR-7 触发之一）。
+ * 只用于弹出定稿建议卡片，作者确认后才会生成摘要，因此宁可宽松。
+ */
+const READY_PATTERNS = [
+  /下一章|下章|下一节/,
+  /定稿/,
+  /(差不多|可以|准备好?).{0,4}(开始)?(写|动笔)(?!得)/,
+  /(这|本)章.{0,4}(就这样|可以了|没问题|完成|写完|OK|ok)/,
+];
+export const looksReadyToMoveOn = (text: string) => READY_PATTERNS.some((r) => r.test(text));
+
+/** 定稿建议的目标：当前章（含）之前最后一个有正文但未定稿的章节 */
+function finalizeCandidate(chapters: ChapterDTO[], current: ChapterDTO | null) {
+  const upto = current ? chapters.findIndex((c) => c.id === current.id) : chapters.length - 1;
+  for (let i = upto; i >= 0; i--) {
+    const c = chapters[i]!;
+    if (c.word_count > 0) return c.status === 'final' ? null : { chapter: c, no: i + 1 };
+  }
+  return null;
 }
 
 /**
@@ -39,9 +60,10 @@ export async function runTurn(
   signal?: AbortSignal,
 ): Promise<void> {
   const req = turnRequestSchema.parse(rawInput);
-  const { projects, conversations, providers, prompts } = repos;
+  const { projects, conversations, providers, prompts, bible, summaries, proposals } = repos;
   const project = projects.get(projectId);
-  if (conversations.projectOf(req.conversation_id) !== projectId) throw new HttpError(404, '对话不存在');
+  if (conversations.projectOf(req.conversation_id) !== projectId)
+    throw new HttpError(404, '对话不存在');
 
   const chapter = req.chapter_id ? projects.chapter(projectId, req.chapter_id) : null;
   const pace = projects.effectivePace(projectId, chapter?.id);
@@ -52,10 +74,29 @@ export async function runTurn(
   }
   const beatPlan = chapter ? projects.beats(projectId, chapter.id) : null;
   if (req.mode === 'write' && pace !== 'quick' && pace !== 'freeform' && !beatPlan?.confirmed) {
-    throw new HttpError(409, '当前写作节奏需要先确认本章节拍。可以先规划节拍，或把本章节奏切换为"快速"/"自由续写"。');
+    throw new HttpError(
+      409,
+      '当前写作节奏需要先确认本章节拍。可以先规划节拍，或把本章节奏切换为"快速"/"自由续写"。',
+    );
   }
 
   const route = providers.resolve(TASK_BY_MODE[req.mode]);
+
+  // ---- 0. 开始规划/写作某章前，补上前面章节缺失的摘要（FR-7 触发之三） ----
+  if (chapter && (req.mode === 'beats' || req.mode === 'write')) {
+    for (const { chapter: c, no } of chaptersNeedingSummary(repos, projectId, chapter.id)) {
+      if (signal?.aborted) break;
+      await emit({ type: 'status', text: `正在为第${no}章《${c.title || '未命名'}》生成摘要…` });
+      try {
+        await ensureSummary(repos, projectId, c.id, { signal });
+      } catch (e) {
+        await emit({
+          type: 'status',
+          text: `第${no}章摘要生成失败，已跳过：${e instanceof Error ? e.message : String(e)}`,
+        });
+      }
+    }
+  }
 
   // ---- 1. 写入用户消息（重新生成时复用原用户消息） ----
   let userMessageId: string | null;
@@ -67,7 +108,8 @@ export async function runTurn(
     userMessageId = um.id;
     userText = um.content;
   } else {
-    const parent = req.parent_id === undefined ? conversations.activeLeaf(req.conversation_id) : req.parent_id;
+    const parent =
+      req.parent_id === undefined ? conversations.activeLeaf(req.conversation_id) : req.parent_id;
     userText = req.input;
     userMessageId = conversations.insert({
       conversation_id: req.conversation_id,
@@ -86,12 +128,43 @@ export async function runTurn(
 
   // ---- 2. 组装上下文 ----
   const chapters = projects.chapters(projectId);
+  const branch = projects.branch(projectId);
   const idx = chapter ? chapters.findIndex((c) => c.id === chapter.id) : -1;
   const prev = idx > 0 ? chapters[idx - 1] : undefined;
   const chNo = idx + 1;
-  const vars = { title: project.title, chapter_no: chNo, chapter_title: chapter?.title || `第${chNo}章` };
-  const instructionKey: PromptKey = req.mode === 'write' ? writePromptKey(pace) : (`mode.${req.mode}` as PromptKey);
+  const vars = {
+    title: project.title,
+    chapter_no: chNo,
+    chapter_title: chapter?.title || `第${chNo}章`,
+  };
+  const instructionKey: PromptKey =
+    req.mode === 'write' ? writePromptKey(pace) : (`mode.${req.mode}` as PromptKey);
   const taskInstruction = render(prompts.get(instructionKey), vars);
+  const outline = projects.outline(projectId).data;
+  const chapterText = chapter ? (projects.headVersion(projectId, chapter.id)?.content ?? '') : '';
+  const prevChapterText = prev ? (projects.headVersion(projectId, prev.id)?.content ?? '') : '';
+  const beats = beatPlan?.beats ?? [];
+
+  // 设定关键词扫描：本次输入 + 最近对话 + 本章节拍/标题/大纲要点 + 前后文末尾
+  const scanText = [
+    userText,
+    ...history.slice(-SCAN_HISTORY_MESSAGES).map((m) => m.content),
+    ...beats.map((b) => `${b.text} ${b.notes}`),
+    chapter?.title ?? '',
+    idx >= 0 ? (outline.chapters[idx]?.gist ?? '') : '',
+    prevChapterText ? tailText(prevChapterText, 1500) : '',
+    chapterText ? tailText(chapterText, 2000) : '',
+  ].join('\n');
+  const matchedBible = bible.list(projectId).flatMap((entry) => {
+    const match = matchEntry(entry, scanText);
+    return match ? [{ entry, match }] : [];
+  });
+
+  // 前情摘要：当前章之前（没选章节时用全部）
+  const summaryList = (idx >= 0 ? chapters.slice(0, idx) : chapters).flatMap((c) => {
+    const row = summaries.row(c.id, branch.id);
+    return row ? [{ no: chapters.indexOf(c) + 1, title: c.title, summary: row.summary }] : [];
+  });
 
   const ctx = assembleContext({
     systemBase: render(prompts.get('system.base'), vars),
@@ -99,14 +172,17 @@ export async function runTurn(
     taskInstruction,
     mode: req.mode,
     pace,
-    outline: projects.outline(projectId).data,
+    outline,
     chapters,
     chapter,
-    chapterText: chapter ? (projects.headVersion(projectId, chapter.id)?.content ?? '') : '',
-    prevChapterText: prev ? (projects.headVersion(projectId, prev.id)?.content ?? '') : '',
-    beats: beatPlan?.beats ?? [],
+    chapterText,
+    prevChapterText,
+    beats,
     history,
     userInput: userText,
+    bible: matchedBible,
+    style: bible.style(projectId),
+    summaries: summaryList,
   });
   const snapshotId = conversations.saveSnapshot(ctx.segments, ctx.totalTokens);
 
@@ -123,7 +199,12 @@ export async function runTurn(
   });
   conversations.setActiveLeaf(req.conversation_id, assistantId);
 
-  await emit({ type: 'start', user_message_id: req.regenerate ? null : userMessageId, assistant_message_id: assistantId, model: route.model });
+  await emit({
+    type: 'start',
+    user_message_id: req.regenerate ? null : userMessageId,
+    assistant_message_id: assistantId,
+    model: route.model,
+  });
   await emit({
     type: 'context',
     segments: ctx.segments.map(({ content: _c, ...s }) => s),
@@ -151,7 +232,8 @@ export async function runTurn(
       }
       output += r.value;
       await emit({ type: 'delta', text: r.value });
-      if (req.mode === 'write' && chapter) await emit({ type: 'chapter_delta', chapter_id: chapter.id, text: r.value });
+      if (req.mode === 'write' && chapter)
+        await emit({ type: 'chapter_delta', chapter_id: chapter.id, text: r.value });
       if (signal?.aborted) {
         status = 'stopped';
         break;
@@ -188,8 +270,27 @@ export async function runTurn(
     token_usage: usage ?? null,
   });
 
+  // 提议：设定变更（sw:proposals）进入待确认；不直接写入设定集
+  for (const b of parsed?.blocks ?? []) {
+    if (b.kind === 'proposals' && b.value !== undefined)
+      proposals.createFromBlock(projectId, assistantId, b.value);
+  }
+  // 定稿建议卡片
+  if (req.mode !== 'write' && status === 'done' && looksReadyToMoveOn(userText)) {
+    const cand = finalizeCandidate(chapters, chapter);
+    if (cand) {
+      proposals.createFinalizeSuggestion(
+        projectId,
+        assistantId,
+        cand.chapter.id,
+        `第${cand.no}章《${cand.chapter.title || '未命名'}》`,
+      );
+    }
+  }
+
   if (errorMsg) {
     await emit({ type: 'error', error: errorMsg });
   }
-  await emit({ type: 'done', message: conversations.message(assistantId), chapter_version_id: chapterVersionId });
+  const [message] = proposals.attach([conversations.message(assistantId)]);
+  await emit({ type: 'done', message: message!, chapter_version_id: chapterVersionId });
 }

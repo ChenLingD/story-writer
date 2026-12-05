@@ -21,16 +21,25 @@ export function BlockCard({
   if (block.error || block.value === undefined) {
     return (
       <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950">
-        <p className="mb-1 font-medium">结构化内容解析失败（{block.kind}）：{block.error}</p>
+        <p className="mb-1 font-medium">
+          结构化内容解析失败（{block.kind}）：{block.error}
+        </p>
         <p className="mb-1 text-stone-500">可以点"重新生成"，或换一个模型再试。原始输出：</p>
         <pre className="max-h-40 overflow-auto whitespace-pre-wrap">{block.raw}</pre>
       </div>
     );
   }
-  if (block.kind === 'outline') return <OutlineCard value={block.value} projectId={projectId} truncated={block.truncated} />;
+  if (block.kind === 'outline')
+    return <OutlineCard value={block.value} projectId={projectId} truncated={block.truncated} />;
   if (block.kind === 'beats')
     return (
-      <BeatsCard value={block.value} projectId={projectId} chapterId={chapterId} chapters={chapters} truncated={block.truncated} />
+      <BeatsCard
+        value={block.value}
+        projectId={projectId}
+        chapterId={chapterId}
+        chapters={chapters}
+        truncated={block.truncated}
+      />
     );
   return (
     <pre className="rounded-lg border border-stone-200 p-3 text-xs whitespace-pre-wrap dark:border-stone-800">
@@ -39,7 +48,17 @@ export function BlockCard({
   );
 }
 
-function Card({ title, children, actions, note }: { title: string; children: React.ReactNode; actions: React.ReactNode; note?: string }) {
+function Card({
+  title,
+  children,
+  actions,
+  note,
+}: {
+  title: string;
+  children: React.ReactNode;
+  actions: React.ReactNode;
+  note?: string;
+}) {
   return (
     <div className="overflow-hidden rounded-lg border border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900">
       <div className="border-b border-stone-200 bg-stone-100 px-3 py-1.5 text-xs font-medium dark:border-stone-800 dark:bg-stone-800">
@@ -47,17 +66,35 @@ function Card({ title, children, actions, note }: { title: string; children: Rea
       </div>
       <div className="px-3 py-2 text-sm">{children}</div>
       {note && <p className="px-3 pb-1 text-xs text-amber-600">{note}</p>}
-      <div className="flex flex-wrap gap-2 border-t border-stone-200 px-3 py-2 dark:border-stone-800">{actions}</div>
+      <div className="flex flex-wrap gap-2 border-t border-stone-200 px-3 py-2 dark:border-stone-800">
+        {actions}
+      </div>
     </div>
   );
 }
 
-function OutlineCard({ value, projectId, truncated }: { value: unknown; projectId: string; truncated?: boolean }) {
+function OutlineCard({
+  value,
+  projectId,
+  truncated,
+}: {
+  value: unknown;
+  projectId: string;
+  truncated?: boolean;
+}) {
   const qc = useQueryClient();
   const setTab = useUI((s) => s.setTab);
   const [done, setDone] = useState<string | null>(null);
   const parsed = outlineSchema.safeParse(value);
-  if (!parsed.success) return <BlockCard block={{ kind: 'outline', raw: JSON.stringify(value), error: '大纲格式不符' }} projectId={projectId} chapterId={null} chapters={[]} />;
+  if (!parsed.success)
+    return (
+      <BlockCard
+        block={{ kind: 'outline', raw: JSON.stringify(value), error: '大纲格式不符' }}
+        projectId={projectId}
+        chapterId={null}
+        chapters={[]}
+      />
+    );
   const o = parsed.data;
 
   const apply = async (withChapters: boolean) => {
@@ -126,11 +163,21 @@ function BeatsCard({
   const parsed = beatsSchema.safeParse(value);
   const idx = chapters.findIndex((c) => c.id === chapterId);
   if (!parsed.success)
-    return <BlockCard block={{ kind: 'beats', raw: JSON.stringify(value), error: '节拍格式不符' }} projectId={projectId} chapterId={null} chapters={[]} />;
+    return (
+      <BlockCard
+        block={{ kind: 'beats', raw: JSON.stringify(value), error: '节拍格式不符' }}
+        projectId={projectId}
+        chapterId={null}
+        chapters={[]}
+      />
+    );
 
   const apply = async () => {
     if (!chapterId) return;
-    await put(`/projects/${projectId}/chapters/${chapterId}/beats`, { beats: parsed.data, confirmed: false });
+    await put(`/projects/${projectId}/chapters/${chapterId}/beats`, {
+      beats: parsed.data,
+      confirmed: false,
+    });
     await Promise.all([
       qc.invalidateQueries({ queryKey: qk.beats(projectId, chapterId) }),
       qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),

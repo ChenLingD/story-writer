@@ -29,7 +29,7 @@
 
 **chapter_versions**：id, chapter_id, parent_version_id, content (TipTap JSON 或 Markdown), plain_text, word_count, source(`ai|manual|import|restore|revise`), note, created_at
 
-**chapter_summaries**：id, chapter_id, branch_id, chapter_version_id, `content_hash`（生成时正文的哈希，用于跳过重复生成）, summary, model, `locked`（用户手动编辑过，自动流程不覆盖）, created_at
+**chapter_summaries**：id, chapter_id, branch_id, chapter_version_id, `content_hash`（生成时正文的哈希，用于跳过重复生成）, summary, model, `locked`（用户手动编辑过，自动流程不覆盖）, created_at, updated_at — UNIQUE (chapter_id, branch_id)，每章每条故事线只保留当前一份
 > 是否过期 = 当前 head 版本正文哈希 ≠ content_hash，查询时计算，不单独存。
 
 **chapter_facts**：id, summary_id, chapter_id, kind(`character_state|relation|location|item|event|knowledge|foreshadow`), subject, fact, story_time
@@ -111,7 +111,8 @@
 **context_snapshots**：id, segments JSON（`[{kind, refId, tokens, hash, truncated}]`）, total_tokens, created_at
 
 ## 协作物
-**proposals**：id, project_id, message_id, op(`add|update|delete|merge`), kind(`bible|outline|node|edge|foreshadow|section_template|tag_dimension|tag|relation|state_field`), target_id, payload JSON, status(`pending|accepted|rejected`), created_at, resolved_at
+**proposals**：id, project_id, message_id, op(`add|update|delete|merge`), kind(`bible|chapter_final|outline|node|edge|foreshadow|section_template|tag_dimension|tag|relation|state_field`), target_id, payload JSON, reason, status(`pending|accepted|rejected`), created_at, resolved_at
+> M2 实现：`bible`（新增/修改/删除设定，按名称或关键词对齐已有条目；新增被接受后 target_id 指向新条目）和 `chapter_final`（定稿建议卡片，target_id = 章节）。其他种类先保存展示，后续里程碑支持自动应用。
 
 **comments**：id, project_id, target_kind(`chapter|node|edge`), target_id, chapter_version_id（仅正文批注）, anchor JSON（正文：ProseMirror from/to + 引用文本用于重定位）, parent_comment_id（讨论回复）, text, resolved BOOL, created_at
 

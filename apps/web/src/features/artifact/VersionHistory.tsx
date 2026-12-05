@@ -22,18 +22,24 @@ export function VersionHistory({
   const { data: head } = useContent(projectId, chapterId);
   const { data: versions = [] } = useQuery({
     queryKey: qk.versions(projectId, chapterId),
-    queryFn: () => get<Omit<ChapterVersionDTO, 'content'>[]>(`/projects/${projectId}/chapters/${chapterId}/versions`),
+    queryFn: () =>
+      get<Omit<ChapterVersionDTO, 'content'>[]>(
+        `/projects/${projectId}/chapters/${chapterId}/versions`,
+      ),
     enabled: open,
   });
   const [selected, setSelected] = useState<string | null>(null);
   const { data: preview } = useQuery({
     queryKey: ['version', selected],
-    queryFn: () => get<ChapterVersionDTO>(`/projects/${projectId}/chapters/${chapterId}/versions/${selected}`),
+    queryFn: () =>
+      get<ChapterVersionDTO>(`/projects/${projectId}/chapters/${chapterId}/versions/${selected}`),
     enabled: !!selected,
   });
 
   const restore = async (id: string) => {
-    const v = await post<ChapterVersionDTO>(`/projects/${projectId}/chapters/${chapterId}/versions/${id}/restore`);
+    const v = await post<ChapterVersionDTO>(
+      `/projects/${projectId}/chapters/${chapterId}/versions/${id}/restore`,
+    );
     qc.setQueryData(qk.content(projectId, chapterId), v);
     await Promise.all([
       qc.invalidateQueries({ queryKey: qk.versions(projectId, chapterId) }),
@@ -50,14 +56,22 @@ export function VersionHistory({
             <button
               className={cx(
                 'w-full rounded-lg border px-3 py-2 text-left text-sm',
-                selected === v.id ? 'border-stone-800 dark:border-stone-200' : 'border-stone-200 dark:border-stone-800',
+                selected === v.id
+                  ? 'border-stone-800 dark:border-stone-200'
+                  : 'border-stone-200 dark:border-stone-800',
               )}
               onClick={() => setSelected(selected === v.id ? null : v.id)}
             >
               <div className="flex items-center gap-2">
                 <span className="font-medium">{SOURCE_LABEL[v.source] ?? v.source}</span>
-                {head && 'id' in head && head.id === v.id && <span className="rounded bg-emerald-100 px-1 text-xs text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">当前</span>}
-                <span className="ml-auto text-xs text-stone-500">{v.word_count.toLocaleString()} 字</span>
+                {head && 'id' in head && head.id === v.id && (
+                  <span className="rounded bg-emerald-100 px-1 text-xs text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+                    当前
+                  </span>
+                )}
+                <span className="ml-auto text-xs text-stone-500">
+                  {v.word_count.toLocaleString()} 字
+                </span>
               </div>
               <div className="text-xs text-stone-500">
                 {new Date(v.updated_at).toLocaleString()}
@@ -66,7 +80,9 @@ export function VersionHistory({
             </button>
             {selected === v.id && preview && (
               <div className="mt-1 space-y-2 rounded-lg bg-white p-3 dark:bg-stone-950">
-                <pre className="prose-story max-h-72 overflow-auto text-sm whitespace-pre-wrap">{preview.content}</pre>
+                <pre className="prose-story max-h-72 overflow-auto text-sm whitespace-pre-wrap">
+                  {preview.content}
+                </pre>
                 {!(head && 'id' in head && head.id === v.id) && (
                   <Button size="sm" variant="primary" onClick={() => restore(v.id)}>
                     恢复到这个版本

@@ -8,6 +8,8 @@ export interface StreamingState {
   mode: WorkMode;
   chapterId: string | null;
   text: string;
+  /** 准备阶段的进度（例如正在补前文摘要） */
+  status?: string;
   abort: AbortController;
 }
 
@@ -16,6 +18,8 @@ interface UIState {
   chapterId: string | null;
   mode: WorkMode;
   tab: ArtifactTab;
+  /** 设定集中选中的条目 */
+  bibleEntryId: string | null;
   settingsOpen: boolean;
   contextMessageId: string | null;
   streaming: StreamingState | null;
@@ -24,9 +28,12 @@ interface UIState {
   setChapter: (id: string | null) => void;
   setMode: (m: WorkMode) => void;
   setTab: (t: ArtifactTab) => void;
+  openBibleEntry: (id: string | null) => void;
   setSettingsOpen: (v: boolean) => void;
   showContext: (id: string | null) => void;
-  setStreaming: (s: StreamingState | null | ((cur: StreamingState | null) => StreamingState | null)) => void;
+  setStreaming: (
+    s: StreamingState | null | ((cur: StreamingState | null) => StreamingState | null),
+  ) => void;
   setError: (e: string | null) => void;
 }
 
@@ -37,6 +44,7 @@ export const useUI = create<UIState>((set) => ({
   chapterId: null,
   mode: 'brainstorm',
   tab: 'text',
+  bibleEntryId: null,
   settingsOpen: false,
   contextMessageId: null,
   streaming: null,
@@ -44,11 +52,12 @@ export const useUI = create<UIState>((set) => ({
   setProject: (id) => {
     if (id) localStorage.setItem('sw.projectId', id);
     else localStorage.removeItem('sw.projectId');
-    set({ projectId: id, chapterId: null, mode: 'brainstorm', tab: 'text' });
+    set({ projectId: id, chapterId: null, mode: 'brainstorm', tab: 'text', bibleEntryId: null });
   },
   setChapter: (id) => set({ chapterId: id }),
   setMode: (mode) => set({ mode }),
   setTab: (tab) => set({ tab }),
+  openBibleEntry: (bibleEntryId) => set({ bibleEntryId, tab: 'bible' }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   showContext: (contextMessageId) => set({ contextMessageId }),
   setStreaming: (s) => set((st) => ({ streaming: typeof s === 'function' ? s(st.streaming) : s })),

@@ -16,7 +16,10 @@ export function textToHtml(text: string): string {
 }
 
 export function editorToText(editor: Editor): string {
-  return editor.getText({ blockSeparator: '\n\n' }).replace(/\n{3,}/g, '\n\n').trim();
+  return editor
+    .getText({ blockSeparator: '\n\n' })
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function ChapterEditor({
@@ -31,19 +34,25 @@ export function ChapterEditor({
   const qc = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirty = useRef(false);
-  const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>(
+    'idle',
+  );
 
   const save = async (editor: Editor) => {
     if (!dirty.current) return;
     dirty.current = false;
     setSaveState('saving');
     try {
-      const v = await put<ChapterVersionDTO>(`/projects/${projectId}/chapters/${chapterId}/content`, {
-        content: editorToText(editor),
-      });
+      const v = await put<ChapterVersionDTO>(
+        `/projects/${projectId}/chapters/${chapterId}/content`,
+        {
+          content: editorToText(editor),
+        },
+      );
       qc.setQueryData(qk.content(projectId, chapterId), v);
       void qc.invalidateQueries({ queryKey: qk.chapters(projectId) });
       void qc.invalidateQueries({ queryKey: qk.versions(projectId, chapterId) });
+      void qc.invalidateQueries({ queryKey: qk.summary(projectId, chapterId) });
       setSaveState('saved');
     } catch {
       dirty.current = true;
@@ -52,7 +61,14 @@ export function ChapterEditor({
   };
 
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: false, codeBlock: false, blockquote: false, horizontalRule: false })],
+    extensions: [
+      StarterKit.configure({
+        heading: false,
+        codeBlock: false,
+        blockquote: false,
+        horizontalRule: false,
+      }),
+    ],
     content: textToHtml(loaded?.content ?? ''),
     editorProps: {
       attributes: { class: 'prose-story min-h-[50vh] outline-none', 'aria-label': '章节正文' },

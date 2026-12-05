@@ -24,7 +24,11 @@ export function Workspace({ projectId }: { projectId: string }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-stone-200 px-4 text-sm dark:border-stone-800">
-        <button className="text-stone-500 hover:text-stone-900 dark:hover:text-stone-100" onClick={() => setProject(null)} title="返回项目列表">
+        <button
+          className="text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+          onClick={() => setProject(null)}
+          title="返回项目列表"
+        >
           ☰
         </button>
         <span className="font-semibold">《{project?.title ?? '…'}》</span>
@@ -44,7 +48,10 @@ export function Workspace({ projectId }: { projectId: string }) {
         >
           模型: {modelLabel}
         </button>
-        <button className="rounded px-2 py-1 hover:bg-stone-200 dark:hover:bg-stone-800" onClick={() => setSettingsOpen(true)}>
+        <button
+          className="rounded px-2 py-1 hover:bg-stone-200 dark:hover:bg-stone-800"
+          onClick={() => setSettingsOpen(true)}
+        >
           ⚙ 设置
         </button>
       </header>

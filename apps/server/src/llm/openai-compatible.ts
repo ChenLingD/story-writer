@@ -15,7 +15,10 @@ export class OpenAICompatibleProvider implements LLMProvider {
     });
   }
 
-  async *stream(messages: ChatMessage[], opts: StreamOptions): AsyncGenerator<string, StreamResult> {
+  async *stream(
+    messages: ChatMessage[],
+    opts: StreamOptions,
+  ): AsyncGenerator<string, StreamResult> {
     const stream = await this.client.chat.completions.create(
       {
         model: opts.model,

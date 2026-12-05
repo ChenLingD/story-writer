@@ -1,10 +1,25 @@
-import type { ChapterStatus, WorkMode, WritingPace } from '@sw/shared';
+import type { BibleType, ChapterStatus, SelectiveLogic, WorkMode, WritingPace } from '@sw/shared';
 
 export const PACES: { value: WritingPace; label: string; desc: string; available: boolean }[] = [
-  { value: 'planned', label: '规划写作', desc: '确认大纲 → 确认本章节拍 → 整章写作（推荐）', available: true },
-  { value: 'beat_by_beat', label: '逐节拍', desc: '每个节拍单独生成一段，逐段确认（M4 推出）', available: false },
+  {
+    value: 'planned',
+    label: '规划写作',
+    desc: '确认大纲 → 确认本章节拍 → 整章写作（推荐）',
+    available: true,
+  },
+  {
+    value: 'beat_by_beat',
+    label: '逐节拍',
+    desc: '每个节拍单独生成一段，逐段确认（M4 推出）',
+    available: false,
+  },
   { value: 'cowrite', label: '共写接龙', desc: '你写一段，AI 接一段（M4 推出）', available: false },
-  { value: 'freeform', label: '自由续写', desc: '不需要节拍，根据前文和一句话指令接着写', available: true },
+  {
+    value: 'freeform',
+    label: '自由续写',
+    desc: '不需要节拍，根据前文和一句话指令接着写',
+    available: true,
+  },
   { value: 'quick', label: '快速', desc: 'AI 自行规划节拍并直接写完整章', available: true },
 ];
 
@@ -32,4 +47,28 @@ export const SOURCE_LABEL: Record<string, string> = {
   import: '导入',
   restore: '恢复',
   revise: 'AI 修订',
+};
+
+export const BIBLE_TYPES: Record<BibleType, { icon: string; label: string }> = {
+  character: { icon: '👤', label: '人物' },
+  location: { icon: '📍', label: '地点' },
+  faction: { icon: '⚑', label: '势力' },
+  item: { icon: '🗝', label: '物品' },
+  lore: { icon: '📜', label: '设定' },
+  other: { icon: '📄', label: '其他' },
+};
+
+export const LOGIC_LABEL: Record<SelectiveLogic, string> = {
+  and_any: '且含任一',
+  and_all: '且含全部',
+  not_any: '且都不含',
+  not_all: '且不全含',
+};
+
+export const BIBLE_SOURCE: Record<string, string> = {
+  manual: '手动创建',
+  ai: 'AI 提议',
+  st_worldbook: 'ST 世界书',
+  st_card: 'ST 角色卡',
+  draft: '草稿抽取',
 };

@@ -13,7 +13,10 @@ export const DEFAULT_PROMPTS = {
 
   'mode.brainstorm': `[任务:构思]
 和作者一起构思故事。认真回应作者的想法，给出具体、有画面感的建议；在合适的时候提出 2–3 个可选方向或关键问题，帮助作者把想法落地。
-用自然的对话回复，不要输出代码块。`,
+用自然的对话回复。
+当讨论中出现了新的人物、地点、势力、物品或世界规则，或者已有设定需要修改时，在回复末尾附加一个 \`\`\`sw:proposals 代码块，内容为 JSON 数组：
+[{"op": "add", "kind": "bible", "data": {"type": "character|location|faction|item|lore|other", "name": "名称", "keys": ["触发关键词"], "content": "设定内容"}, "reason": "一句话理由"}]
+修改已有条目时 op 为 "update"，用 "targetName" 写条目名称，data 只写需要改的字段（content 写改后的完整内容）。没有需要记录的设定时不要输出这个代码块。`,
 
   'mode.outline': `[任务:大纲]
 根据目前的讨论和已有大纲，整理或修改全书大纲。
@@ -38,6 +41,11 @@ export const DEFAULT_PROMPTS = {
   'mode.write_freeform': `[任务:写作]
 根据前文和作者的指令，续写第{{chapter_no}}章《{{chapter_title}}》的正文。
 只输出新写的正文：不重复已有内容，不写说明，不使用代码块。`,
+
+  'mode.summarize': `[任务:摘要]
+为第{{chapter_no}}章《{{chapter_title}}》写一段 200–400 字的剧情摘要，供后续章节写作时参考。
+按发生顺序概括关键事件；写清人物的行动、状态和关系变化，新出现的人物或设定，埋下的伏笔与悬念，以及章末停在什么局面。
+只输出摘要正文，不加标题或说明。`,
 } as const;
 
 export type PromptKey = keyof typeof DEFAULT_PROMPTS;
@@ -51,16 +59,18 @@ export class PromptRepo {
 
   get(key: PromptKey): string {
     const r = this.db.prepare('SELECT content FROM prompt_templates WHERE key = ?').get(key) as
-      | { content: string }
-      | undefined;
+      { content: string } | undefined;
     return r?.content ?? DEFAULT_PROMPTS[key];
   }
 
   list() {
     const custom = new Map(
-      (this.db.prepare('SELECT key, content FROM prompt_templates').all() as { key: string; content: string }[]).map(
-        (r) => [r.key, r.content],
-      ),
+      (
+        this.db.prepare('SELECT key, content FROM prompt_templates').all() as {
+          key: string;
+          content: string;
+        }[]
+      ).map((r) => [r.key, r.content]),
     );
     return (Object.keys(DEFAULT_PROMPTS) as PromptKey[]).map((key) => ({
       key,

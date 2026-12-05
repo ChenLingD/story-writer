@@ -13,6 +13,7 @@ export default defineConfig({
   outputDir: 'tests/e2e/.results',
   webServer: [
     { command: 'npm run start -w @sw/server', url: 'http://127.0.0.1:8788/api/health', env, reuseExistingServer: false },
-    { command: 'npm run dev -w @sw/web', url: 'http://127.0.0.1:5174', env, reuseExistingServer: false },
+    // Playwright 在 Windows 上强制结束 Vite，进程锁文件会残留；E2E 用独立端口（strictPort），跳过锁检查
+    { command: 'npm run dev -w @sw/web -- --bypass-lock', url: 'http://127.0.0.1:5174', env, reuseExistingServer: false },
   ],
 });

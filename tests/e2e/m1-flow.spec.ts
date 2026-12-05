@@ -1,6 +1,7 @@
 ﻿import { expect, test, type Page } from '@playwright/test';
 
-const shot = (page: Page, name: string) => page.screenshot({ path: `tests/e2e/.results/screens/${name}.png` });
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `tests/e2e/.results/screens/${name}.png` });
 
 test('M1：配置模型 → 新建项目 → 构思 → 大纲 → 节拍 → 写作 → 手动编辑', async ({ page }) => {
   await page.goto('/');

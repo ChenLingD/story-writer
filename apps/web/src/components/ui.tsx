@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
 import { useEffect } from 'react';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -18,10 +24,12 @@ export function Button({
       className={cx(
         'inline-flex items-center justify-center gap-1 rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm',
-        variant === 'primary' && 'bg-stone-900 text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300',
+        variant === 'primary' &&
+          'bg-stone-900 text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300',
         variant === 'secondary' &&
           'border border-stone-300 bg-white hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800',
-        variant === 'ghost' && 'text-stone-600 hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800',
+        variant === 'ghost' &&
+          'text-stone-600 hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800',
         variant === 'danger' && 'text-red-600 hover:bg-red-50 dark:hover:bg-red-950',
         className,
       )}
@@ -44,7 +52,15 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={cx(field, props.className)} />;
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <label className="block space-y-1">
       <span className="text-xs font-medium text-stone-600 dark:text-stone-400">{label}</span>
@@ -75,7 +91,10 @@ export function Dialog({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" onMouseDown={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6"
+      onMouseDown={onClose}
+    >
       <div
         role="dialog"
         aria-label={title}
@@ -87,7 +106,11 @@ export function Dialog({
       >
         <div className="flex items-center border-b border-stone-200 px-5 py-3 dark:border-stone-800">
           <h2 className="font-semibold">{title}</h2>
-          <button className="ml-auto text-stone-500 hover:text-stone-900" onClick={onClose} aria-label="关闭">
+          <button
+            className="ml-auto text-stone-500 hover:text-stone-900"
+            onClick={onClose}
+            aria-label="关闭"
+          >
             ✕
           </button>
         </div>
@@ -97,7 +120,17 @@ export function Dialog({
   );
 }
 
-export function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Drawer({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+}) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/20" onMouseDown={onClose}>

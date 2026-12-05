@@ -51,7 +51,10 @@ describe('splitSwBlocks', () => {
     const { text, blocks } = splitSwBlocks(out);
     expect(text).toBe('这是第三章的节拍：\n\n需要调整吗？');
     expect(blocks).toHaveLength(1);
-    expect(blocks[0]).toMatchObject({ kind: 'beats', value: [{ text: '上阁楼' }, { text: '发现铁盒' }] });
+    expect(blocks[0]).toMatchObject({
+      kind: 'beats',
+      value: [{ text: '上阁楼' }, { text: '发现铁盒' }],
+    });
   });
 
   it('handles multiple blocks', () => {
@@ -62,7 +65,11 @@ describe('splitSwBlocks', () => {
 
   it('marks a truncated final block', () => {
     const { blocks } = splitSwBlocks('```sw:beats\n[{"text":"a"},{"text":"b');
-    expect(blocks[0]).toMatchObject({ kind: 'beats', truncated: true, value: [{ text: 'a' }, { text: 'b' }] });
+    expect(blocks[0]).toMatchObject({
+      kind: 'beats',
+      truncated: true,
+      value: [{ text: 'a' }, { text: 'b' }],
+    });
   });
 
   it('keeps the error when the block cannot be parsed', () => {

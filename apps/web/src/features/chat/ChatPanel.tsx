@@ -7,6 +7,7 @@ import { MODES, PACES, modeLabel } from '../../labels.ts';
 import { qk, useChapters, useConversation, useProject, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { BlockCard } from './BlockCards.tsx';
+import { ProposalList } from './ProposalCards.tsx';
 
 export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: conv } = useConversation(projectId);
@@ -30,7 +31,8 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const writeBlocked = mode === 'write' && pace === 'planned' && !chapter?.beats_confirmed;
 
   const setPace = useMutation({
-    mutationFn: (p: string | null) => put(`/projects/${projectId}/chapters/${chapterId}`, { pace: p }),
+    mutationFn: (p: string | null) =>
+      put(`/projects/${projectId}/chapters/${chapterId}`, { pace: p }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
   });
 
@@ -39,7 +41,10 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   }, [conv?.path.length, streaming?.text]);
 
   const canSend =
-    !streaming && (!needsChapter || !!chapter) && !writeBlocked && (input.trim() !== '' || mode === 'beats' || mode === 'write' || mode === 'outline');
+    !streaming &&
+    (!needsChapter || !!chapter) &&
+    !writeBlocked &&
+    (input.trim() !== '' || mode === 'beats' || mode === 'write' || mode === 'outline');
 
   const send = () => {
     if (!canSend) return;
@@ -51,7 +56,11 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   return (
     <section className="flex min-h-0 flex-col border-r border-stone-200 dark:border-stone-800">
       <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 text-sm dark:border-stone-800">
-        <div className="flex rounded-md border border-stone-300 p-0.5 dark:border-stone-700" role="tablist" aria-label="工作模式">
+        <div
+          className="flex rounded-md border border-stone-300 p-0.5 dark:border-stone-700"
+          role="tablist"
+          aria-label="工作模式"
+        >
           {MODES.map((m) => (
             <button
               key={m.value}
@@ -59,7 +68,9 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               aria-selected={mode === m.value}
               className={cx(
                 'rounded px-2.5 py-1 text-xs',
-                mode === m.value ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900' : 'text-stone-600 dark:text-stone-300',
+                mode === m.value
+                  ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                  : 'text-stone-600 dark:text-stone-300',
               )}
               onClick={() => setMode(m.value)}
             >
@@ -80,7 +91,9 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               value={chapter.pace ?? ''}
               onChange={(e) => setPace.mutate(e.target.value || null)}
             >
-              <option value="">跟随项目（{PACES.find((p) => p.value === project?.default_pace)?.label}）</option>
+              <option value="">
+                跟随项目（{PACES.find((p) => p.value === project?.default_pace)?.label}）
+              </option>
               {PACES.map((p) => (
                 <option key={p.value} value={p.value} disabled={!p.available}>
                   {p.label}
@@ -100,12 +113,19 @@ export function ChatPanel({ projectId }: { projectId: string }) {
         {streaming && (
           <div className="space-y-1">
             <div className="text-xs text-stone-400">AI · {modeLabel(streaming.mode)}</div>
-            {streaming.mode === 'write' ? (
+            {streaming.status && !streaming.text ? (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
+                {streaming.status}
+              </div>
+            ) : streaming.mode === 'write' ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950">
                 正在写入正文… {streaming.text.length} 字（右侧实时显示）
               </div>
             ) : (
-              <div className="text-sm whitespace-pre-wrap">{streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}<span className="animate-pulse">▍</span></div>
+              <div className="text-sm whitespace-pre-wrap">
+                {streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}
+                <span className="animate-pulse">▍</span>
+              </div>
             )}
           </div>
         )}
@@ -205,7 +225,11 @@ function Message({
 
   const swipe = m.sibling_ids.length > 1 && (
     <span className="inline-flex items-center gap-1 text-xs text-stone-500">
-      <button disabled={busy || sibIdx <= 0} onClick={() => switchTo(m.sibling_ids[sibIdx - 1]!)} className="disabled:opacity-30">
+      <button
+        disabled={busy || sibIdx <= 0}
+        onClick={() => switchTo(m.sibling_ids[sibIdx - 1]!)}
+        className="disabled:opacity-30"
+      >
         ◀
       </button>
       {sibIdx + 1}/{m.sibling_ids.length}
@@ -239,7 +263,12 @@ function Message({
                 disabled={busy}
                 onClick={() => {
                   setEditing(false);
-                  void turn({ mode: m.mode, input: draft, parent_id: m.parent_id, chapter_id: m.target?.chapter_id ?? null });
+                  void turn({
+                    mode: m.mode,
+                    input: draft,
+                    parent_id: m.parent_id,
+                    chapter_id: m.target?.chapter_id ?? null,
+                  });
                 }}
               >
                 发送（新分支）
@@ -300,22 +329,43 @@ function Message({
       ) : (
         text && <div className="text-sm leading-relaxed whitespace-pre-wrap">{text}</div>
       )}
-      {m.parsed?.blocks.map((b, i) => (
-        <BlockCard key={i} block={b} projectId={projectId} chapterId={m.target?.chapter_id ?? null} chapters={chapters} />
-      ))}
+      {m.parsed?.blocks
+        // 解析成功的提议块由下方的提议卡片展示
+        .filter((b) => !(b.kind === 'proposals' && !b.error && b.value !== undefined))
+        .map((b, i) => (
+          <BlockCard
+            key={i}
+            block={b}
+            projectId={projectId}
+            chapterId={m.target?.chapter_id ?? null}
+            chapters={chapters}
+          />
+        ))}
+      {m.proposals && m.proposals.length > 0 && (
+        <ProposalList proposals={m.proposals} projectId={projectId} />
+      )}
       <div className="flex items-center gap-3 text-xs text-stone-400">
         {swipe}
         <button
           className="hover:text-stone-700"
           disabled={busy || !m.parent_id}
           onClick={() =>
-            void turn({ mode: m.mode, regenerate: true, parent_id: m.parent_id, chapter_id: m.target?.chapter_id ?? null })
+            void turn({
+              mode: m.mode,
+              regenerate: true,
+              parent_id: m.parent_id,
+              chapter_id: m.target?.chapter_id ?? null,
+            })
           }
           title="重新生成（保留当前回复作为另一个分支）"
         >
           ↻ 重新生成
         </button>
-        <button className="hover:text-stone-700" onClick={() => showContext(m.id)} title="查看本次发送给模型的内容">
+        <button
+          className="hover:text-stone-700"
+          onClick={() => showContext(m.id)}
+          title="查看本次发送给模型的内容"
+        >
           📋 本次发送内容
         </button>
       </div>

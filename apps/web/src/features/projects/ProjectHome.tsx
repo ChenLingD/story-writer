@@ -64,8 +64,12 @@ export function ProjectHome() {
                   删除
                 </button>
               </div>
-              {p.description && <p className="mt-1 line-clamp-2 text-sm text-stone-500">{p.description}</p>}
-              <p className="mt-3 text-xs text-stone-400">更新于 {new Date(p.updated_at).toLocaleString()}</p>
+              {p.description && (
+                <p className="mt-1 line-clamp-2 text-sm text-stone-500">{p.description}</p>
+              )}
+              <p className="mt-3 text-xs text-stone-400">
+                更新于 {new Date(p.updated_at).toLocaleString()}
+              </p>
             </li>
           ))}
         </ul>
@@ -117,19 +121,28 @@ function NewProjectDialog({
         }}
       >
         <Field label="书名">
-          <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例如：雨夜旧宅" />
+          <Input
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="例如：雨夜旧宅"
+          />
         </Field>
         <Field label="简介（可选）">
           <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <fieldset className="space-y-2">
-          <legend className="text-xs font-medium text-stone-600 dark:text-stone-400">默认写作节奏（每章也可单独切换）</legend>
+          <legend className="text-xs font-medium text-stone-600 dark:text-stone-400">
+            默认写作节奏（每章也可单独切换）
+          </legend>
           {PACES.map((p) => (
             <label
               key={p.value}
               className={cx(
                 'flex cursor-pointer gap-2 rounded-md border p-2 text-sm',
-                pace === p.value ? 'border-stone-800 dark:border-stone-200' : 'border-stone-200 dark:border-stone-800',
+                pace === p.value
+                  ? 'border-stone-800 dark:border-stone-200'
+                  : 'border-stone-200 dark:border-stone-800',
                 !p.available && 'cursor-not-allowed opacity-50',
               )}
             >

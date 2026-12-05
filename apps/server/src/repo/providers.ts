@@ -42,13 +42,16 @@ export class ProviderRepo {
 
   private row(id: string): ProviderRow {
     const r = this.db.prepare('SELECT * FROM provider_profiles WHERE id = ?').get(id) as
-      | ProviderRow
-      | undefined;
+      ProviderRow | undefined;
     return r ?? notFound('模型服务');
   }
 
   list(): ProviderDTO[] {
-    return (this.db.prepare('SELECT * FROM provider_profiles ORDER BY created_at').all() as unknown as ProviderRow[]).map(toDTO);
+    return (
+      this.db
+        .prepare('SELECT * FROM provider_profiles ORDER BY created_at')
+        .all() as unknown as ProviderRow[]
+    ).map(toDTO);
   }
 
   get(id: string): ProviderDTO {
@@ -64,7 +67,16 @@ export class ProviderRepo {
         `INSERT INTO provider_profiles (id, name, base_url, api_key, default_model, params, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, p.name, p.base_url.replace(/\/+$/, ''), p.api_key ?? '', p.default_model, JSON.stringify(p.params), t, t);
+      .run(
+        id,
+        p.name,
+        p.base_url.replace(/\/+$/, ''),
+        p.api_key ?? '',
+        p.default_model,
+        JSON.stringify(p.params),
+        t,
+        t,
+      );
     return this.get(id);
   }
 
@@ -94,7 +106,9 @@ export class ProviderRepo {
   setCapability(id: string, model: string, cap: { vision?: boolean; json_mode?: boolean }) {
     const caps = parseJson<Record<string, object>>(this.row(id).model_capabilities, {});
     caps[model] = { ...(caps[model] ?? {}), ...cap };
-    this.db.prepare('UPDATE provider_profiles SET model_capabilities=? WHERE id=?').run(JSON.stringify(caps), id);
+    this.db
+      .prepare('UPDATE provider_profiles SET model_capabilities=? WHERE id=?')
+      .run(JSON.stringify(caps), id);
   }
 
   /** 只在后端内部使用：构造真正的客户端 */
@@ -106,7 +120,9 @@ export class ProviderRepo {
 
   // ---------- 任务路由 ----------
   routes(): TaskRouteDTO[] {
-    return this.db.prepare('SELECT task_kind, provider_id, model FROM task_routes').all() as unknown as TaskRouteDTO[];
+    return this.db
+      .prepare('SELECT task_kind, provider_id, model FROM task_routes')
+      .all() as unknown as TaskRouteDTO[];
   }
 
   setRoute(task: TaskKind, input: unknown) {
@@ -125,9 +141,15 @@ export class ProviderRepo {
   }
 
   /** 解析某类任务应使用的模型：任务路由 → chat 路由 → 第一个 Provider 的默认模型 */
-  resolve(task: TaskKind): { providerId: string; model: string; params: Record<string, number>; client: LLMProvider } {
+  resolve(task: TaskKind): {
+    providerId: string;
+    model: string;
+    params: Record<string, number>;
+    client: LLMProvider;
+  } {
     const routes = this.routes();
-    const route = routes.find((r) => r.task_kind === task) ?? routes.find((r) => r.task_kind === 'chat');
+    const route =
+      routes.find((r) => r.task_kind === task) ?? routes.find((r) => r.task_kind === 'chat');
     let providerId: string;
     let model: string;
     if (route) {
@@ -141,6 +163,11 @@ export class ProviderRepo {
     }
     if (!model) throw new HttpError(422, '没有选择模型，请在设置中为该服务选择默认模型');
     const row = this.row(providerId);
-    return { providerId, model, params: parseJson(row.params, {}), client: this.client(providerId) };
+    return {
+      providerId,
+      model,
+      params: parseJson(row.params, {}),
+      client: this.client(providerId),
+    };
   }
 }

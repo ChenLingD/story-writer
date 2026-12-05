@@ -67,13 +67,18 @@ export function BeatsPanel({
 
   return (
     <div className="border-b border-stone-200 bg-stone-100/60 px-6 py-3 text-sm dark:border-stone-800 dark:bg-stone-900/40">
-      <button className="flex w-full items-center gap-2 text-left" onClick={() => setOpen(!expanded)}>
+      <button
+        className="flex w-full items-center gap-2 text-left"
+        onClick={() => setOpen(!expanded)}
+      >
         <span className="text-xs">{expanded ? '▾' : '▸'}</span>
         <span className="font-medium">第{chapterNo}章节拍</span>
         <span
           className={cx(
             'rounded px-1.5 text-xs',
-            plan?.confirmed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800',
+            plan?.confirmed
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300'
+              : 'bg-stone-200 text-stone-600 dark:bg-stone-800',
           )}
         >
           {plan?.confirmed ? '已确认' : beats.length ? '未确认' : '未规划'}
@@ -85,15 +90,26 @@ export function BeatsPanel({
       {expanded && (
         <div className="mt-3 space-y-2">
           {!needsBeats && (
-            <p className="text-xs text-stone-500">当前节奏不要求节拍，可以直接在对话中切到"写作"。节拍仍然可以写，写作时会作为参考。</p>
+            <p className="text-xs text-stone-500">
+              当前节奏不要求节拍，可以直接在对话中切到"写作"。节拍仍然可以写，写作时会作为参考。
+            </p>
           )}
-          {beats.length === 0 && <p className="text-xs text-stone-500">还没有节拍。可以让 AI 规划，也可以自己添加。</p>}
+          {beats.length === 0 && (
+            <p className="text-xs text-stone-500">还没有节拍。可以让 AI 规划，也可以自己添加。</p>
+          )}
           <ol className="space-y-2">
             {beats.map((b, i) => (
               <li key={b.id ?? i} className="flex items-start gap-2">
-                <span className="mt-1.5 w-5 shrink-0 text-right text-xs text-stone-400">{i + 1}.</span>
+                <span className="mt-1.5 w-5 shrink-0 text-right text-xs text-stone-400">
+                  {i + 1}.
+                </span>
                 <div className="flex-1 space-y-1">
-                  <Textarea rows={1} value={b.text} onChange={(e) => update(i, { text: e.target.value })} placeholder="这个场景发生什么" />
+                  <Textarea
+                    rows={1}
+                    value={b.text}
+                    onChange={(e) => update(i, { text: e.target.value })}
+                    placeholder="这个场景发生什么"
+                  />
                   <input
                     value={b.notes}
                     onChange={(e) => update(i, { notes: e.target.value })}
@@ -102,10 +118,20 @@ export function BeatsPanel({
                   />
                 </div>
                 <div className="flex flex-col text-xs text-stone-400">
-                  <button disabled={i === 0} onClick={() => move(i, -1)} className="disabled:opacity-30" aria-label="上移">
+                  <button
+                    disabled={i === 0}
+                    onClick={() => move(i, -1)}
+                    className="disabled:opacity-30"
+                    aria-label="上移"
+                  >
                     ▲
                   </button>
-                  <button disabled={i === beats.length - 1} onClick={() => move(i, 1)} className="disabled:opacity-30" aria-label="下移">
+                  <button
+                    disabled={i === beats.length - 1}
+                    onClick={() => move(i, 1)}
+                    className="disabled:opacity-30"
+                    aria-label="下移"
+                  >
                     ▼
                   </button>
                   <button
@@ -120,10 +146,7 @@ export function BeatsPanel({
             ))}
           </ol>
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button
-              size="sm"
-              onClick={() => setBeats((bs) => [...bs, { text: '', notes: '' }])}
-            >
+            <Button size="sm" onClick={() => setBeats((bs) => [...bs, { text: '', notes: '' }])}>
               + 节拍
             </Button>
             <Button size="sm" disabled={busy} onClick={planWithAI}>
@@ -140,16 +163,27 @@ export function BeatsPanel({
                 取消确认
               </Button>
             ) : (
-              <Button size="sm" disabled={busy || !beats.some((b) => b.text.trim())} onClick={() => persist(true)}>
+              <Button
+                size="sm"
+                disabled={busy || !beats.some((b) => b.text.trim())}
+                onClick={() => persist(true)}
+              >
                 确认节拍
               </Button>
             )}
-            <Button size="sm" variant="primary" disabled={busy || !beats.some((b) => b.text.trim())} onClick={confirmAndWrite}>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={busy || !beats.some((b) => b.text.trim())}
+              onClick={confirmAndWrite}
+            >
               {hasContent ? '确认并重写本章' : '确认并开始写作'}
             </Button>
           </div>
           {hasContent && dirty && (
-            <p className="text-xs text-amber-600">本章已有正文。修改节拍不会自动改写正文；点"确认并重写本章"会生成新版本，旧版本可在历史中找回。</p>
+            <p className="text-xs text-amber-600">
+              本章已有正文。修改节拍不会自动改写正文；点"确认并重写本章"会生成新版本，旧版本可在历史中找回。
+            </p>
           )}
         </div>
       )}

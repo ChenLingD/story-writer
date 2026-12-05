@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { ZodError } from 'zod';
-import type { HealthResponse, TaskKind, TurnEvent } from '@sw/shared';
-import { taskKindSchema } from '@sw/shared';
+import type { FinalizeResultDTO, HealthResponse, TaskKind, TurnEvent } from '@sw/shared';
+import { taskKindSchema, toStWorldbook } from '@sw/shared';
+import { ensureSummary } from './harness/summarize.ts';
+import { contentHash } from './repo/summaries.ts';
 import type { Db } from './db/index.ts';
 import { HttpError } from './db/util.ts';
 import { config } from './config.ts';
@@ -14,14 +16,15 @@ const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 function errorMessage(e: unknown): string {
-  if (e instanceof ZodError) return e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('；');
+  if (e instanceof ZodError)
+    return e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('；');
   return e instanceof Error ? e.message : String(e);
 }
 
 export function createApp(db: Db) {
   const app = new Hono();
   const repos = createRepos(db);
-  const { projects, conversations, providers, prompts } = repos;
+  const { projects, conversations, providers, prompts, bible, summaries, proposals } = repos;
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
@@ -42,7 +45,9 @@ export function createApp(db: Db) {
   // ---------- 模型服务 ----------
   app.get('/api/providers', (c) => c.json(providers.list()));
   app.post('/api/providers', async (c) => c.json(providers.create(await c.req.json()), 201));
-  app.put('/api/providers/:id', async (c) => c.json(providers.update(c.req.param('id'), await c.req.json())));
+  app.put('/api/providers/:id', async (c) =>
+    c.json(providers.update(c.req.param('id'), await c.req.json())),
+  );
   app.delete('/api/providers/:id', (c) => {
     providers.delete(c.req.param('id'));
     return c.body(null, 204);
@@ -65,7 +70,10 @@ export function createApp(db: Db) {
     const started = Date.now();
     let reply = '';
     try {
-      const gen = client.stream([{ role: 'user', content: '请只回复"好"。' }], { model, max_tokens: 8 });
+      const gen = client.stream([{ role: 'user', content: '请只回复"好"。' }], {
+        model,
+        max_tokens: 8,
+      });
       for (;;) {
         const r = await gen.next();
         if (r.done) break;
@@ -74,7 +82,13 @@ export function createApp(db: Db) {
     } catch (e) {
       return c.json({ ok: false, error: errorMessage(e) });
     }
-    const result: { ok: true; latency_ms: number; reply: string; vision?: boolean; vision_error?: string } = {
+    const result: {
+      ok: true;
+      latency_ms: number;
+      reply: string;
+      vision?: boolean;
+      vision_error?: string;
+    } = {
       ok: true,
       latency_ms: Date.now() - started,
       reply,
@@ -133,19 +147,38 @@ export function createApp(db: Db) {
   app.get('/api/projects', (c) => c.json(projects.list()));
   app.post('/api/projects', async (c) => c.json(projects.create(await c.req.json()), 201));
   app.get('/api/projects/:id', (c) => c.json(projects.get(c.req.param('id'))));
-  app.put('/api/projects/:id', async (c) => c.json(projects.update(c.req.param('id'), await c.req.json())));
+  app.put('/api/projects/:id', async (c) =>
+    c.json(projects.update(c.req.param('id'), await c.req.json())),
+  );
   app.delete('/api/projects/:id', (c) => {
     projects.delete(c.req.param('id'));
     return c.body(null, 204);
   });
 
   // ---------- 章节 ----------
-  app.get('/api/projects/:id/chapters', (c) => c.json(projects.chapters(c.req.param('id'))));
+  app.get('/api/projects/:id/chapters', (c) => {
+    const id = c.req.param('id');
+    const branchId = projects.branch(id).id;
+    return c.json(
+      projects.chapters(id).map((ch) => {
+        const row = summaries.row(ch.id, branchId);
+        if (!row) return { ...ch, summary_state: 'none' as const };
+        const content = projects.headVersion(id, ch.id)?.content ?? '';
+        return {
+          ...ch,
+          summary_state:
+            row.content_hash === contentHash(content) ? ('fresh' as const) : ('stale' as const),
+        };
+      }),
+    );
+  });
   app.post('/api/projects/:id/chapters', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { title?: string; after_id?: string };
     return c.json(projects.createChapter(c.req.param('id'), body), 201);
   });
-  app.post('/api/projects/:id/chapters/from-outline', (c) => c.json(projects.chaptersFromOutline(c.req.param('id'))));
+  app.post('/api/projects/:id/chapters/from-outline', (c) =>
+    c.json(projects.chaptersFromOutline(c.req.param('id'))),
+  );
   app.put('/api/projects/:id/chapters/:cid', async (c) =>
     c.json(projects.updateChapter(c.req.param('id'), c.req.param('cid'), await c.req.json())),
   );
@@ -160,30 +193,168 @@ export function createApp(db: Db) {
   });
   app.put('/api/projects/:id/chapters/:cid/content', async (c) => {
     const { content } = (await c.req.json()) as { content: string };
-    return c.json(projects.saveContent(c.req.param('id'), c.req.param('cid'), String(content ?? ''), 'manual'));
+    return c.json(
+      projects.saveContent(c.req.param('id'), c.req.param('cid'), String(content ?? ''), 'manual'),
+    );
   });
   app.get('/api/projects/:id/chapters/:cid/versions', (c) => {
     projects.chapter(c.req.param('id'), c.req.param('cid'));
     return c.json(projects.versions(c.req.param('cid')));
   });
-  app.get('/api/projects/:id/chapters/:cid/versions/:vid', (c) => c.json(projects.version(c.req.param('vid'))));
+  app.get('/api/projects/:id/chapters/:cid/versions/:vid', (c) =>
+    c.json(projects.version(c.req.param('vid'))),
+  );
   app.post('/api/projects/:id/chapters/:cid/versions/:vid/restore', (c) =>
     c.json(projects.restoreVersion(c.req.param('id'), c.req.param('cid'), c.req.param('vid'))),
   );
 
   // ---------- 大纲 / 节拍 ----------
   app.get('/api/projects/:id/outline', (c) => c.json(projects.outline(c.req.param('id'))));
-  app.put('/api/projects/:id/outline', async (c) => c.json(projects.saveOutline(c.req.param('id'), await c.req.json())));
-  app.get('/api/projects/:id/chapters/:cid/beats', (c) => c.json(projects.beats(c.req.param('id'), c.req.param('cid'))));
+  app.put('/api/projects/:id/outline', async (c) =>
+    c.json(projects.saveOutline(c.req.param('id'), await c.req.json())),
+  );
+  app.get('/api/projects/:id/chapters/:cid/beats', (c) =>
+    c.json(projects.beats(c.req.param('id'), c.req.param('cid'))),
+  );
   app.put('/api/projects/:id/chapters/:cid/beats', async (c) =>
     c.json(projects.saveBeats(c.req.param('id'), c.req.param('cid'), await c.req.json())),
   );
+
+  // ---------- 设定集 / 风格卡（M2） ----------
+  app.get('/api/projects/:id/bible', (c) => {
+    projects.get(c.req.param('id'));
+    return c.json(bible.list(c.req.param('id')));
+  });
+  app.post('/api/projects/:id/bible', async (c) => {
+    projects.get(c.req.param('id'));
+    return c.json(bible.create(c.req.param('id'), await c.req.json()), 201);
+  });
+  /** 批量导入（ST 世界书 / 角色卡在前端解析预览后提交） */
+  app.post('/api/projects/:id/bible/import', async (c) => {
+    const id = c.req.param('id');
+    projects.get(id);
+    const { entries } = (await c.req.json()) as { entries: unknown[] };
+    if (!Array.isArray(entries) || entries.length === 0)
+      throw new HttpError(400, '没有要导入的条目');
+    const created = bible.createMany(id, entries);
+    projects.touch(id);
+    return c.json({ created: created.length });
+  });
+  app.get('/api/projects/:id/bible/export/worldbook', (c) => {
+    const id = c.req.param('id');
+    const p = projects.get(id);
+    const ids = c.req.query('ids')?.split(',').filter(Boolean);
+    const list = bible.list(id).filter((e) => !ids || ids.includes(e.id));
+    const fileName = encodeURIComponent(`${p.title}-世界书.json`);
+    c.header('Content-Disposition', `attachment; filename*=UTF-8''${fileName}`);
+    return c.json(toStWorldbook(list));
+  });
+  app.put('/api/projects/:id/bible/:eid', async (c) =>
+    c.json(bible.update(c.req.param('id'), c.req.param('eid'), await c.req.json())),
+  );
+  app.delete('/api/projects/:id/bible/:eid', (c) => {
+    bible.delete(c.req.param('id'), c.req.param('eid'));
+    return c.body(null, 204);
+  });
+  app.get('/api/projects/:id/style', (c) => {
+    projects.get(c.req.param('id'));
+    return c.json(bible.style(c.req.param('id')));
+  });
+  app.put('/api/projects/:id/style', async (c) => {
+    projects.get(c.req.param('id'));
+    return c.json(bible.setStyle(c.req.param('id'), await c.req.json()));
+  });
+
+  // ---------- 章节摘要与定稿（FR-7） ----------
+  const summaryOf = (projectId: string, chapterId: string) => {
+    const content = projects.headVersion(projectId, chapterId)?.content ?? '';
+    return summaries.get(chapterId, projects.branch(projectId).id, content);
+  };
+
+  /** 标记定稿 → 生成摘要（正文没变或摘要被手动改过时不调用模型） */
+  const finalize = async (projectId: string, chapterId: string): Promise<FinalizeResultDTO> => {
+    const ch = projects.chapter(projectId, chapterId);
+    if (!ch.word_count) throw new HttpError(422, '这一章还没有正文');
+    projects.setChapterStatus(projectId, chapterId, 'final');
+    proposals.resolveFinalizeFor(projectId, chapterId, 'accepted');
+    try {
+      const r = await ensureSummary(repos, projectId, chapterId);
+      return {
+        chapter: projects.chapter(projectId, chapterId),
+        summary: r.summary,
+        summary_status: r.status,
+      };
+    } catch (e) {
+      return {
+        chapter: projects.chapter(projectId, chapterId),
+        summary: summaryOf(projectId, chapterId),
+        summary_status: 'error',
+        error: errorMessage(e),
+      };
+    }
+  };
+
+  app.post('/api/projects/:id/chapters/:cid/finalize', async (c) =>
+    c.json(await finalize(c.req.param('id'), c.req.param('cid'))),
+  );
+  app.get('/api/projects/:id/chapters/:cid/summary', (c) => {
+    projects.chapter(c.req.param('id'), c.req.param('cid'));
+    return c.json(summaryOf(c.req.param('id'), c.req.param('cid')));
+  });
+  /** 手动修改摘要：锁定，自动流程不再覆盖 */
+  app.put('/api/projects/:id/chapters/:cid/summary', async (c) => {
+    const [pid, cid] = [c.req.param('id'), c.req.param('cid')];
+    projects.chapter(pid, cid);
+    const { summary } = (await c.req.json()) as { summary: string };
+    const head = projects.headVersion(pid, cid);
+    summaries.save({
+      chapterId: cid,
+      branchId: projects.branch(pid).id,
+      versionId: head?.id ?? null,
+      hash: contentHash(head?.content ?? ''),
+      summary: String(summary ?? '').trim(),
+      model: null,
+      locked: true,
+    });
+    return c.json(summaryOf(pid, cid));
+  });
+  /** 手动要求重新生成（会覆盖手动摘要） */
+  app.post('/api/projects/:id/chapters/:cid/summary/regenerate', async (c) => {
+    const [pid, cid] = [c.req.param('id'), c.req.param('cid')];
+    try {
+      const r = await ensureSummary(repos, pid, cid, { force: true });
+      return c.json(r.summary);
+    } catch (e) {
+      throw new HttpError(502, `摘要生成失败：${errorMessage(e)}`);
+    }
+  });
+
+  // ---------- 提议 ----------
+  app.post('/api/projects/:id/proposals/:pid/accept', async (c) => {
+    const [projectId, pid] = [c.req.param('id'), c.req.param('pid')];
+    const p = proposals.get(projectId, pid);
+    if (p.kind === 'chapter_final') {
+      if (p.status !== 'pending') throw new HttpError(409, '这条提议已经处理过了');
+      const result = await finalize(projectId, p.target_id ?? '');
+      return c.json({ proposal: proposals.get(projectId, pid), finalize: result });
+    }
+    const body = (await c.req.json().catch(() => ({}))) as { payload?: Record<string, unknown> };
+    return c.json({ proposal: proposals.acceptBible(projectId, pid, body.payload) });
+  });
+  app.post('/api/projects/:id/proposals/:pid/reject', (c) => {
+    const [projectId, pid] = [c.req.param('id'), c.req.param('pid')];
+    const p = proposals.get(projectId, pid);
+    if (p.status !== 'pending') throw new HttpError(409, '这条提议已经处理过了');
+    proposals.setStatus(pid, 'rejected');
+    return c.json({ proposal: proposals.get(projectId, pid) });
+  });
 
   // ---------- 对话 ----------
   app.get('/api/projects/:id/conversation', (c) => {
     const id = c.req.param('id');
     const branch = projects.branch(id);
-    return c.json(conversations.get(conversations.forProject(id, branch.id)));
+    const conv = conversations.get(conversations.forProject(id, branch.id));
+    return c.json({ ...conv, path: proposals.attach(conv.path) });
   });
   app.post('/api/conversations/:cid/switch', async (c) => {
     const { message_id } = (await c.req.json()) as { message_id: string };

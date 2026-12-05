@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-export const writingPaceSchema = z.enum(['planned', 'beat_by_beat', 'cowrite', 'freeform', 'quick']);
+export const writingPaceSchema = z.enum([
+  'planned',
+  'beat_by_beat',
+  'cowrite',
+  'freeform',
+  'quick',
+]);
 export const workModeSchema = z.enum(['brainstorm', 'outline', 'beats', 'write', 'revise']);
 export const chapterStatusSchema = z.enum(['empty', 'planning', 'draft', 'final']);
 export const taskKindSchema = z.enum([
@@ -83,3 +89,71 @@ export const turnRequestSchema = z.object({
   chapter_id: z.string().nullable().optional(),
 });
 export type TurnRequest = z.input<typeof turnRequestSchema>;
+
+// ---------- 设定集（M2） ----------
+export const bibleTypeSchema = z.enum([
+  'character',
+  'location',
+  'faction',
+  'item',
+  'lore',
+  'other',
+]);
+export type BibleType = z.output<typeof bibleTypeSchema>;
+export const selectiveLogicSchema = z.enum(['and_any', 'and_all', 'not_any', 'not_all']);
+export type SelectiveLogic = z.output<typeof selectiveLogicSchema>;
+export const bibleSourceSchema = z.enum(['manual', 'ai', 'st_worldbook', 'st_card', 'draft']);
+
+export const bibleEntryInputSchema = z.object({
+  type: bibleTypeSchema.default('other'),
+  name: z.string().trim().min(1),
+  keys: z.array(z.string()).default([]),
+  secondary_keys: z.array(z.string()).default([]),
+  selective_logic: selectiveLogicSchema.default('and_any'),
+  content: z.string().default(''),
+  constant: z.boolean().default(false),
+  priority: z.number().int().default(100),
+  enabled: z.boolean().default(true),
+  source: bibleSourceSchema.default('manual'),
+  /** 导入时保留的原始字段（ST position/depth 等），回导时还原 */
+  source_meta: z.record(z.string(), z.unknown()).default({}),
+  notes: z.string().default(''),
+});
+export type BibleEntryInput = z.input<typeof bibleEntryInputSchema>;
+
+/** 模型写的类型可能是中文，统一归一 */
+export function normalizeBibleType(t: unknown): BibleType {
+  const s = String(t ?? '')
+    .trim()
+    .toLowerCase();
+  const parsed = bibleTypeSchema.safeParse(s);
+  if (parsed.success) return parsed.data;
+  if (/人物|角色|人|char/.test(s)) return 'character';
+  if (/地点|地方|场所|城|loc|place/.test(s)) return 'location';
+  if (/势力|组织|门派|阵营|家族|fac|org/.test(s)) return 'faction';
+  if (/物品|道具|法宝|武器|item|obj/.test(s)) return 'item';
+  if (/设定|规则|世界|历史|lore|rule|world/.test(s)) return 'lore';
+  return 'other';
+}
+
+// ---------- 风格卡 ----------
+export const styleGuideSchema = z.object({
+  voice: z.string().default(''),
+  pov: z.string().default(''),
+  tense: z.string().default(''),
+  pacing: z.string().default(''),
+  banned: z.array(z.string()).default([]),
+  samples: z.array(z.string()).default([]),
+  notes: z.string().default(''),
+});
+export type StyleGuide = z.output<typeof styleGuideSchema>;
+
+// ---------- 提议（sw:proposals） ----------
+export const proposalItemSchema = z.object({
+  op: z.enum(['add', 'update', 'delete']).catch('add'),
+  kind: z.string().default('bible'),
+  targetName: z.string().optional(),
+  data: z.record(z.string(), z.unknown()).default({}),
+  reason: z.string().default(''),
+});
+export type ProposalItem = z.output<typeof proposalItemSchema>;

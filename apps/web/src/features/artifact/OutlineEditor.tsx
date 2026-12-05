@@ -21,7 +21,10 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
 
   const save = useMutation({
     mutationFn: (x: Outline) =>
-      put<OutlineDTO>(`/projects/${projectId}/outline`, { ...x, arcs: x.arcs.filter((a) => a.trim()) }),
+      put<OutlineDTO>(`/projects/${projectId}/outline`, {
+        ...x,
+        arcs: x.arcs.filter((a) => a.trim()),
+      }),
     onSuccess: (d) => {
       qc.setQueryData(qk.outline(projectId), d);
       setDraft(null);
@@ -52,7 +55,11 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
         <Input value={o.logline} onChange={(e) => edit({ logline: e.target.value })} />
       </Field>
       <Field label="故事梗概">
-        <Textarea rows={5} value={o.synopsis} onChange={(e) => edit({ synopsis: e.target.value })} />
+        <Textarea
+          rows={5}
+          value={o.synopsis}
+          onChange={(e) => edit({ synopsis: e.target.value })}
+        />
       </Field>
       <Field label="主线 / 副线（每行一条）">
         <Textarea
@@ -71,12 +78,24 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
               className="!w-48"
               value={c.title}
               placeholder="章节标题"
-              onChange={(e) => edit({ chapters: o.chapters.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })}
+              onChange={(e) =>
+                edit({
+                  chapters: o.chapters.map((x, j) =>
+                    j === i ? { ...x, title: e.target.value } : x,
+                  ),
+                })
+              }
             />
             <Input
               value={c.gist}
               placeholder="本章内容"
-              onChange={(e) => edit({ chapters: o.chapters.map((x, j) => (j === i ? { ...x, gist: e.target.value } : x)) })}
+              onChange={(e) =>
+                edit({
+                  chapters: o.chapters.map((x, j) =>
+                    j === i ? { ...x, gist: e.target.value } : x,
+                  ),
+                })
+              }
             />
             <button
               className="mt-1.5 text-xs text-stone-400 hover:text-red-600"
@@ -87,7 +106,10 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
             </button>
           </div>
         ))}
-        <Button size="sm" onClick={() => edit({ chapters: [...o.chapters, { title: '', gist: '' }] })}>
+        <Button
+          size="sm"
+          onClick={() => edit({ chapters: [...o.chapters, { title: '', gist: '' }] })}
+        >
           + 章节
         </Button>
       </div>
@@ -104,7 +126,9 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
           按大纲创建 / 补全章节
         </Button>
         {dirty && <span className="self-center text-xs text-amber-600">有未保存的修改</span>}
-        {save.error && <span className="self-center text-xs text-red-600">{save.error.message}</span>}
+        {save.error && (
+          <span className="self-center text-xs text-red-600">{save.error.message}</span>
+        )}
       </div>
     </div>
   );

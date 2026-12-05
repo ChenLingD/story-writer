@@ -21,20 +21,23 @@ export class ConversationRepo {
 
   forProject(projectId: string, branchId: string): string {
     const r = this.db
-      .prepare('SELECT id FROM conversations WHERE project_id = ? AND branch_id = ? ORDER BY created_at LIMIT 1')
+      .prepare(
+        'SELECT id FROM conversations WHERE project_id = ? AND branch_id = ? ORDER BY created_at LIMIT 1',
+      )
       .get(projectId, branchId) as { id: string } | undefined;
     if (r) return r.id;
     const id = newId();
     this.db
-      .prepare(`INSERT INTO conversations (id, project_id, branch_id, title, created_at) VALUES (?, ?, ?, '主对话', ?)`)
+      .prepare(
+        `INSERT INTO conversations (id, project_id, branch_id, title, created_at) VALUES (?, ?, ?, '主对话', ?)`,
+      )
       .run(id, projectId, branchId, now());
     return id;
   }
 
   private convRow(id: string) {
     const r = this.db.prepare('SELECT * FROM conversations WHERE id = ?').get(id) as
-      | { id: string; project_id: string; title: string; active_leaf_id: string | null }
-      | undefined;
+      { id: string; project_id: string; title: string; active_leaf_id: string | null } | undefined;
     return r ?? notFound('对话');
   }
 
@@ -43,7 +46,8 @@ export class ConversationRepo {
   }
 
   private msgRow(id: string): MessageRow {
-    const r = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as MessageRow | undefined;
+    const r = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as
+      MessageRow | undefined;
     return r ?? notFound('消息');
   }
 
@@ -51,10 +55,14 @@ export class ConversationRepo {
     const rows = (
       m.parent_id
         ? this.db
-            .prepare('SELECT id FROM messages WHERE conversation_id = ? AND parent_id = ? ORDER BY created_at, id')
+            .prepare(
+              'SELECT id FROM messages WHERE conversation_id = ? AND parent_id = ? ORDER BY created_at, id',
+            )
             .all(m.conversation_id, m.parent_id)
         : this.db
-            .prepare('SELECT id FROM messages WHERE conversation_id = ? AND parent_id IS NULL ORDER BY created_at, id')
+            .prepare(
+              'SELECT id FROM messages WHERE conversation_id = ? AND parent_id IS NULL ORDER BY created_at, id',
+            )
             .all(m.conversation_id)
     ) as { id: string }[];
     return rows.map((r) => r.id);
@@ -109,7 +117,9 @@ export class ConversationRepo {
   }
 
   setActiveLeaf(conversationId: string, messageId: string | null) {
-    this.db.prepare('UPDATE conversations SET active_leaf_id=? WHERE id=?').run(messageId, conversationId);
+    this.db
+      .prepare('UPDATE conversations SET active_leaf_id=? WHERE id=?')
+      .run(messageId, conversationId);
   }
 
   /** 切换到某条消息所在的分支：沿最新的子消息一路走到叶子 */
@@ -119,7 +129,9 @@ export class ConversationRepo {
     let leaf = m.id;
     for (;;) {
       const child = this.db
-        .prepare('SELECT id FROM messages WHERE parent_id = ? ORDER BY created_at DESC, id DESC LIMIT 1')
+        .prepare(
+          'SELECT id FROM messages WHERE parent_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+        )
         .get(leaf) as { id: string } | undefined;
       if (!child) break;
       leaf = child.id;
@@ -186,23 +198,24 @@ export class ConversationRepo {
   saveSnapshot(segments: object[], totalTokens: number): string {
     const id = newId();
     this.db
-      .prepare('INSERT INTO context_snapshots (id, segments, total_tokens, created_at) VALUES (?, ?, ?, ?)')
+      .prepare(
+        'INSERT INTO context_snapshots (id, segments, total_tokens, created_at) VALUES (?, ?, ?, ?)',
+      )
       .run(id, JSON.stringify(segments), totalTokens, now());
     return id;
   }
 
   snapshot(id: string) {
     const r = this.db.prepare('SELECT * FROM context_snapshots WHERE id = ?').get(id) as
-      | { segments: string; total_tokens: number }
-      | undefined;
+      { segments: string; total_tokens: number } | undefined;
     if (!r) notFound('上下文快照');
     return { segments: parseJson(r.segments, []), total_tokens: r.total_tokens };
   }
 
   snapshotIdOf(messageId: string): string | null {
-    const r = this.db.prepare('SELECT context_snapshot_id FROM messages WHERE id=?').get(messageId) as
-      | { context_snapshot_id: string | null }
-      | undefined;
+    const r = this.db
+      .prepare('SELECT context_snapshot_id FROM messages WHERE id=?')
+      .get(messageId) as { context_snapshot_id: string | null } | undefined;
     return r?.context_snapshot_id ?? null;
   }
 }

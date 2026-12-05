@@ -10,7 +10,8 @@ export function ContextDrawer() {
   const show = useUI((s) => s.showContext);
   const { data, error } = useQuery({
     queryKey: ['context', id],
-    queryFn: () => get<{ segments: ContextSegment[]; total_tokens: number }>(`/messages/${id}/context`),
+    queryFn: () =>
+      get<{ segments: ContextSegment[]; total_tokens: number }>(`/messages/${id}/context`),
     enabled: !!id,
   });
 
@@ -19,13 +20,21 @@ export function ContextDrawer() {
       {error && <p className="text-sm text-red-600">{error.message}</p>}
       {data && (
         <div className="space-y-3">
-          <p className="text-sm text-stone-500">合计约 {data.total_tokens.toLocaleString()} tokens（估算）</p>
+          <p className="text-sm text-stone-500">
+            合计约 {data.total_tokens.toLocaleString()} tokens（估算）
+          </p>
           {data.segments.map((s, i) => (
             <details key={i} className="rounded-lg border border-stone-200 dark:border-stone-800">
               <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm">
                 <span className="font-medium">{s.label}</span>
-                {s.truncated && <span className="rounded bg-amber-100 px-1 text-xs text-amber-700 dark:bg-amber-900 dark:text-amber-300">已裁剪</span>}
-                <span className="ml-auto text-xs text-stone-500">{s.tokens.toLocaleString()} tokens</span>
+                {s.truncated && (
+                  <span className="rounded bg-amber-100 px-1 text-xs text-amber-700 dark:bg-amber-900 dark:text-amber-300">
+                    已裁剪
+                  </span>
+                )}
+                <span className="ml-auto text-xs text-stone-500">
+                  {s.tokens.toLocaleString()} tokens
+                </span>
               </summary>
               <pre className="max-h-80 overflow-auto border-t border-stone-200 px-3 py-2 text-xs whitespace-pre-wrap dark:border-stone-800">
                 {s.content || '（空）'}

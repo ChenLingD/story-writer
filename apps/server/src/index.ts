@@ -8,5 +8,7 @@ const db = openDb(path.join(config.dataDir, 'story.db'));
 const app = createApp(db);
 
 serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
-  console.log(`[server] http://${info.address}:${info.port}  db=${db.path} schema=v${db.schemaVersion}`);
+  console.log(
+    `[server] http://${info.address}:${info.port}  db=${db.path} schema=v${db.schemaVersion}`,
+  );
 });

@@ -1,0 +1,49 @@
+{
+  "entries": {
+    "0": {
+      "uid": 0,
+      "key": ["旧宅", "老宅"],
+      "keysecondary": [],
+      "comment": "旧宅",
+      "content": "林家祖宅，三层木楼，阁楼常年上锁。",
+      "constant": false,
+      "selective": true,
+      "selectiveLogic": 0,
+      "order": 80,
+      "position": 0,
+      "depth": 4,
+      "disable": false,
+      "displayIndex": 0
+    },
+    "1": {
+      "uid": 1,
+      "key": ["守夜人"],
+      "keysecondary": [],
+      "comment": "守夜人规则",
+      "content": "守夜人不能在午夜前入睡，否则会听见不该听见的声音。",
+      "constant": true,
+      "selective": true,
+      "selectiveLogic": 0,
+      "order": 100,
+      "position": 1,
+      "depth": 4,
+      "disable": false,
+      "displayIndex": 1
+    },
+    "2": {
+      "uid": 2,
+      "key": ["铁盒"],
+      "keysecondary": [],
+      "comment": "铁盒",
+      "content": "阁楼里的铁盒，装着旧照片。",
+      "constant": false,
+      "selective": true,
+      "selectiveLogic": 0,
+      "order": 50,
+      "position": 0,
+      "depth": 4,
+      "disable": false,
+      "displayIndex": 2
+    }
+  }
+}

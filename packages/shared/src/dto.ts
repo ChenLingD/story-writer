@@ -1,4 +1,4 @@
-import type { Beat, Outline } from './schemas.ts';
+import type { Beat, BibleType, Outline, SelectiveLogic } from './schemas.ts';
 import type { ChapterStatus, WorkMode, WritingPace } from './types.ts';
 import type { SwBlock } from './sw-blocks.ts';
 
@@ -41,6 +41,8 @@ export interface ChapterDTO {
   head_version_id: string | null;
   word_count: number;
   beats_confirmed: boolean;
+  /** 摘要状态（章节列表接口返回）：没有 / 最新 / 正文改过后已过期 */
+  summary_state?: 'none' | 'fresh' | 'stale';
 }
 
 export interface ChapterVersionDTO {
@@ -80,6 +82,8 @@ export interface MessageDTO {
   created_at: string;
   /** 同一父节点下的兄弟（含自己），用于 swipe */
   sibling_ids: string[];
+  /** 这条消息产生的提议（设定变更、定稿建议等） */
+  proposals?: ProposalDTO[];
 }
 
 export interface ConversationDTO {
@@ -104,5 +108,61 @@ export type TurnEvent =
   | { type: 'context'; segments: Omit<ContextSegment, 'content'>[]; total_tokens: number }
   | { type: 'delta'; text: string }
   | { type: 'chapter_delta'; chapter_id: string; text: string }
+  /** 准备阶段的进度提示（例如补生成前文摘要） */
+  | { type: 'status'; text: string }
   | { type: 'done'; message: MessageDTO; chapter_version_id?: string }
   | { type: 'error'; error: string };
+
+export interface BibleEntryDTO {
+  id: string;
+  project_id: string;
+  type: BibleType;
+  name: string;
+  keys: string[];
+  secondary_keys: string[];
+  selective_logic: SelectiveLogic;
+  content: string;
+  constant: boolean;
+  priority: number;
+  enabled: boolean;
+  source: 'manual' | 'ai' | 'st_worldbook' | 'st_card' | 'draft';
+  source_meta: Record<string, unknown>;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChapterSummaryDTO {
+  chapter_id: string;
+  chapter_version_id: string | null;
+  summary: string;
+  /** 用户手动改过：自动流程不覆盖 */
+  locked: boolean;
+  /** 正文在摘要生成后又改过 */
+  stale: boolean;
+  model: string | null;
+  updated_at: string;
+}
+
+export interface FinalizeResultDTO {
+  chapter: ChapterDTO;
+  summary: ChapterSummaryDTO | null;
+  /** generated=新生成；unchanged=正文没变，沿用；locked=手动摘要不覆盖；empty=没有正文；error=生成失败 */
+  summary_status: 'generated' | 'unchanged' | 'locked' | 'empty' | 'error';
+  error?: string;
+}
+
+export interface ProposalDTO {
+  id: string;
+  message_id: string | null;
+  op: 'add' | 'update' | 'delete';
+  /** bible | chapter_final | …（后续里程碑扩展） */
+  kind: string;
+  target_id: string | null;
+  payload: Record<string, unknown>;
+  reason: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  /** update/delete 时目标条目的当前内容，用于 diff */
+  target: BibleEntryDTO | null;
+  created_at: string;
+}

@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { StyleGuide } from '@sw/shared';
+import { put } from '../../api.ts';
+import { Button, Field, Input, Textarea } from '../../components/ui.tsx';
+import { qk, useStyle } from '../../queries.ts';
+
+const EMPTY: StyleGuide = {
+  voice: '',
+  pov: '',
+  tense: '',
+  pacing: '',
+  banned: [],
+  samples: [],
+  notes: '',
+};
+
+/** 风格卡（FR-8）：写作、节拍时作为【风格要求】发给模型 */
+export function StyleTab({ projectId }: { projectId: string }) {
+  const { data } = useStyle(projectId);
+  if (!data) return null;
+  // 只在首次加载时用服务器数据初始化；保存后 initial 更新，表单不重建
+  return <StyleForm projectId={projectId} initial={data} />;
+}
+
+function StyleForm({ projectId, initial }: { projectId: string; initial: StyleGuide }) {
+  const qc = useQueryClient();
+  const [s, setS] = useState<StyleGuide>({ ...EMPTY, ...initial });
+  const [bannedText, setBannedText] = useState(initial.banned.join('、'));
+  const patch = (p: Partial<StyleGuide>) => setS({ ...s, ...p });
+  const next: StyleGuide = {
+    ...s,
+    banned: bannedText
+      .split(/[,，、\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean),
+    samples: s.samples.filter((x) => x.trim()),
+  };
+  const dirty = JSON.stringify(next) !== JSON.stringify({ ...EMPTY, ...initial });
+
+  const save = useMutation({
+    mutationFn: () => put<StyleGuide>(`/projects/${projectId}/style`, next),
+    onSuccess: (d) => qc.setQueryData(qk.style(projectId), d),
+  });
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4 p-6">
+      <p className="text-sm text-stone-500">
+        写作和规划节拍时，这里的内容会作为【风格要求】发给模型。留空的项不发送。
+      </p>
+      <Field label="文风" hint="例如：冷峻克制，短句为主；或：华丽繁复的古风">
+        <Textarea rows={2} value={s.voice} onChange={(e) => patch({ voice: e.target.value })} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="人称视角">
+          <Input
+            value={s.pov}
+            onChange={(e) => patch({ pov: e.target.value })}
+            placeholder="第三人称有限视角（林夏）"
+          />
+        </Field>
+        <Field label="时态">
+          <Input
+            value={s.tense}
+            onChange={(e) => patch({ tense: e.target.value })}
+            placeholder="过去时"
+          />
+        </Field>
+      </div>
+      <Field label="节奏">
+        <Input
+          value={s.pacing}
+          onChange={(e) => patch({ pacing: e.target.value })}
+          placeholder="场景转换干脆，对话推动情节"
+        />
+      </Field>
+      <Field
+        label="禁用词句（用顿号或逗号分隔）"
+        hint="模型容易反复使用的词，例如：不禁、仿佛、嘴角勾起一抹"
+      >
+        <Textarea rows={2} value={bannedText} onChange={(e) => setBannedText(e.target.value)} />
+      </Field>
+      <Field label="其他要求">
+        <Textarea rows={3} value={s.notes} onChange={(e) => patch({ notes: e.target.value })} />
+      </Field>
+      <div className="space-y-2">
+        <div className="flex items-center">
+          <span className="text-xs font-medium text-stone-600 dark:text-stone-400">
+            参考范文（模型模仿语感，不照搬内容）
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={() => patch({ samples: [...s.samples, ''] })}
+          >
+            + 添加范文
+          </Button>
+        </div>
+        {s.samples.map((x, i) => (
+          <div key={i} className="flex gap-2">
+            <Textarea
+              rows={4}
+              className="flex-1 font-serif"
+              value={x}
+              aria-label={`参考范文${i + 1}`}
+              onChange={(e) =>
+                patch({ samples: s.samples.map((y, j) => (j === i ? e.target.value : y)) })
+              }
+            />
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => patch({ samples: s.samples.filter((_, j) => j !== i) })}
+            >
+              删除
+            </Button>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button variant="primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? '保存中…' : '保存风格卡'}
+        </Button>
+        {save.isSuccess && !dirty && <span className="text-xs text-emerald-600">✓ 已保存</span>}
+      </div>
+    </div>
+  );
+}

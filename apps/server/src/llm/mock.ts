@@ -7,7 +7,10 @@ import type { ChatMessage, LLMProvider, StreamOptions, StreamResult } from './ty
 export class MockProvider implements LLMProvider {
   constructor(private delayMs = 5) {}
 
-  async *stream(messages: ChatMessage[], opts: StreamOptions): AsyncGenerator<string, StreamResult> {
+  async *stream(
+    messages: ChatMessage[],
+    opts: StreamOptions,
+  ): AsyncGenerator<string, StreamResult> {
     const system = messages
       .filter((m) => m.role === 'system')
       .map((m) => (typeof m.content === 'string' ? m.content : ''))
@@ -82,5 +85,35 @@ function mockReply(system: string, user: string): string {
       '头顶忽然传来一声轻响。是阁楼。',
     ].join('\n');
   }
-  return `（模拟回复）我理解你的想法：「${user.slice(0, 40)}」。我们可以从主角的动机开始聊。`;
+  if (system.includes('[任务:摘要]')) {
+    const m = /^第(\d+)章/.exec(user);
+    return `（模拟摘要）第${m?.[1] ?? '?'}章：林夏在雨夜回到旧宅，屋内陈设如旧，阁楼传来响动，悬念留到下一章。`;
+  }
+  const reply = `（模拟回复）我理解你的想法：「${user.slice(0, 40)}」。我们可以从主角的动机开始聊。`;
+  if (/人物|角色/.test(user)) {
+    return [
+      reply,
+      '',
+      '```sw:proposals',
+      JSON.stringify(
+        [
+          {
+            op: 'add',
+            kind: 'bible',
+            data: {
+              type: '人物',
+              name: '林舟',
+              keys: ['林舟', '哥哥'],
+              content: '林夏的哥哥，十年前在旧宅失踪。',
+            },
+            reason: '讨论中提到了哥哥',
+          },
+        ],
+        null,
+        2,
+      ),
+      '```',
+    ].join('\n');
+  }
+  return reply;
 }

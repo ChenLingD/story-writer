@@ -34,7 +34,8 @@ export function ChapterList({ projectId }: { projectId: string }) {
     },
   });
   const rename = useMutation({
-    mutationFn: ({ id, title }: { id: string; title: string }) => put(`/projects/${projectId}/chapters/${id}`, { title }),
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      put(`/projects/${projectId}/chapters/${id}`, { title }),
     onSuccess: refresh,
   });
   const remove = useMutation({
@@ -44,7 +45,9 @@ export function ChapterList({ projectId }: { projectId: string }) {
 
   return (
     <aside className="flex min-h-0 flex-col border-r border-stone-200 text-sm dark:border-stone-800">
-      <div className="px-3 pt-3 pb-1 text-xs font-medium tracking-wide text-stone-500">章节目录</div>
+      <div className="px-3 pt-3 pb-1 text-xs font-medium tracking-wide text-stone-500">
+        章节目录
+      </div>
       <button
         className={cx(
           'mx-2 rounded px-2 py-1.5 text-left hover:bg-stone-200 dark:hover:bg-stone-800',
@@ -60,7 +63,9 @@ export function ChapterList({ projectId }: { projectId: string }) {
             <div
               className={cx(
                 'group flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-stone-200 dark:hover:bg-stone-800',
-                c.id === chapterId && tab === 'text' && 'bg-stone-200 font-medium dark:bg-stone-800',
+                c.id === chapterId &&
+                  tab === 'text' &&
+                  'bg-stone-200 font-medium dark:bg-stone-800',
               )}
               onClick={() => {
                 setChapter(c.id);
@@ -77,7 +82,8 @@ export function ChapterList({ projectId }: { projectId: string }) {
                   onClick={(e) => e.stopPropagation()}
                   onBlur={(e) => {
                     setEditing(null);
-                    if (e.target.value !== c.title) rename.mutate({ id: c.id, title: e.target.value });
+                    if (e.target.value !== c.title)
+                      rename.mutate({ id: c.id, title: e.target.value });
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -85,7 +91,17 @@ export function ChapterList({ projectId }: { projectId: string }) {
                   }}
                 />
               ) : (
-                <span className="min-w-0 flex-1 truncate">{c.title || <span className="text-stone-400">未命名</span>}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {c.title || <span className="text-stone-400">未命名</span>}
+                </span>
+              )}
+              {c.summary_state === 'stale' && (
+                <span
+                  className="text-[10px] text-amber-600"
+                  title="定稿后正文又改过，摘要已过期；下次定稿或写后续章节时会更新"
+                >
+                  摘要过期
+                </span>
               )}
               {streaming?.chapterId === c.id && streaming.mode === 'write' ? (
                 <span className="animate-pulse text-xs text-amber-600">写作中</span>
@@ -99,7 +115,8 @@ export function ChapterList({ projectId }: { projectId: string }) {
                 title="删除章节"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (confirm(`删除第 ${i + 1} 章《${c.title || '未命名'}》？`)) remove.mutate(c.id);
+                  if (confirm(`删除第 ${i + 1} 章《${c.title || '未命名'}》？`))
+                    remove.mutate(c.id);
                 }}
               >
                 ✕
