@@ -1,0 +1,37 @@
+# Story Writer
+
+本地运行的 AI 故事写作 harness：对话 + 按章节的 artifact 面板，结构化管理设定、大纲、版本与分支。
+
+当前阶段：**M0 完成 → M1 核心写作闭环**
+
+## 运行
+
+需要 Node ≥ 24（使用内置 `node:sqlite`）。
+
+```bash
+npm install
+npm run dev        # 后端 http://127.0.0.1:8787 + 前端 http://127.0.0.1:5173
+npm test           # 单元测试
+npm run lint       # ESLint + TypeScript 类型检查
+```
+
+数据保存在 `data/story.db`（不进 git）。
+
+## 目录
+
+```
+apps/server     Hono 后端（harness、LLM 适配、SQLite）
+apps/web        React 前端
+packages/shared 前后端共享类型与解析器
+docs/           需求、架构、数据模型、界面、里程碑
+```
+
+## 文档
+
+- [产品需求 PRD](docs/PRD.md)
+- [架构设计](docs/architecture.md)
+- [界面设计](docs/ui.md)
+- [数据模型](docs/data-model.md)
+- [提示词设计](docs/prompts.md)
+- [里程碑与验收清单](docs/milestones.md)
+- [架构决策记录](docs/adr/)

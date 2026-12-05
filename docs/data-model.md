@@ -1,0 +1,137 @@
+# Story Writer — 数据模型
+
+> 状态：草案 v0.1 · SQLite（`node:sqlite`）。id 使用 ULID 文本；时间为 ISO 字符串；JSON 字段以 TEXT 存储。
+
+## 配置
+**provider_profiles**
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | TEXT PK | |
+| name | TEXT | 显示名 |
+| kind | TEXT | `openai_compatible`（预留 `anthropic`） |
+| base_url | TEXT | 如 `https://api.deepseek.com` |
+| api_key | TEXT | 仅后端可读 |
+| default_model | TEXT | |
+| params | JSON | temperature, top_p, max_tokens 等 |
+| model_capabilities | JSON | `{ "<model>": { vision: bool, json_mode: bool } }`，测试时检测，可手动改 |
+
+**task_routes**：`task_kind` PK, `provider_id`, `model`, `params` JSON。
+
+**prompt_templates**：`key` PK, `content`, `is_custom`（可重置为内置默认）。
+
+## 项目与故事线
+**projects**：id, title, description, language, `default_pace`(`planned|beat_by_beat|cowrite|freeform|quick`，默认 `planned`), `custom_system_prompt`, created_at, updated_at, `current_branch_id`
+
+**story_branches**：id, project_id, name, `parent_branch_id`, `heads` JSON（`{chapterId: versionId}`）, `outline_version_id`, created_at
+
+**chapters**：id, project_id, order_index, title, status(`empty|planning|draft|final`), `pace`（为空时使用项目默认）, created_at
+> 章节本身跨分支共享"身份"；内容由分支 heads 指向的版本决定。分支中新增章节只会出现在该分支 heads 中。
+
+**chapter_versions**：id, chapter_id, parent_version_id, content (TipTap JSON 或 Markdown), plain_text, word_count, source(`ai|manual|import|restore|revise`), note, created_at
+
+**chapter_summaries**：id, chapter_id, branch_id, chapter_version_id, `content_hash`（生成时正文的哈希，用于跳过重复生成）, summary, model, `locked`（用户手动编辑过，自动流程不覆盖）, created_at
+> 是否过期 = 当前 head 版本正文哈希 ≠ content_hash，查询时计算，不单独存。
+
+**chapter_facts**：id, summary_id, chapter_id, kind(`character_state|relation|location|item|event|knowledge|foreshadow`), subject, fact, story_time
+> 关键事实清单，随摘要一起生成。
+
+## 修改影响
+**change_records**：id, project_id, branch_id, target_kind(`chapter|bible|section|node|edge|relation|tag|state`), target_id, from_version_id, to_version_id, status(`unchecked|checking|checked`), analysis_id, created_at
+> 同一目标未检查的多条记录在分析时合并。
+
+**impact_analyses**：id, project_id, change_record_ids JSON, changed_facts JSON, model, created_at
+
+**conflicts**：id, analysis_id, chapter_id, quote, anchor JSON, changed_fact, severity(`hard|soft|note`), suggestions JSON（A 改后文 / B 圆回来 / C 保留 / D 撤回）, status(`open|revised|bridged|accepted|reverted`), resolved_at
+
+**bridges**（待圆事项）：id, project_id, conflict_id, content, target_chapter_id（可空，表示"之后某章"）, status(`open|done|dropped`)
+> status=open 的待圆事项在规划/写作后续章节时加入上下文。
+
+**beat_plans**：id, chapter_id, branch_id, beats JSON（`[{id, text, notes}]`）, confirmed BOOL, created_at
+
+**outline_versions**：id, project_id, parent_id, data JSON（`{logline, synopsis, arcs[], chapters:[{title, gist}]}`）, created_at
+
+## 设定
+**bible_entries**：id, project_id, type(`character|location|faction|item|lore|other`), name, keys JSON, secondary_keys JSON, selective_logic(`and_any|and_all|not_any|not_all`), content, constant BOOL, priority INT, enabled BOOL, source(`manual|ai|st_worldbook|st_card|draft`), source_meta JSON（保留原始 ST 字段便于回导）, notes, updated_at
+
+> bible_entries.content 保留为"未分段的旧内容/导入原文"，实际内容以 bible_sections 为准；上下文组装时按分段拼接。
+
+**section_templates**：id, project_id, entry_type, sections JSON（`[{key, label, hint, order, origin: default|world|user, inject: always|on_keyword|never, keywords?}]`）, updated_at
+> 每个项目、每种条目类型一份模板；AI 提议的新分段经确认后加入，origin=world。
+
+**bible_sections**：id, entry_id, key（对应模板 key，或条目自定义 key）, label, content, order_index, hidden BOOL, inject(`inherit|always|on_keyword|never`), current_revision_id, updated_at
+
+**section_revisions**：id, section_id, parent_revision_id, content, source(`manual|ai_describe|ai_polish|import|restore`), instruction（Polish 选项或自定义指令）, image_ids JSON, model, created_at
+> 每次手动保存（防抖合并）、AI 描述、AI Polish 都产生一条修订，可回到任意一次。
+
+**character_images**：id, entry_id, file_name（存于 `data/images/<project>/<hash>.<ext>`）, mime, width, height, label(`face|full_body|hands|feet|outfit|hair|custom`), custom_label, note, target_section_keys JSON, order_index, created_at
+
+## 人物管理（FR-19）
+**character_aliases**：id, entry_id, alias, kind(`name|nickname|title|other`)
+> 同时参与关键词匹配（与 bible_entries.keys 合并）。
+
+**tag_dimensions**：id, project_id, name（如"种族"）, values JSON（`[{value, color}]`）, origin(`world|user`), linked_section_key（可选，关联画像分段）, order_index
+
+**character_tags**：id, entry_id, dimension_id（自由标签为空）, value, source(`ai|manual`)
+
+**character_relations**：id, project_id, branch_id, origin_id, from_entry_id, to_entry_id, type(`family|lover|mentor|friend|ally|enemy|superior|custom`), label, directed BOOL, since_chapter_id, until_chapter_id（为空表示持续）, note, source
+> 关系变化 = 结束旧记录（until_chapter_id）并新建一条记录。
+
+**state_field_templates**：id, project_id, key, label, hint, origin(`default|world|user`), order_index
+
+**character_events**：id, project_id, branch_id, entry_id, chapter_id, story_node_id（可空，关联故事图）, content, importance INT, anchor JSON, source(`ai|manual`), update_batch_id, created_at
+
+**character_states**：id, project_id, branch_id, entry_id, field_key, value, chapter_id（从哪章起生效）, source, update_batch_id, created_at
+> 某人第 N 章的状态 = 每个 field_key 取 chapter 顺序 ≤ N 的最新一条。
+
+**character_appearances**：branch_id, entry_id, chapter_id, mention_count — 主键 (branch_id, entry_id, chapter_id)
+
+**update_batches**：id, project_id, branch_id, chapter_id, kind(`chapter_final`), summary JSON（更新了哪些人物/多少条）, undone BOOL, created_at
+> 每次自动跟踪产生一个批次，支持一键查看和撤销整批。
+
+**style_guides**：project_id PK, data JSON（`{voice, pov, tense, pacing, banned:[], samples:[]}`）
+
+## 故事图（替代原 timeline_events 表）
+**story_nodes**：id, project_id, branch_id, `origin_id`（fork 时复制前的节点 id，用于分支对比）, kind(`event|chapter|foreshadow|bridge`), title, description, chapter_id, anchor JSON（正文定位）, story_time（文本）, story_time_sort（可排序值，可空）, character_ids JSON, importance INT, plotline, source(`ai|manual`), content_hash, deleted BOOL, updated_at
+
+**story_edges**：id, branch_id, origin_id, from_node_id, to_node_id, kind(`sequence|cause|foreshadow|conflict`), label, source
+
+**node_layouts**：branch_id, node_id, view(`narrative|story_time`), x, y, pinned BOOL — 主键 (branch_id, node_id, view)
+
+> 分支：fork 时把节点和连线复制到新分支（数量通常只有几百，复制成本低），新记录的 origin_id 指向原记录。
+> 对比两条故事线 = 按 origin_id 配对，content_hash 不同即为"改变"，没有配对即为"新增/删除"。
+> story_branches 增加 `fork_point` JSON（从哪一章/哪个节点分叉），用于画分叉位置。
+
+**foreshadows**：id, project_id, content, planted_chapter_id, payoff_chapter_id, status(`open|paid|dropped`)
+
+## 对话
+**conversations**：id, project_id, branch_id, title, active_leaf_id, created_at
+
+**messages**：id, conversation_id, parent_id, role(`user|assistant|system`), mode, content, parsed JSON, target JSON（章节/选区/批注）, context_snapshot_id, model, token_usage JSON, created_at
+
+**context_snapshots**：id, segments JSON（`[{kind, refId, tokens, hash, truncated}]`）, total_tokens, created_at
+
+## 协作物
+**proposals**：id, project_id, message_id, op(`add|update|delete|merge`), kind(`bible|outline|node|edge|foreshadow|section_template|tag_dimension|tag|relation|state_field`), target_id, payload JSON, status(`pending|accepted|rejected`), created_at, resolved_at
+
+**comments**：id, project_id, target_kind(`chapter|node|edge`), target_id, chapter_version_id（仅正文批注）, anchor JSON（正文：ProseMirror from/to + 引用文本用于重定位）, parent_comment_id（讨论回复）, text, resolved BOOL, created_at
+
+## SillyTavern 字段映射
+| ST 世界书 entry | bible_entries |
+|---|---|
+| `comment` | name（为空时取 key[0]） |
+| `key` | keys |
+| `keysecondary` | secondary_keys |
+| `selectiveLogic` (0..3) | selective_logic |
+| `content` | content |
+| `constant` | constant |
+| `order` | priority |
+| `disable` | enabled = !disable |
+| 其余（position, depth, probability, group…） | source_meta 原样保留 |
+
+| ST 角色卡 (V2/V3 `data`) | bible_entries (type=character) |
+|---|---|
+| name | name, keys=[name] |
+| description / personality / scenario | 原文存入 content；AI 拆分到对应 bible_sections（可确认） |
+| 卡面 PNG 图片 | character_images（label=face） |
+| first_mes, mes_example, tags, creator_notes | source_meta |
+| character_book.entries | 额外导入为 lore 条目 |

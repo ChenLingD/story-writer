@@ -1,0 +1,79 @@
+/**
+ * 宽松 JSON 解析：容忍弱模型常见的格式问题（ADR-0002）。
+ * - 代码围栏、前后多余文字
+ * - 尾逗号
+ * - 智能引号 / 全角引号
+ * - 被截断的输出（自动补全未闭合的字符串、括号）
+ */
+export type LenientResult<T = unknown> = { ok: true; value: T; repaired: boolean } | { ok: false; error: string };
+
+export function parseLenientJson<T = unknown>(input: string): LenientResult<T> {
+  const text = input.trim();
+  try {
+    return { ok: true, value: JSON.parse(text) as T, repaired: false };
+  } catch {
+    // fall through to repair
+  }
+  const repaired = repairJson(text);
+  if (repaired === null) return { ok: false, error: '找不到 JSON 内容' };
+  try {
+    return { ok: true, value: JSON.parse(repaired) as T, repaired: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export function repairJson(input: string): string | null {
+  let text = input
+    .replace(/^```[a-zA-Z:_-]*\s*\n?/, '')
+    .replace(/\n?```\s*$/, '')
+    .replace(/[“”＂]/g, '"');
+
+  const start = text.search(/[[{]/);
+  if (start === -1) return null;
+  text = text.slice(start);
+
+  // 单遍扫描：跟踪字符串与括号栈，截掉闭合后的多余文字，补全截断
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+  let end = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      else if (ch === '\n') {
+        // 字符串内的裸换行 → 转义
+        text = text.slice(0, i) + '\\n' + text.slice(i + 1);
+        i++;
+      }
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') stack.push('}');
+    else if (ch === '[') stack.push(']');
+    else if (ch === '}' || ch === ']') {
+      stack.pop();
+      if (stack.length === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+  }
+
+  if (end !== -1) {
+    text = text.slice(0, end);
+  } else {
+    // 截断：闭合字符串，去掉悬空的逗号/冒号/不完整键，补括号
+    if (inString) text += '"';
+    text = text.replace(/[,:]\s*$/, '');
+    text = text.replace(/,\s*"[^"]*"\s*$/, (m) => (stack.at(-1) === '}' ? '' : m));
+    text += stack.reverse().join('');
+  }
+
+  // 尾逗号
+  text = text.replace(/,(\s*[}\]])/g, '$1');
+  return text;
+}
