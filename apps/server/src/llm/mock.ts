@@ -1,0 +1,86 @@
+import type { ChatMessage, LLMProvider, StreamOptions, StreamResult } from './types.ts';
+
+/**
+ * 测试用模型：base_url 为 `mock://` 的 Provider 使用它。
+ * 根据系统提示里的任务标记返回固定格式的输出，便于离线开发与 E2E。
+ */
+export class MockProvider implements LLMProvider {
+  constructor(private delayMs = 5) {}
+
+  async *stream(messages: ChatMessage[], opts: StreamOptions): AsyncGenerator<string, StreamResult> {
+    const system = messages
+      .filter((m) => m.role === 'system')
+      .map((m) => (typeof m.content === 'string' ? m.content : ''))
+      .join('\n');
+    const last = messages.at(-1);
+    const userText = typeof last?.content === 'string' ? last.content : '';
+    const output = mockReply(system, userText);
+    // 按小块输出，模拟流式
+    for (let i = 0; i < output.length; i += 8) {
+      if (opts.signal?.aborted) break;
+      if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
+      yield output.slice(i, i + 8);
+    }
+    return { finish_reason: 'stop', usage: { prompt_tokens: 0, completion_tokens: output.length } };
+  }
+
+  async listModels() {
+    return ['mock-writer', 'mock-vision'];
+  }
+}
+
+function mockReply(system: string, user: string): string {
+  if (system.includes('[任务:大纲]')) {
+    return [
+      '这是根据我们的讨论整理的大纲：',
+      '',
+      '```sw:outline',
+      JSON.stringify(
+        {
+          logline: '雨夜，林夏回到旧宅，发现了哥哥失踪的真相。',
+          synopsis: '林夏在哥哥失踪十年后回到故乡旧宅，在阁楼里找到一盒旧照片，由此揭开家族秘密。',
+          arcs: ['林夏寻找真相', '哥哥林舟的过去'],
+          chapters: [
+            { title: '归来', gist: '林夏雨夜回到旧宅' },
+            { title: '阁楼', gist: '发现铁盒与旧照片' },
+            { title: '照片', gist: '照片背面的日期不对劲' },
+          ],
+        },
+        null,
+        2,
+      ),
+      '```',
+      '',
+      '需要调整哪里吗？',
+    ].join('\n');
+  }
+  if (system.includes('[任务:节拍]')) {
+    return [
+      '本章节拍如下：',
+      '',
+      '```sw:beats',
+      JSON.stringify(
+        [
+          { text: '林夏冒雨到达旧宅门口，钥匙还在老地方', notes: '' },
+          { text: '屋内陈设和十年前一样，只是落满灰尘', notes: '营造压抑氛围' },
+          { text: '她听见阁楼传来响动', notes: '章末悬念' },
+        ],
+        null,
+        2,
+      ),
+      '```',
+    ].join('\n');
+  }
+  if (system.includes('[任务:写作]')) {
+    return [
+      '雨还没有停。',
+      '',
+      '林夏站在旧宅门口，伸手摸向门框上方。钥匙还在那里，冰凉，带着铁锈的气味。',
+      '',
+      '门开了。屋里的一切都和十年前一样，只是蒙上了一层灰。',
+      '',
+      '头顶忽然传来一声轻响。是阁楼。',
+    ].join('\n');
+  }
+  return `（模拟回复）我理解你的想法：「${user.slice(0, 40)}」。我们可以从主角的动机开始聊。`;
+}

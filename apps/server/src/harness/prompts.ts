@@ -1,0 +1,85 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { now } from '../db/util.ts';
+
+/**
+ * 内置提示词模板（docs/prompts.md）。
+ * 原则：中立、配合；只描述角色与任务格式，不加入警告、免责声明或道德评判（ADR-0004）。
+ * 所有模板都可以在设置中查看、修改、重置。
+ */
+export const DEFAULT_PROMPTS = {
+  'system.base': `你是一位专业的小说协作作者，正在与作者共同创作《{{title}}》。
+作者拥有最终决定权。你的职责是理解并实现作者的创作意图：提出有建设性的想法，忠实执行已确认的计划，保持设定与人物的一致性。
+尊重作者设定的题材、风格和内容方向，直接进入创作，不添加与故事无关的评论、提醒或说明。`,
+
+  'mode.brainstorm': `[任务:构思]
+和作者一起构思故事。认真回应作者的想法，给出具体、有画面感的建议；在合适的时候提出 2–3 个可选方向或关键问题，帮助作者把想法落地。
+用自然的对话回复，不要输出代码块。`,
+
+  'mode.outline': `[任务:大纲]
+根据目前的讨论和已有大纲，整理或修改全书大纲。
+先用一两句话说明你的思路，然后输出一个 \`\`\`sw:outline 代码块，内容为 JSON：
+{"logline": "一句话梗概", "synopsis": "故事梗概", "arcs": ["主线或副线"], "chapters": [{"title": "章节标题", "gist": "本章一句话内容"}]}
+作者没有要求修改的部分保持原样。`,
+
+  'mode.beats': `[任务:节拍]
+为第{{chapter_no}}章《{{chapter_title}}》规划 3–8 个场景节拍。参考全书大纲、前文和作者的要求，与上一章自然衔接。
+先简短说明思路，然后输出一个 \`\`\`sw:beats 代码块，内容为 JSON 数组：
+[{"text": "节拍内容", "notes": "可选备注"}]`,
+
+  'mode.write': `[任务:写作]
+根据已确认的节拍，写出第{{chapter_no}}章《{{chapter_title}}》的完整正文。
+严格按节拍顺序推进，与上一章自然衔接，遵循作者的风格要求。
+只输出正文本身：不写章节标题，不写开头或结尾的说明，不使用代码块。`,
+
+  'mode.write_quick': `[任务:写作]
+写出第{{chapter_no}}章《{{chapter_title}}》的完整正文。先在心里为本章规划场景节拍，再按顺序写出，与上一章自然衔接。
+只输出正文本身：不写章节标题，不写开头或结尾的说明，不使用代码块。`,
+
+  'mode.write_freeform': `[任务:写作]
+根据前文和作者的指令，续写第{{chapter_no}}章《{{chapter_title}}》的正文。
+只输出新写的正文：不重复已有内容，不写说明，不使用代码块。`,
+} as const;
+
+export type PromptKey = keyof typeof DEFAULT_PROMPTS;
+
+export function render(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
+}
+
+export class PromptRepo {
+  constructor(private db: DatabaseSync) {}
+
+  get(key: PromptKey): string {
+    const r = this.db.prepare('SELECT content FROM prompt_templates WHERE key = ?').get(key) as
+      | { content: string }
+      | undefined;
+    return r?.content ?? DEFAULT_PROMPTS[key];
+  }
+
+  list() {
+    const custom = new Map(
+      (this.db.prepare('SELECT key, content FROM prompt_templates').all() as { key: string; content: string }[]).map(
+        (r) => [r.key, r.content],
+      ),
+    );
+    return (Object.keys(DEFAULT_PROMPTS) as PromptKey[]).map((key) => ({
+      key,
+      content: custom.get(key) ?? DEFAULT_PROMPTS[key],
+      default: DEFAULT_PROMPTS[key],
+      is_custom: custom.has(key),
+    }));
+  }
+
+  set(key: PromptKey, content: string) {
+    this.db
+      .prepare(
+        `INSERT INTO prompt_templates (key, content, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET content=excluded.content, updated_at=excluded.updated_at`,
+      )
+      .run(key, content, now());
+  }
+
+  reset(key: PromptKey) {
+    this.db.prepare('DELETE FROM prompt_templates WHERE key = ?').run(key);
+  }
+}
