@@ -3,6 +3,7 @@ import { matchEntry, splitSwBlocks, tailText, turnRequestSchema } from '@sw/shar
 import { HttpError } from '../db/util.ts';
 import type { Repos } from '../repo/index.ts';
 import { cleanProse } from './clean.ts';
+import { agendaInput, applyAgendaBlocks } from './agenda.ts';
 import { assembleContext } from './context.ts';
 import { render, type PromptKey } from './prompts.ts';
 import { describeLLMError } from '../llm/errors.ts';
@@ -61,7 +62,8 @@ export async function runTurn(
   signal?: AbortSignal,
 ): Promise<void> {
   const req = turnRequestSchema.parse(rawInput);
-  const { projects, conversations, providers, prompts, bible, summaries, proposals } = repos;
+  const { projects, conversations, providers, prompts, bible, summaries, proposals, agenda } =
+    repos;
   const project = projects.get(projectId);
   if (conversations.projectOf(req.conversation_id) !== projectId)
     throw new HttpError(404, '对话不存在');
@@ -186,6 +188,7 @@ export async function runTurn(
     bible: matchedBible,
     style: bible.style(projectId),
     summaries: summaryList,
+    agenda: agendaInput(agenda, projectId),
   });
   const snapshotId = conversations.saveSnapshot(ctx.segments, ctx.totalTokens);
 
@@ -278,6 +281,8 @@ export async function runTurn(
     if (b.kind === 'proposals' && b.value !== undefined)
       proposals.createFromBlock(projectId, assistantId, b.value);
   }
+  // 待办（sw:agenda）：新问题直接登记；结论变成待确认提议
+  applyAgendaBlocks(repos, projectId, assistantId, parsed?.blocks ?? []);
   // 定稿建议卡片
   if (req.mode !== 'write' && status === 'done' && looksReadyToMoveOn(userText)) {
     const cand = finalizeCandidate(chapters, chapter);
@@ -294,6 +299,6 @@ export async function runTurn(
   if (errorMsg) {
     await emit({ type: 'error', error: errorMsg });
   }
-  const [message] = proposals.attach([conversations.message(assistantId)]);
+  const [message] = agenda.attach(proposals.attach([conversations.message(assistantId)]));
   await emit({ type: 'done', message: message!, chapter_version_id: chapterVersionId });
 }

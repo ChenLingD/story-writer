@@ -1,13 +1,13 @@
-import type { ChapterDTO, WorkMode } from '@sw/shared';
+import type { ChapterDTO, StageReadiness, WorkMode } from '@sw/shared';
 import { HELP } from '../../help.ts';
-import { useBeats, useChapters, useOutline, useProject } from '../../queries.ts';
+import { useAgenda, useBeats, useChapters, useOutline, useProject } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
 export type FlowStep = 1 | 2 | 3;
 
 /** 下一步建议：要么发起一次 AI 任务（mode），要么是一个界面动作（kind） */
 export type NextAction =
-  | { kind: 'turn'; mode: WorkMode; label: string; tip: string }
+  | { kind: 'turn'; mode: WorkMode; label: string; tip: string; emphasis?: boolean }
   | { kind: 'create_chapters' | 'finalize' | 'open_beats'; label: string; tip: string }
   | { kind: 'goto_chapter'; chapterId: string; label: string; tip: string };
 
@@ -18,6 +18,8 @@ export interface StoryFlow {
   next: NextAction | null;
   /** 当前章节在"规划写作"下是否还不能写 */
   writeBlocked: boolean;
+  /** 构思必备项进度（来自待办） */
+  brainstorm: StageReadiness;
 }
 
 /**
@@ -30,6 +32,8 @@ export function useStoryFlow(projectId: string): StoryFlow {
   const { data: chapters = [] } = useChapters(projectId);
   const chapterId = useUI((s) => s.chapterId);
   const { data: plan } = useBeats(projectId, chapterId);
+  const { data: agenda } = useAgenda(projectId);
+  const brainstorm = agenda?.readiness.brainstorm ?? { done: 0, total: 0, ready: false };
 
   const idx = chapters.findIndex((c) => c.id === chapterId);
   const chapter = idx >= 0 ? chapters[idx]! : null;
@@ -47,7 +51,16 @@ export function useStoryFlow(projectId: string): StoryFlow {
         chapter,
         chapterNo: no,
         writeBlocked,
-        next: { kind: 'turn', mode: 'outline', label: '整理成大纲', tip: HELP.act_outline },
+        brainstorm,
+        next: {
+          kind: 'turn',
+          mode: 'outline',
+          label: '整理成大纲',
+          tip: brainstorm.ready
+            ? `构思必备项都定下来了，可以整理成大纲了。\n${HELP.act_outline}`
+            : HELP.act_outline,
+          emphasis: brainstorm.ready,
+        },
       };
     }
     return {
@@ -55,13 +68,14 @@ export function useStoryFlow(projectId: string): StoryFlow {
       chapter,
       chapterNo: no,
       writeBlocked,
+      brainstorm,
       next: o!.chapters.length
         ? { kind: 'create_chapters', label: '按大纲创建章节', tip: HELP.act_create_chapters }
         : { kind: 'turn', mode: 'outline', label: '更新大纲', tip: HELP.act_outline },
     };
   }
 
-  const base = { step: 3 as const, chapter, chapterNo: no, writeBlocked };
+  const base = { step: 3 as const, chapter, chapterNo: no, writeBlocked, brainstorm };
   if (!chapter) return { ...base, next: null };
 
   if (chapter.status === 'final') {

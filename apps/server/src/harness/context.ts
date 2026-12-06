@@ -1,4 +1,5 @@
 import type {
+  AgendaItemDTO,
   Beat,
   BibleEntryDTO,
   ChapterDTO,
@@ -35,6 +36,8 @@ export interface ContextInput {
   bible?: { entry: BibleEntryDTO; match: NonNullable<MatchResult> }[];
   /** 风格卡（写作、节拍时注入） */
   style?: StyleGuide | null;
+  /** 待办：未决问题与已定结论（不靠对话记忆，每次注入） */
+  agenda?: { items: AgendaItemDTO[]; brainstormReady: { done: number; total: number } };
   /** 前文章节摘要（按章节顺序） */
   summaries?: { no: number; title: string; summary: string }[];
   budgetTokens?: number;
@@ -97,6 +100,68 @@ export function formatStyle(s: StyleGuide): string {
       lines.push(`参考范文${i + 1}（模仿语感，不照搬内容）：\n${body}`);
     });
   return lines.join('\n');
+}
+
+const AGENDA_OPEN_BUDGET = 1000;
+const AGENDA_DECIDED_BUDGET = 2000;
+
+/**
+ * 已定结论：所有模式都注入（最近的优先，超预算省略较早的）；
+ * 未决问题：只在构思和大纲时注入，附带构思必备项进度，让模型知道还差什么。
+ */
+function pushAgenda(
+  segments: ContextSegment[],
+  mode: WorkMode,
+  agenda: NonNullable<ContextInput['agenda']>,
+) {
+  const decided = agenda.items
+    .filter((i) => i.status === 'decided' && i.resolution.trim())
+    .sort((a, b) => (b.resolved_at ?? '').localeCompare(a.resolved_at ?? ''));
+  let left = AGENDA_DECIDED_BUDGET;
+  const kept: string[] = [];
+  for (const i of decided) {
+    const line = `[Q${i.ref_no}] ${i.title}：${i.resolution.trim()}`;
+    const t = estimateTokens(line);
+    if (t > left) break;
+    left -= t;
+    kept.push(line);
+  }
+  if (kept.length) {
+    const dropped = decided.length - kept.length;
+    segments.push(
+      seg(
+        'decisions',
+        `已定结论（${kept.length} 条${dropped ? `，省略较早的 ${dropped} 条` : ''}）`,
+        kept.join('\n'),
+        dropped > 0,
+      ),
+    );
+  }
+
+  if (mode !== 'brainstorm' && mode !== 'outline') return;
+  const open = agenda.items.filter((i) => i.status === 'open');
+  const { done, total } = agenda.brainstormReady;
+  const lines: string[] = [];
+  let budget = AGENDA_OPEN_BUDGET;
+  for (const i of [...open.filter((x) => x.required), ...open.filter((x) => !x.required)]) {
+    const line = `[Q${i.ref_no}] ${i.title}${i.required ? '（必备）' : ''}${i.detail ? ` —— ${i.detail}` : ''}`;
+    const t = estimateTokens(line);
+    if (t > budget) break;
+    budget -= t;
+    lines.push(line);
+  }
+  const status =
+    total > 0 && done === total
+      ? `构思必备项已全部确定（${done}/${total}）。`
+      : `构思必备项进度：${done}/${total}。`;
+  segments.push(
+    seg(
+      'agenda',
+      `待定问题（${open.length} 个）`,
+      [status, ...(lines.length ? lines : ['（目前没有待定问题）'])].join('\n'),
+      lines.length < open.length,
+    ),
+  );
 }
 
 function historyText(m: ContextInput['history'][number]): string {
@@ -165,6 +230,8 @@ export function assembleContext(input: ContextInput): AssembledContext {
       segments.push(seg('bible', label, text));
     }
   }
+
+  if (input.agenda) pushAgenda(segments, input.mode, input.agenda);
 
   const outlineText = formatOutline(input.outline);
   if (outlineText) segments.push(seg('outline', '全书大纲', outlineText));

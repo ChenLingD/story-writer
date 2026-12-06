@@ -1,4 +1,7 @@
-import { ulid } from 'ulid';
+import { monotonicFactory } from 'ulid';
+
+// 同一毫秒内生成的 id 仍保持递增，按 id 排序 = 按创建顺序
+const ulid = monotonicFactory();
 
 export const newId = () => ulid();
 export const now = () => new Date().toISOString();

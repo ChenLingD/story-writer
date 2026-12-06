@@ -2,7 +2,15 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { ZodError } from 'zod';
 import type { FinalizeResultDTO, HealthResponse, TaskKind, TurnEvent } from '@sw/shared';
-import { splitSwBlocks, taskKindSchema, toStWorldbook } from '@sw/shared';
+import {
+  agendaInputSchema,
+  agendaUpdateSchema,
+  splitSwBlocks,
+  taskKindSchema,
+  toStWorldbook,
+} from '@sw/shared';
+import type { AgendaDTO } from '@sw/shared';
+import { applyAgendaBlocks } from './harness/agenda.ts';
 import { ensureSummary } from './harness/summarize.ts';
 import { contentHash } from './repo/summaries.ts';
 import type { Db } from './db/index.ts';
@@ -25,7 +33,8 @@ function errorMessage(e: unknown): string {
 export function createApp(db: Db) {
   const app = new Hono();
   const repos = createRepos(db);
-  const { projects, conversations, providers, prompts, bible, summaries, proposals } = repos;
+  const { projects, conversations, providers, prompts, bible, summaries, proposals, agenda } =
+    repos;
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
@@ -349,6 +358,14 @@ export function createApp(db: Db) {
       return c.json({ proposal: proposals.get(projectId, pid), finalize: result });
     }
     const body = (await c.req.json().catch(() => ({}))) as { payload?: Record<string, unknown> };
+    if (p.kind === 'agenda') {
+      if (p.status !== 'pending') throw new HttpError(409, '这条提议已经处理过了');
+      const resolution = String(body.payload?.resolution ?? p.payload.resolution ?? '');
+      agenda.update(projectId, p.target_id ?? '', { status: 'decided', resolution }, p.message_id);
+      proposals.setPayload(pid, { ...p.payload, resolution });
+      proposals.setStatus(pid, 'accepted');
+      return c.json({ proposal: proposals.get(projectId, pid) });
+    }
     return c.json({ proposal: proposals.acceptBible(projectId, pid, body.payload) });
   });
   app.post('/api/projects/:id/proposals/:pid/reject', (c) => {
@@ -359,12 +376,40 @@ export function createApp(db: Db) {
     return c.json({ proposal: proposals.get(projectId, pid) });
   });
 
+  // ---------- 待办 ----------
+  app.get('/api/projects/:id/agenda', (c) => {
+    const id = c.req.param('id');
+    projects.get(id);
+    const items = agenda.list(id);
+    return c.json<AgendaDTO>({
+      items,
+      readiness: agenda.readiness(id, items),
+      pending_proposals: proposals.listPending(id),
+    });
+  });
+  app.post('/api/projects/:id/agenda', async (c) => {
+    const id = c.req.param('id');
+    projects.get(id);
+    return c.json(agenda.create(id, agendaInputSchema.parse(await c.req.json()), 'manual'));
+  });
+  app.put('/api/projects/:id/agenda/:aid', async (c) => {
+    const patch = agendaUpdateSchema.parse(await c.req.json());
+    return c.json(agenda.update(c.req.param('id'), c.req.param('aid'), patch));
+  });
+  app.delete('/api/projects/:id/agenda/:aid', (c) => {
+    agenda.delete(c.req.param('id'), c.req.param('aid'));
+    return c.json({ ok: true });
+  });
+  app.get('/api/projects/:id/agenda/:aid/events', (c) =>
+    c.json(agenda.events(c.req.param('id'), c.req.param('aid'))),
+  );
+
   // ---------- 对话 ----------
   app.get('/api/projects/:id/conversation', (c) => {
     const id = c.req.param('id');
     const branch = projects.branch(id);
     const conv = conversations.get(conversations.forProject(id, branch.id));
-    return c.json({ ...conv, path: proposals.attach(conv.path) });
+    return c.json({ ...conv, path: agenda.attach(proposals.attach(conv.path)) });
   });
   app.post('/api/conversations/:cid/switch', async (c) => {
     const { message_id } = (await c.req.json()) as { message_id: string };
@@ -381,14 +426,15 @@ export function createApp(db: Db) {
       throw new HttpError(400, '只有 AI 的非正文回复可以重新解析');
     const parsed = splitSwBlocks(m.content);
     conversations.setParsed(mid, parsed);
-    const [withProposals] = proposals.attach([m]);
-    if (!withProposals?.proposals?.length) {
+    const [prev] = agenda.attach(proposals.attach([m]));
+    if (!prev?.proposals?.length && !prev?.agenda_added?.length) {
       const projectId = conversations.projectOfMessage(mid);
       for (const b of parsed.blocks)
         if (b.kind === 'proposals' && b.value !== undefined)
           proposals.createFromBlock(projectId, mid, b.value);
+      applyAgendaBlocks(repos, projectId, mid, parsed.blocks);
     }
-    const [result] = proposals.attach([conversations.message(mid)]);
+    const [result] = agenda.attach(proposals.attach([conversations.message(mid)]));
     return c.json(result);
   });
   app.get('/api/messages/:mid/context', (c) => {

@@ -1,4 +1,5 @@
 import type { Db } from '../db/index.ts';
+import { AgendaRepo } from './agenda.ts';
 import { PromptRepo } from '../harness/prompts.ts';
 import { BibleRepo } from './bible.ts';
 import { ConversationRepo } from './conversations.ts';
@@ -15,6 +16,7 @@ export interface Repos {
   bible: BibleRepo;
   summaries: SummaryRepo;
   proposals: ProposalRepo;
+  agenda: AgendaRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -27,5 +29,6 @@ export function createRepos(db: Db): Repos {
     bible,
     summaries: new SummaryRepo(db.sqlite),
     proposals: new ProposalRepo(db.sqlite, bible),
+    agenda: new AgendaRepo(db.sqlite),
   };
 }

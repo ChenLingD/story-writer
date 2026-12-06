@@ -111,7 +111,12 @@
 **context_snapshots**：id, segments JSON（`[{kind, refId, tokens, hash, truncated}]`）, total_tokens, created_at
 
 ## 协作物
-**proposals**：id, project_id, message_id, op(`add|update|delete|merge`), kind(`bible|chapter_final|outline|node|edge|foreshadow|section_template|tag_dimension|tag|relation|state_field`), target_id, payload JSON, reason, status(`pending|accepted|rejected`), created_at, resolved_at
+**agenda_items**（待办）：id, project_id, ref_no（项目内编号，显示为 Q{n}，模型用它引用）, stage(`brainstorm|outline|writing`), checklist_key（阶段必备项的固定键，普通问题为空）, required BOOL, title, detail, status(`open|decided|dropped`), resolution（结论）, source(`ai|manual|default`), created_message_id, resolved_message_id, created_at, updated_at, resolved_at — UNIQUE (project_id, ref_no)
+> 构思必备 5 项在项目首次访问待办时补上（source=default，只能跳过不能删除）。
+
+**agenda_events**：id, item_id, action(`created|decided|dropped|reopened|edited`), note, message_id, created_at — 每项的完整历史。
+
+**proposals**：id, project_id, message_id, op(`add|update|delete|merge`), kind(`bible|chapter_final|agenda|outline|node|edge|foreshadow|section_template|tag_dimension|tag|relation|state_field`), target_id, payload JSON, reason, status(`pending|accepted|rejected`), created_at, resolved_at
 > M2 实现：`bible`（新增/修改/删除设定，按名称或关键词对齐已有条目；新增被接受后 target_id 指向新条目）和 `chapter_final`（定稿建议卡片，target_id = 章节）。其他种类先保存展示，后续里程碑支持自动应用。
 
 **comments**：id, project_id, target_kind(`chapter|node|edge`), target_id, chapter_version_id（仅正文批注）, anchor JSON（正文：ProseMirror from/to + 引用文本用于重定位）, parent_comment_id（讨论回复）, text, resolved BOOL, created_at

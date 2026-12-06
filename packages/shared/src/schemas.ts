@@ -157,3 +157,45 @@ export const proposalItemSchema = z.object({
   reason: z.string().default(''),
 });
 export type ProposalItem = z.output<typeof proposalItemSchema>;
+
+// ---------- 待办（未定问题与阶段必备项） ----------
+export const agendaStageSchema = z.enum(['brainstorm', 'outline', 'writing']);
+export const agendaStatusSchema = z.enum(['open', 'decided', 'dropped']);
+
+export const agendaInputSchema = z.object({
+  title: z.string().trim().min(1, '请填写问题'),
+  detail: z.string().default(''),
+  stage: agendaStageSchema.default('brainstorm'),
+});
+export const agendaUpdateSchema = z.object({
+  title: z.string().trim().min(1).optional(),
+  detail: z.string().optional(),
+  status: agendaStatusSchema.optional(),
+  resolution: z.string().optional(),
+});
+export type AgendaUpdate = z.output<typeof agendaUpdateSchema>;
+
+/** 模型输出的 sw:agenda 块（宽松：ref 可写 "Q3" 或 3） */
+export const agendaBlockSchema = z.object({
+  add: z
+    .array(
+      z.object({
+        title: z.coerce.string().trim().min(1),
+        detail: z.coerce.string().default(''),
+      }),
+    )
+    .catch([])
+    .default([]),
+  resolve: z
+    .array(
+      z.object({
+        ref: z
+          .union([z.string(), z.number()])
+          .transform((r) => Number(String(r).replace(/\D/g, ''))),
+        resolution: z.coerce.string().trim().min(1),
+      }),
+    )
+    .catch([])
+    .default([]),
+});
+export type AgendaBlock = z.output<typeof agendaBlockSchema>;

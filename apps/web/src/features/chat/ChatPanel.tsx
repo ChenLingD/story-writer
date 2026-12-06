@@ -117,6 +117,12 @@ export function ChatPanel({ projectId }: { projectId: string }) {
       </div>
 
       <div className="border-t border-stone-200 p-3 dark:border-stone-800">
+        {flow.step === 1 && flow.brainstorm.ready && (
+          <p className="mb-2 rounded-md bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            ✓ 构思必备项都定下来了（{flow.brainstorm.done}/{flow.brainstorm.total}
+            ），可以点"▶ 整理成大纲"进入下一步；想继续聊也没问题。
+          </p>
+        )}
         <Textarea
           rows={3}
           value={input}
@@ -133,8 +139,12 @@ export function ChatPanel({ projectId }: { projectId: string }) {
         <div className="mt-2 flex items-center gap-2">
           {flow.next && (
             <Button
-              variant="secondary"
-              className="border-sky-300 text-sky-800 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300 dark:hover:bg-sky-950"
+              variant={flow.next.kind === 'turn' && flow.next.emphasis ? 'primary' : 'secondary'}
+              className={
+                flow.next.kind === 'turn' && flow.next.emphasis
+                  ? ''
+                  : 'border-sky-300 text-sky-800 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300 dark:hover:bg-sky-950'
+              }
               disabled={busy}
               tip={
                 flow.next.kind === 'turn'
@@ -172,7 +182,15 @@ export function ChatPanel({ projectId }: { projectId: string }) {
 function FlowSteps({ flow }: { flow: StoryFlow }) {
   const setTab = useUI((s) => s.setTab);
   const steps = [
-    { n: 1, label: '聊构思', tip: HELP.step1, onClick: undefined },
+    {
+      n: 1,
+      label:
+        flow.step === 1 && flow.brainstorm.total
+          ? `聊构思 ${flow.brainstorm.done}/${flow.brainstorm.total}`
+          : '聊构思',
+      tip: `${HELP.step1}\n数字是构思必备项进度，点击查看待办。`,
+      onClick: () => setTab('agenda'),
+    },
     { n: 2, label: '定大纲', tip: HELP.step2, onClick: () => setTab('outline') },
     {
       n: 3,
@@ -463,8 +481,11 @@ function Message({
         text && <Markdown text={text} />
       )}
       {m.parsed?.blocks
-        // 解析成功的提议块由下方的提议卡片展示
-        .filter((b) => !(b.kind === 'proposals' && !b.error && b.value !== undefined))
+        // 解析成功的提议 / 待办块由下方的卡片展示
+        .filter(
+          (b) =>
+            !((b.kind === 'proposals' || b.kind === 'agenda') && !b.error && b.value !== undefined),
+        )
         .map((b, i) => (
           <BlockCard
             key={i}
@@ -475,6 +496,19 @@ function Message({
             messageId={m.id}
           />
         ))}
+      {m.agenda_added && m.agenda_added.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <span>📝 登记了 {m.agenda_added.length} 个待定问题：</span>
+          {m.agenda_added.map((a) => (
+            <span key={a.id}>
+              Q{a.ref_no} {a.title}
+            </span>
+          ))}
+          <button className="underline" onClick={() => setTab('agenda')}>
+            查看待办
+          </button>
+        </div>
+      )}
       {m.proposals && m.proposals.length > 0 && (
         <ProposalList proposals={m.proposals} projectId={projectId} />
       )}

@@ -84,6 +84,8 @@ export interface MessageDTO {
   sibling_ids: string[];
   /** 这条消息产生的提议（设定变更、定稿建议等） */
   proposals?: ProposalDTO[];
+  /** 这条消息新登记的待定问题 */
+  agenda_added?: { id: string; ref_no: number; title: string }[];
 }
 
 export interface ConversationDTO {
@@ -165,4 +167,51 @@ export interface ProposalDTO {
   /** update/delete 时目标条目的当前内容，用于 diff */
   target: BibleEntryDTO | null;
   created_at: string;
+}
+
+// ---------- 待办（未定问题与阶段必备项） ----------
+export type AgendaStage = 'brainstorm' | 'outline' | 'writing';
+export type AgendaStatus = 'open' | 'decided' | 'dropped';
+
+export interface AgendaItemDTO {
+  id: string;
+  /** 项目内编号，显示为 Q{ref_no}，也是模型引用它的方式 */
+  ref_no: number;
+  stage: AgendaStage;
+  /** 阶段必备项的固定键（premise / protagonist …），普通问题为空 */
+  checklist_key: string | null;
+  required: boolean;
+  title: string;
+  detail: string;
+  status: AgendaStatus;
+  /** 决定后的结论 */
+  resolution: string;
+  source: 'ai' | 'manual' | 'default';
+  created_message_id: string | null;
+  resolved_message_id: string | null;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+}
+
+export interface AgendaEventDTO {
+  id: string;
+  item_id: string;
+  action: 'created' | 'decided' | 'dropped' | 'reopened' | 'edited';
+  note: string;
+  message_id: string | null;
+  created_at: string;
+}
+
+export interface StageReadiness {
+  done: number;
+  total: number;
+  ready: boolean;
+}
+
+export interface AgendaDTO {
+  items: AgendaItemDTO[];
+  readiness: { brainstorm: StageReadiness };
+  /** 所有等待作者确认的提议（设定、定稿、结论），汇总到待办里 */
+  pending_proposals: ProposalDTO[];
 }

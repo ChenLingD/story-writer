@@ -90,6 +90,19 @@ function mockReply(system: string, user: string): string {
     return `（模拟摘要）第${m?.[1] ?? '?'}章：林夏在雨夜回到旧宅，屋内陈设如旧，阁楼传来响动，悬念留到下一章。`;
   }
   const reply = `（模拟回复）我理解你的想法：「${user.slice(0, 40)}」。我们可以从主角的动机开始聊。`;
+  // 待办：说到主角时登记一个新问题，并提议关闭"主角"必备项（Q2）
+  if (/主角/.test(user)) {
+    return [
+      reply,
+      '',
+      '```sw:agenda',
+      JSON.stringify({
+        add: [{ title: '林夏为什么十年没回旧宅？', detail: '影响第一章的情绪基调' }],
+        resolve: [{ ref: 'Q2', resolution: '主角林夏，28 岁，回旧宅寻找失踪十年的哥哥。' }],
+      }),
+      '```',
+    ].join('\n');
+  }
   if (/人物|角色/.test(user)) {
     return [
       reply,

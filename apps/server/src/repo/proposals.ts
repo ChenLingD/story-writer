@@ -150,6 +150,44 @@ export class ProposalRepo {
     });
   }
 
+  /**
+   * 模型认为某个待定问题已经有结论：作者确认后才关闭。
+   * 同一问题已有待确认的结论提议时不再重复创建。
+   */
+  createAgendaResolve(
+    projectId: string,
+    messageId: string,
+    item: { id: string; ref_no: number; title: string },
+    resolution: string,
+  ): boolean {
+    const dup = this.db
+      .prepare(
+        `SELECT 1 FROM proposals WHERE project_id=? AND kind='agenda' AND target_id=? AND status='pending'`,
+      )
+      .get(projectId, item.id);
+    if (dup) return false;
+    this.insert({
+      project_id: projectId,
+      message_id: messageId,
+      op: 'update',
+      kind: 'agenda',
+      target_id: item.id,
+      payload: { ref_no: item.ref_no, title: item.title, resolution },
+      reason: '',
+    });
+    return true;
+  }
+
+  /** 所有待确认的提议（汇总到待办） */
+  listPending(projectId: string): ProposalDTO[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM proposals WHERE project_id=? AND status='pending' ORDER BY created_at, id`,
+      )
+      .all(projectId) as unknown as ProposalRow[];
+    return rows.map((r) => this.toDTO(r));
+  }
+
   get(projectId: string, id: string): ProposalDTO {
     const r = this.db
       .prepare('SELECT * FROM proposals WHERE id = ? AND project_id = ?')
@@ -196,6 +234,10 @@ export class ProposalRepo {
       by.set(r.message_id!, list);
     }
     return messages.map((m) => (by.has(m.id) ? { ...m, proposals: by.get(m.id) } : m));
+  }
+
+  setPayload(id: string, payload: object) {
+    this.db.prepare('UPDATE proposals SET payload=? WHERE id=?').run(JSON.stringify(payload), id);
   }
 
   setStatus(id: string, status: ProposalDTO['status']) {

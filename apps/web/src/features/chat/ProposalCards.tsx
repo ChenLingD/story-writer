@@ -30,6 +30,8 @@ export function ProposalList({
           <FinalizeCard key={p.id} p={p} projectId={projectId} />
         ) : p.kind === 'bible' ? (
           <BibleProposalCard key={p.id} p={p} projectId={projectId} />
+        ) : p.kind === 'agenda' ? (
+          <AgendaResolveCard key={p.id} p={p} projectId={projectId} />
         ) : (
           <OtherProposalCard key={p.id} p={p} projectId={projectId} />
         ),
@@ -42,7 +44,13 @@ function useResolve(projectId: string, id: string) {
   const qc = useQueryClient();
   const setError = useUI((s) => s.setError);
   return useMutation({
-    mutationFn: ({ action, payload }: { action: 'accept' | 'reject'; payload?: Payload }) =>
+    mutationFn: ({
+      action,
+      payload,
+    }: {
+      action: 'accept' | 'reject';
+      payload?: Payload | { resolution: string };
+    }) =>
       post<{ proposal: ProposalDTO; finalize?: FinalizeResultDTO }>(
         `/projects/${projectId}/proposals/${id}/${action}`,
         payload ? { payload } : {},
@@ -55,6 +63,7 @@ function useResolve(projectId: string, id: string) {
         qc.invalidateQueries({ queryKey: qk.bible(projectId) }),
         qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
         qc.invalidateQueries({ queryKey: ['summary', projectId] }),
+        qc.invalidateQueries({ queryKey: qk.agenda(projectId) }),
       ]);
     },
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
@@ -302,6 +311,75 @@ function FinalizeCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
       }
     >
       <p>{label}还没有定稿。定稿后会生成本章摘要，供后面的章节参考；之后仍可以继续修改。</p>
+    </Shell>
+  );
+}
+
+/** 待定问题有了结论：确认（可先修改结论）后关闭这一项 */
+function AgendaResolveCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
+  const resolve = useResolve(projectId, p.id);
+  const setTab = useUI((s) => s.setTab);
+  const [draft, setDraft] = useState<string | null>(null);
+  const resolution = String(p.payload.resolution ?? '');
+  return (
+    <Shell
+      title={`✔ 可以定下：Q${String(p.payload.ref_no ?? '')} ${String(p.payload.title ?? '')}`}
+      footer={
+        p.status === 'accepted' ? (
+          <>
+            {done('已定下，记入待办历史')}
+            <Button size="sm" variant="ghost" onClick={() => setTab('agenda')}>
+              查看待办
+            </Button>
+          </>
+        ) : p.status === 'rejected' ? (
+          ignored
+        ) : draft !== null ? (
+          <>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!draft.trim() || resolve.isPending}
+              onClick={() => resolve.mutate({ action: 'accept', payload: { resolution: draft } })}
+            >
+              确认这个结论
+            </Button>
+            <Button size="sm" onClick={() => setDraft(null)}>
+              取消
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={resolve.isPending}
+              onClick={() => resolve.mutate({ action: 'accept' })}
+              tip="把这个问题标记为已决定，结论会在之后每次对话和写作时发给 AI。"
+            >
+              就这么定
+            </Button>
+            <Button size="sm" onClick={() => setDraft(resolution)}>
+              改一下再定
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={resolve.isPending}
+              onClick={() => resolve.mutate({ action: 'reject' })}
+              tip="问题保持待定，之后可以继续讨论。"
+            >
+              还没定
+            </Button>
+          </>
+        )
+      }
+    >
+      {draft !== null ? (
+        <Textarea rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+      ) : (
+        <p>{resolution}</p>
+      )}
     </Shell>
   );
 }

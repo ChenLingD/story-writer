@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { WorkMode } from '@sw/shared';
 
-export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style';
+export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style' | 'agenda';
 
 export interface StreamingState {
   assistantId: string | null;

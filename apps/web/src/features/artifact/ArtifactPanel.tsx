@@ -2,22 +2,29 @@ import { Tip } from '../../components/Tooltip.tsx';
 import { cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { useUI, type ArtifactTab } from '../../store.ts';
+import { useAgenda } from '../../queries.ts';
+import { AgendaTab } from '../agenda/AgendaTab.tsx';
 import { BibleTab } from '../bible/BibleTab.tsx';
 import { StyleTab } from '../style/StyleTab.tsx';
 import { ChapterView } from './ChapterView.tsx';
 import { OutlineEditor } from './OutlineEditor.tsx';
 
-/** 前两个是作品本身，后两个是写作时参考的资料 */
-const TABS: { key: ArtifactTab; label: string; tip: string; group: 'work' | 'ref' }[] = [
+/** 作品本身 | 写作时参考的资料 | 待办 */
+const TABS: { key: ArtifactTab; label: string; tip: string; group: 'work' | 'ref' | 'todo' }[] = [
   { key: 'text', label: '正文', tip: HELP.tab_text, group: 'work' },
   { key: 'outline', label: '大纲', tip: HELP.tab_outline, group: 'work' },
   { key: 'bible', label: '设定集', tip: HELP.tab_bible, group: 'ref' },
   { key: 'style', label: '风格卡', tip: HELP.tab_style, group: 'ref' },
+  { key: 'agenda', label: '待办', tip: HELP.tab_agenda, group: 'todo' },
 ];
 
 export function ArtifactPanel({ projectId }: { projectId: string }) {
   const tab = useUI((s) => s.tab);
   const setTab = useUI((s) => s.setTab);
+  const { data: agenda } = useAgenda(projectId);
+  const todo =
+    (agenda?.items.filter((i) => i.status === 'open').length ?? 0) +
+    (agenda?.pending_proposals.length ?? 0);
 
   return (
     <section className="flex min-h-0 flex-col">
@@ -46,6 +53,11 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
                 )}
               >
                 {t.label}
+                {t.key === 'agenda' && todo > 0 && (
+                  <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                    {todo}
+                  </span>
+                )}
               </button>
             </Tip>
           </span>
@@ -58,6 +70,7 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
         {tab === 'outline' && <OutlineEditor projectId={projectId} />}
         {tab === 'bible' && <BibleTab projectId={projectId} />}
         {tab === 'style' && <StyleTab projectId={projectId} />}
+        {tab === 'agenda' && <AgendaTab projectId={projectId} />}
       </div>
     </section>
   );

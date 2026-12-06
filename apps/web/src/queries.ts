@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AgendaDTO,
   BeatPlanDTO,
   BibleEntryDTO,
   ChapterSummaryDTO,
@@ -32,6 +33,7 @@ export const qk = {
   bible: (id: string) => ['bible', id] as const,
   style: (id: string) => ['style', id] as const,
   summary: (pid: string, cid: string) => ['summary', pid, cid] as const,
+  agenda: (pid: string) => ['agenda', pid] as const,
 };
 
 export const useProjects = () =>
@@ -162,6 +164,7 @@ export function useTurn(projectId: string) {
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['content', projectId] }) : null,
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['versions', projectId] }) : null,
         qc.invalidateQueries({ queryKey: ['summary', projectId] }),
+        qc.invalidateQueries({ queryKey: qk.agenda(projectId) }),
       ]);
     }
   };
@@ -180,3 +183,6 @@ export const useSummary = (pid: string, cid: string | null) =>
     queryFn: () => get<ChapterSummaryDTO | null>(`/projects/${pid}/chapters/${cid}/summary`),
     enabled: !!cid,
   });
+
+export const useAgenda = (pid: string) =>
+  useQuery({ queryKey: qk.agenda(pid), queryFn: () => get<AgendaDTO>(`/projects/${pid}/agenda`) });
