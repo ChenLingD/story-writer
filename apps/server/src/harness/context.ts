@@ -17,6 +17,8 @@ export interface ContextInput {
   systemBase: string;
   customSystemPrompt: string;
   taskInstruction: string;
+  /** 作品简介（新建项目时填写的构思），每次都注入 */
+  premise?: string;
   mode: WorkMode;
   pace: WritingPace;
   outline: Outline;
@@ -114,6 +116,8 @@ export function assembleContext(input: ContextInput): AssembledContext {
   const system = [input.systemBase, input.customSystemPrompt].filter(Boolean).join('\n\n');
   segments.push(seg('system', '系统提示', system));
   segments.push(seg('task', '任务指令', input.taskInstruction));
+
+  if (input.premise?.trim()) segments.push(seg('premise', '作品简介', input.premise.trim()));
 
   const ch = input.chapter;
   const chNo = ch ? input.chapters.findIndex((c) => c.id === ch.id) + 1 : 0;

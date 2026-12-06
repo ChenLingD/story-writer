@@ -5,6 +5,7 @@ import type { Repos } from '../repo/index.ts';
 import { cleanProse } from './clean.ts';
 import { assembleContext } from './context.ts';
 import { render, type PromptKey } from './prompts.ts';
+import { describeLLMError } from '../llm/errors.ts';
 import { chaptersNeedingSummary, ensureSummary } from './summarize.ts';
 
 export { cleanProse };
@@ -92,7 +93,7 @@ export async function runTurn(
       } catch (e) {
         await emit({
           type: 'status',
-          text: `第${no}章摘要生成失败，已跳过：${e instanceof Error ? e.message : String(e)}`,
+          text: `第${no}章摘要生成失败，已跳过：${describeLLMError(e)}`,
         });
       }
     }
@@ -148,6 +149,7 @@ export async function runTurn(
   // 设定关键词扫描：本次输入 + 最近对话 + 本章节拍/标题/大纲要点 + 前后文末尾
   const scanText = [
     userText,
+    project.description,
     ...history.slice(-SCAN_HISTORY_MESSAGES).map((m) => m.content),
     ...beats.map((b) => `${b.text} ${b.notes}`),
     chapter?.title ?? '',
@@ -170,6 +172,7 @@ export async function runTurn(
     systemBase: render(prompts.get('system.base'), vars),
     customSystemPrompt: project.custom_system_prompt,
     taskInstruction,
+    premise: project.description,
     mode: req.mode,
     pace,
     outline,
@@ -243,7 +246,7 @@ export async function runTurn(
     if (signal?.aborted) status = 'stopped';
     else {
       status = 'error';
-      errorMsg = e instanceof Error ? e.message : String(e);
+      errorMsg = describeLLMError(e);
     }
   }
 

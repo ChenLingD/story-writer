@@ -10,6 +10,7 @@ import { HttpError } from './db/util.ts';
 import { config } from './config.ts';
 import { createRepos } from './repo/index.ts';
 import { runTurn } from './harness/turn.ts';
+import { describeLLMError } from './llm/errors.ts';
 import { DEFAULT_PROMPTS, type PromptKey } from './harness/prompts.ts';
 
 const TINY_PNG =
@@ -18,7 +19,7 @@ const TINY_PNG =
 function errorMessage(e: unknown): string {
   if (e instanceof ZodError)
     return e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('；');
-  return e instanceof Error ? e.message : String(e);
+  return describeLLMError(e);
 }
 
 export function createApp(db: Db) {

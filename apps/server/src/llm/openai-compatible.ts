@@ -10,7 +10,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
     this.client = new OpenAI({
       baseURL,
       apiKey: apiKey || 'no-key',
-      maxRetries: 1,
+      maxRetries: 2,
       timeout: 10 * 60 * 1000,
     });
   }

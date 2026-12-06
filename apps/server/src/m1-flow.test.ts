@@ -50,6 +50,26 @@ describe('M1 写作闭环（mock 模型）', () => {
     expect(project.default_pace).toBe('planned');
   });
 
+  it('新建项目时写的构思（简介）每次都发给模型', async () => {
+    const p = await call<ProjectDTO>(app, 'POST', '/api/projects', {
+      title: '时间典当',
+      description: '一家可以典当时间的旧铺子。',
+    });
+    const c = await call<ConversationDTO>(app, 'GET', `/api/projects/${p.id}/conversation`);
+    const ev = await turn(app, p.id, {
+      conversation_id: c.id,
+      mode: 'brainstorm',
+      input: '你看到我的构思了吗',
+    });
+    const start = ev.find((e) => e.type === 'start') as Extract<TurnEvent, { type: 'start' }>;
+    const snap = await call<{ segments: { kind: string; content: string }[] }>(
+      app,
+      'GET',
+      `/api/messages/${start.assistant_message_id}/context`,
+    );
+    expect(snap.segments.find((s) => s.kind === 'premise')?.content).toContain('典当时间');
+  });
+
   it('API key 不会明文返回', async () => {
     const list = await call<ProviderDTO[]>(app, 'GET', '/api/providers');
     expect(JSON.stringify(list)).not.toContain('sk-test-1234567890');
