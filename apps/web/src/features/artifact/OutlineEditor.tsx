@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Outline, OutlineDTO } from '@sw/shared';
 import { post, put } from '../../api.ts';
 import { Button, Field, Input, Textarea } from '../../components/ui.tsx';
-import { qk, useOutline } from '../../queries.ts';
+import { HELP } from '../../help.ts';
+import { qk, useOutline, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
 const EMPTY: Outline = { logline: '', synopsis: '', arcs: [], chapters: [] };
@@ -11,7 +12,8 @@ const EMPTY: Outline = { logline: '', synopsis: '', arcs: [], chapters: [] };
 export function OutlineEditor({ projectId }: { projectId: string }) {
   const { data } = useOutline(projectId);
   const qc = useQueryClient();
-  const setMode = useUI((s) => s.setMode);
+  const turn = useTurn(projectId);
+  const streaming = useUI((s) => s.streaming);
   // draft 为 null 时显示服务器上的大纲
   const [draft, setDraft] = useState<Outline | null>(null);
   const o = draft ?? data?.data ?? EMPTY;
@@ -44,11 +46,16 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
     <div className="mx-auto max-w-3xl space-y-5 p-6">
       {isEmpty && !dirty && (
         <div className="rounded-lg border border-dashed border-stone-300 p-4 text-sm text-stone-500 dark:border-stone-700">
-          还没有大纲。可以在对话中切到
-          <button className="mx-1 underline" onClick={() => setMode('outline')}>
-            "大纲"模式
-          </button>
-          让 AI 根据讨论整理，也可以直接在下面填写。
+          <p>还没有大纲。先在左边和 AI 聊聊你的想法，然后让 AI 整理；也可以直接在下面填写。</p>
+          <Button
+            size="sm"
+            className="mt-2"
+            disabled={!!streaming}
+            tip={HELP.act_outline}
+            onClick={() => void turn({ mode: 'outline', input: '', chapter_id: null })}
+          >
+            ▶ 让 AI 整理大纲
+          </Button>
         </div>
       )}
       <Field label="一句话梗概">
@@ -122,7 +129,11 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
         >
           保存大纲
         </Button>
-        <Button disabled={o.chapters.length === 0 || sync.isPending} onClick={() => sync.mutate()}>
+        <Button
+          disabled={o.chapters.length === 0 || sync.isPending}
+          onClick={() => sync.mutate()}
+          tip="按下面的章节列表在左侧目录里创建章节；已存在的章节不会重复创建，只补上缺少的。"
+        >
           按大纲创建 / 补全章节
         </Button>
         {dirty && <span className="self-center text-xs text-amber-600">有未保存的修改</span>}

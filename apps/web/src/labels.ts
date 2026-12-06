@@ -26,7 +26,7 @@ export const PACES: { value: WritingPace; label: string; desc: string; available
 export const paceLabel = (p: WritingPace) => PACES.find((x) => x.value === p)?.label ?? p;
 
 export const MODES: { value: WorkMode; label: string; needsChapter: boolean }[] = [
-  { value: 'brainstorm', label: '构思', needsChapter: false },
+  { value: 'brainstorm', label: '聊天', needsChapter: false },
   { value: 'outline', label: '大纲', needsChapter: false },
   { value: 'beats', label: '节拍', needsChapter: true },
   { value: 'write', label: '写作', needsChapter: true },

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { WorkMode } from '@sw/shared';
 
-export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style' | 'timeline';
+export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style';
 
 export interface StreamingState {
   assistantId: string | null;
@@ -16,7 +16,6 @@ export interface StreamingState {
 interface UIState {
   projectId: string | null;
   chapterId: string | null;
-  mode: WorkMode;
   tab: ArtifactTab;
   /** 设定集中选中的条目 */
   bibleEntryId: string | null;
@@ -26,7 +25,6 @@ interface UIState {
   error: string | null;
   setProject: (id: string | null) => void;
   setChapter: (id: string | null) => void;
-  setMode: (m: WorkMode) => void;
   setTab: (t: ArtifactTab) => void;
   openBibleEntry: (id: string | null) => void;
   setSettingsOpen: (v: boolean) => void;
@@ -42,7 +40,6 @@ const savedProject = localStorage.getItem('sw.projectId');
 export const useUI = create<UIState>((set) => ({
   projectId: savedProject,
   chapterId: null,
-  mode: 'brainstorm',
   tab: 'text',
   bibleEntryId: null,
   settingsOpen: false,
@@ -52,10 +49,9 @@ export const useUI = create<UIState>((set) => ({
   setProject: (id) => {
     if (id) localStorage.setItem('sw.projectId', id);
     else localStorage.removeItem('sw.projectId');
-    set({ projectId: id, chapterId: null, mode: 'brainstorm', tab: 'text', bibleEntryId: null });
+    set({ projectId: id, chapterId: null, tab: 'text', bibleEntryId: null });
   },
   setChapter: (id) => set({ chapterId: id }),
-  setMode: (mode) => set({ mode }),
   setTab: (tab) => set({ tab }),
   openBibleEntry: (bibleEntryId) => set({ bibleEntryId, tab: 'bible' }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),

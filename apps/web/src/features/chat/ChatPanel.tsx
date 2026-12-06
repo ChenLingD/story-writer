@@ -1,110 +1,84 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterDTO, ConversationDTO, MessageDTO, WorkMode } from '@sw/shared';
-import { post, put } from '../../api.ts';
+import { countWords } from '@sw/shared';
+import { post } from '../../api.ts';
 import { Markdown } from '../../components/Markdown.tsx';
-import { Button, Select, Textarea, cx } from '../../components/ui.tsx';
-import { MODES, PACES, modeLabel } from '../../labels.ts';
-import { qk, useChapters, useConversation, useProject, useTurn } from '../../queries.ts';
+import { Tip } from '../../components/Tooltip.tsx';
+import { Button, Textarea, cx } from '../../components/ui.tsx';
+import { HELP } from '../../help.ts';
+import { modeLabel } from '../../labels.ts';
+import { qk, useChapters, useConversation, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
+import { useFinalize } from '../artifact/useFinalize.ts';
+import { useStoryFlow, type NextAction, type StoryFlow } from '../workspace/flow.ts';
 import { BlockCard } from './BlockCards.tsx';
 import { ProposalList } from './ProposalCards.tsx';
 
 export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: conv } = useConversation(projectId);
   const { data: chapters = [] } = useChapters(projectId);
-  const { data: project } = useProject(projectId);
-  const mode = useUI((s) => s.mode);
-  const setMode = useUI((s) => s.setMode);
-  const chapterId = useUI((s) => s.chapterId);
   const streaming = useUI((s) => s.streaming);
   const error = useUI((s) => s.error);
   const setError = useUI((s) => s.setError);
+  const setTab = useUI((s) => s.setTab);
+  const setChapter = useUI((s) => s.setChapter);
   const turn = useTurn(projectId);
   const qc = useQueryClient();
+  const flow = useStoryFlow(projectId);
+  const finalize = useFinalize(projectId);
   const [input, setInput] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
 
-  const chapterIdx = chapters.findIndex((c) => c.id === chapterId);
-  const chapter = chapterIdx >= 0 ? chapters[chapterIdx]! : null;
-  const pace = chapter?.pace ?? project?.default_pace ?? 'planned';
-  const needsChapter = MODES.find((m) => m.value === mode)?.needsChapter ?? false;
-  const writeBlocked = mode === 'write' && pace === 'planned' && !chapter?.beats_confirmed;
-
-  const setPace = useMutation({
-    mutationFn: (p: string | null) =>
-      put(`/projects/${projectId}/chapters/${chapterId}`, { pace: p }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
+  const createChapters = useMutation({
+    mutationFn: () => post(`/projects/${projectId}/chapters/from-outline`),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: qk.chapters(projectId) });
+      setTab('text');
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [conv?.path.length, streaming?.text]);
 
-  const canSend =
-    !streaming &&
-    (!needsChapter || !!chapter) &&
-    !writeBlocked &&
-    (input.trim() !== '' || mode === 'beats' || mode === 'write' || mode === 'outline');
+  const busy = !!streaming || finalize.isPending || createChapters.isPending;
 
-  const send = () => {
-    if (!canSend) return;
+  /** 发起一次 AI 任务；输入框里的文字作为补充要求 */
+  const runMode = (mode: WorkMode) => {
+    if (busy) return;
     const text = input.trim();
     setInput('');
-    void turn({ mode, input: text, chapter_id: chapter?.id ?? null });
+    if (mode === 'write' || mode === 'beats') setTab('text');
+    void turn({ mode, input: text, chapter_id: flow.chapter?.id ?? null });
+  };
+
+  const sendChat = () => {
+    if (busy || !input.trim()) return;
+    runMode('brainstorm');
+  };
+
+  const runNext = (a: NextAction) => {
+    switch (a.kind) {
+      case 'turn':
+        return runMode(a.mode);
+      case 'create_chapters':
+        return createChapters.mutate();
+      case 'finalize':
+        if (flow.chapter) finalize.mutate(flow.chapter.id);
+        return;
+      case 'open_beats':
+        return setTab('text');
+      case 'goto_chapter':
+        setChapter(a.chapterId);
+        return setTab('text');
+    }
   };
 
   return (
     <section className="flex min-h-0 flex-col border-r border-stone-200 dark:border-stone-800">
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 text-sm dark:border-stone-800">
-        <div
-          className="flex rounded-md border border-stone-300 p-0.5 dark:border-stone-700"
-          role="tablist"
-          aria-label="工作模式"
-        >
-          {MODES.map((m) => (
-            <button
-              key={m.value}
-              role="tab"
-              aria-selected={mode === m.value}
-              className={cx(
-                'rounded px-2.5 py-1 text-xs',
-                mode === m.value
-                  ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
-                  : 'text-stone-600 dark:text-stone-300',
-              )}
-              onClick={() => setMode(m.value)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-        {needsChapter && (
-          <span className="text-xs text-stone-500">
-            {chapter ? `第${chapterIdx + 1}章《${chapter.title || '未命名'}》` : '请在左侧选择章节'}
-          </span>
-        )}
-        {chapter && (mode === 'write' || mode === 'beats') && (
-          <label className="ml-auto flex items-center gap-1 text-xs text-stone-500">
-            节奏
-            <Select
-              className="!w-auto !py-0.5 text-xs"
-              value={chapter.pace ?? ''}
-              onChange={(e) => setPace.mutate(e.target.value || null)}
-            >
-              <option value="">
-                跟随项目（{PACES.find((p) => p.value === project?.default_pace)?.label}）
-              </option>
-              {PACES.map((p) => (
-                <option key={p.value} value={p.value} disabled={!p.available}>
-                  {p.label}
-                  {!p.available ? '（即将推出）' : ''}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-      </div>
+      <FlowSteps flow={flow} />
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         {conv?.path.length === 0 && !streaming && <EmptyChat />}
@@ -135,37 +109,56 @@ export function ChatPanel({ projectId }: { projectId: string }) {
         {error && (
           <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
             <span className="flex-1">{error}</span>
-            <button onClick={() => setError(null)}>✕</button>
+            <button onClick={() => setError(null)} aria-label="关闭提示">
+              ✕
+            </button>
           </div>
         )}
       </div>
 
       <div className="border-t border-stone-200 p-3 dark:border-stone-800">
-        {writeBlocked && (
-          <p className="mb-2 text-xs text-amber-700 dark:text-amber-400">
-            "规划写作"需要先确认本章节拍：切到"节拍"模式让 AI 规划，或在右侧正文上方编辑并确认。
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Textarea
-            rows={3}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                send();
+        <Textarea
+          rows={3}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              sendChat();
+            }
+          }}
+          placeholder="和 AI 聊聊你的故事…（Enter 发送，Shift+Enter 换行）"
+          className="w-full resize-none"
+        />
+        <div className="mt-2 flex items-center gap-2">
+          {flow.next && (
+            <Button
+              variant="secondary"
+              className="border-sky-300 text-sky-800 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300 dark:hover:bg-sky-950"
+              disabled={busy}
+              tip={
+                flow.next.kind === 'turn'
+                  ? `${flow.next.tip}\n输入框里的文字会作为补充要求。`
+                  : flow.next.tip
               }
-            }}
-            placeholder={placeholder(mode)}
-            className="flex-1 resize-none"
-          />
+              onClick={() => runNext(flow.next!)}
+            >
+              ▶ {flow.next.label}
+            </Button>
+          )}
+          <ActionsMenu flow={flow} disabled={busy} onRun={runMode} />
+          <span className="flex-1" />
           {streaming ? (
-            <Button variant="secondary" onClick={() => streaming.abort.abort()} title="停止生成">
+            <Button variant="secondary" onClick={() => streaming.abort.abort()} tip="停止生成">
               ■ 停止
             </Button>
           ) : (
-            <Button variant="primary" disabled={!canSend} onClick={send}>
+            <Button
+              variant="primary"
+              disabled={busy || !input.trim()}
+              onClick={sendChat}
+              tip={HELP.send}
+            >
               发送
             </Button>
           )}
@@ -175,24 +168,156 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   );
 }
 
-function placeholder(mode: WorkMode) {
-  switch (mode) {
-    case 'outline':
-      return '对大纲的要求（可留空，直接根据讨论整理）';
-    case 'beats':
-      return '对本章节拍的要求（可留空）';
-    case 'write':
-      return '对本章写作的补充要求（可留空）';
-    default:
-      return '和 AI 聊聊你的故事…（Enter 发送，Shift+Enter 换行）';
-  }
+/** 顶部进度：聊构思 → 定大纲 → 逐章写。只是指引，任何一步都可以随时回头 */
+function FlowSteps({ flow }: { flow: StoryFlow }) {
+  const setTab = useUI((s) => s.setTab);
+  const steps = [
+    { n: 1, label: '聊构思', tip: HELP.step1, onClick: undefined },
+    { n: 2, label: '定大纲', tip: HELP.step2, onClick: () => setTab('outline') },
+    {
+      n: 3,
+      label: flow.step === 3 && flow.chapter ? `逐章写 · 第${flow.chapterNo}章` : '逐章写',
+      tip: HELP.step3,
+      onClick: () => setTab('text'),
+    },
+  ] as const;
+  return (
+    <ol
+      aria-label="写作进度"
+      className="flex items-center gap-1 border-b border-stone-200 px-3 py-2 text-xs dark:border-stone-800"
+    >
+      {steps.map((s, i) => {
+        const state = s.n < flow.step ? 'done' : s.n === flow.step ? 'current' : 'todo';
+        return (
+          <li key={s.n} className="flex items-center gap-1">
+            {i > 0 && <span className="text-stone-300 dark:text-stone-700">→</span>}
+            <Tip content={s.tip}>
+              <button
+                type="button"
+                onClick={s.onClick}
+                aria-current={state === 'current' ? 'step' : undefined}
+                className={cx(
+                  'flex items-center gap-1 rounded-full px-2.5 py-1',
+                  state === 'current' &&
+                    'bg-stone-900 font-medium text-white dark:bg-stone-100 dark:text-stone-900',
+                  state === 'done' && 'text-emerald-700 dark:text-emerald-400',
+                  state === 'todo' && 'text-stone-400',
+                  !s.onClick && 'cursor-default',
+                )}
+              >
+                <span>{state === 'done' ? '✓' : s.n}</span>
+                {s.label}
+              </button>
+            </Tip>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** "更多操作"：随时可以直接让 AI 做某件事，每项都写明作用 */
+function ActionsMenu({
+  flow,
+  disabled,
+  onRun,
+}: {
+  flow: StoryFlow;
+  disabled: boolean;
+  onRun: (m: WorkMode) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const ch = flow.chapter;
+  const chLabel = ch ? `第${flow.chapterNo}章` : '本章';
+  const items: { mode: WorkMode; label: string; desc: string; blocked?: string }[] = [
+    { mode: 'outline', label: '📑 整理 / 更新大纲', desc: HELP.act_outline },
+    {
+      mode: 'beats',
+      label: `🎬 规划${chLabel}节拍`,
+      desc: HELP.act_beats,
+      blocked: ch ? undefined : HELP.act_need_chapter,
+    },
+    {
+      mode: 'write',
+      label: `✍ 写${chLabel}`,
+      desc: HELP.act_write,
+      blocked: !ch ? HELP.act_need_chapter : flow.writeBlocked ? HELP.act_write_blocked : undefined,
+    },
+  ];
+
+  return (
+    <div ref={ref} className="relative">
+      <Button
+        variant="ghost"
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        tip={open ? undefined : HELP.moreActions}
+        onClick={() => setOpen((v) => !v)}
+      >
+        更多操作 ▾
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute bottom-full left-0 z-30 mb-1 w-80 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900"
+        >
+          <p className="border-b border-stone-100 px-3 py-1.5 text-[11px] text-stone-500 dark:border-stone-800">
+            输入框里的文字会作为补充要求一起发送，也可以留空。
+          </p>
+          {items.map((it) => (
+            <button
+              key={it.mode}
+              role="menuitem"
+              disabled={!!it.blocked}
+              onClick={() => {
+                setOpen(false);
+                onRun(it.mode);
+              }}
+              className="block w-full px-3 py-2 text-left hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-stone-800"
+            >
+              <span className="block text-sm font-medium">{it.label}</span>
+              <span className="block text-xs whitespace-pre-line text-stone-500">
+                {it.blocked ?? it.desc}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function EmptyChat() {
   return (
-    <div className="mt-8 space-y-2 text-center text-sm text-stone-500">
-      <p>从"构思"开始，聊聊你想写的故事。</p>
-      <p className="text-xs">构思 → 大纲 → 节拍 → 写作，每一步都可以随时回头修改。</p>
+    <div className="mx-auto mt-6 max-w-sm space-y-3 rounded-xl border border-dashed border-stone-300 p-5 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-400">
+      <p className="font-medium text-stone-800 dark:text-stone-200">从这里开始</p>
+      <ol className="list-decimal space-y-1.5 pl-5">
+        <li>在下面的输入框里聊聊你想写的故事——人物、世界、冲突，想到什么说什么。</li>
+        <li>
+          聊得差不多了，点 <b>▶ 整理成大纲</b>，AI 会把讨论整理成大纲和章节列表。
+        </li>
+        <li>然后一章一章来：规划节拍 → 写正文 → 修改 → 定稿。</li>
+      </ol>
+      <p className="text-xs text-stone-500">
+        不确定某个按钮做什么？把鼠标停在上面就会显示说明。每一步都可以随时回头修改。
+      </p>
     </div>
   );
 }
@@ -227,23 +352,25 @@ function Message({
   const busy = !!streaming;
 
   const swipe = m.sibling_ids.length > 1 && (
-    <span className="inline-flex items-center gap-1 text-xs text-stone-500">
-      <button
-        disabled={busy || sibIdx <= 0}
-        onClick={() => switchTo(m.sibling_ids[sibIdx - 1]!)}
-        className="disabled:opacity-30"
-      >
-        ◀
-      </button>
-      {sibIdx + 1}/{m.sibling_ids.length}
-      <button
-        disabled={busy || sibIdx >= m.sibling_ids.length - 1}
-        onClick={() => switchTo(m.sibling_ids[sibIdx + 1]!)}
-        className="disabled:opacity-30"
-      >
-        ▶
-      </button>
-    </span>
+    <Tip content={HELP.swipe}>
+      <span className="inline-flex items-center gap-1 text-xs text-stone-500">
+        <button
+          disabled={busy || sibIdx <= 0}
+          onClick={() => switchTo(m.sibling_ids[sibIdx - 1]!)}
+          className="disabled:opacity-30"
+        >
+          ◀
+        </button>
+        {sibIdx + 1}/{m.sibling_ids.length}
+        <button
+          disabled={busy || sibIdx >= m.sibling_ids.length - 1}
+          onClick={() => switchTo(m.sibling_ids[sibIdx + 1]!)}
+          className="disabled:opacity-30"
+        >
+          ▶
+        </button>
+      </span>
+    </Tip>
   );
 
   if (m.role === 'user') {
@@ -286,16 +413,18 @@ function Message({
         <div className="flex items-center gap-2">
           {swipe}
           {!editing && m.id !== 'pending-user' && (
-            <button
-              className="text-xs text-stone-400 opacity-0 group-hover:opacity-100 hover:text-stone-700"
-              disabled={busy}
-              onClick={() => {
-                setDraft(m.content);
-                setEditing(true);
-              }}
-            >
-              ✎ 编辑
-            </button>
+            <Tip content={HELP.editMessage}>
+              <button
+                className="text-xs text-stone-400 opacity-0 group-hover:opacity-100 hover:text-stone-700"
+                disabled={busy}
+                onClick={() => {
+                  setDraft(m.content);
+                  setEditing(true);
+                }}
+              >
+                ✎ 编辑
+              </button>
+            </Tip>
           )}
         </div>
       </div>
@@ -314,7 +443,8 @@ function Message({
       {m.mode === 'write' ? (
         <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm dark:border-stone-800 dark:bg-stone-900">
           <span className="flex-1">
-            ✎ 已写入{chapterIdx >= 0 ? `第${chapterIdx + 1}章` : '章节'} · 约 {m.content.length} 字
+            ✎ 已写入{chapterIdx >= 0 ? `第${chapterIdx + 1}章` : '章节'} · 约{' '}
+            {countWords(m.content)} 字
           </span>
           {chapterIdx >= 0 && (
             <Button
@@ -349,28 +479,27 @@ function Message({
       )}
       <div className="flex items-center gap-3 text-xs text-stone-400">
         {swipe}
-        <button
-          className="hover:text-stone-700"
-          disabled={busy || !m.parent_id}
-          onClick={() =>
-            void turn({
-              mode: m.mode,
-              regenerate: true,
-              parent_id: m.parent_id,
-              chapter_id: m.target?.chapter_id ?? null,
-            })
-          }
-          title="重新生成（保留当前回复作为另一个分支）"
-        >
-          ↻ 重新生成
-        </button>
-        <button
-          className="hover:text-stone-700"
-          onClick={() => showContext(m.id)}
-          title="查看本次发送给模型的内容"
-        >
-          📋 本次发送内容
-        </button>
+        <Tip content={HELP.regenerate}>
+          <button
+            className="hover:text-stone-700"
+            disabled={busy || !m.parent_id}
+            onClick={() =>
+              void turn({
+                mode: m.mode,
+                regenerate: true,
+                parent_id: m.parent_id,
+                chapter_id: m.target?.chapter_id ?? null,
+              })
+            }
+          >
+            ↻ 重新生成
+          </button>
+        </Tip>
+        <Tip content={HELP.contextView}>
+          <button className="hover:text-stone-700" onClick={() => showContext(m.id)}>
+            📋 本次发送内容
+          </button>
+        </Tip>
       </div>
     </div>
   );

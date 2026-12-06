@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { FinalizeResultDTO } from '@sw/shared';
-import { post, put } from '../../api.ts';
-import { Button } from '../../components/ui.tsx';
-import { STATUS } from '../../labels.ts';
-import { qk, useChapters, useContent } from '../../queries.ts';
+import { put } from '../../api.ts';
+import { Tip } from '../../components/Tooltip.tsx';
+import { Button, Select } from '../../components/ui.tsx';
+import { HELP } from '../../help.ts';
+import { PACES, STATUS } from '../../labels.ts';
+import { qk, useChapters, useContent, useProject } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { BeatsPanel } from './BeatsPanel.tsx';
 import { ChapterEditor } from './ChapterEditor.tsx';
 import { SummaryPanel } from './SummaryPanel.tsx';
+import { useFinalize } from './useFinalize.ts';
 import { VersionHistory } from './VersionHistory.tsx';
 
 export function ChapterView({ projectId }: { projectId: string }) {
@@ -18,7 +20,6 @@ export function ChapterView({ projectId }: { projectId: string }) {
   const { data: content } = useContent(projectId, chapterId);
   const [historyOpen, setHistoryOpen] = useState(false);
   const qc = useQueryClient();
-  const setError = useUI((s) => s.setError);
 
   const idx = chapters.findIndex((c) => c.id === chapterId);
   const chapter = idx >= 0 ? chapters[idx]! : null;
@@ -27,26 +28,25 @@ export function ChapterView({ projectId }: { projectId: string }) {
     mutationFn: (status: string) => put(`/projects/${projectId}/chapters/${chapterId}`, { status }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
   });
-  // 定稿：生成本章摘要（正文没变或摘要被手动改过时不调用模型）
-  const finalize = useMutation({
-    mutationFn: () =>
-      post<FinalizeResultDTO>(`/projects/${projectId}/chapters/${chapterId}/finalize`),
-    onSuccess: (r) => {
-      if (r.summary_status === 'error') setError(`已定稿，但摘要生成失败：${r.error ?? ''}`);
-      qc.setQueryData(qk.summary(projectId, r.chapter.id), r.summary);
-      return Promise.all([
-        qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
-        qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
-      ]);
-    },
-    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+  const finalize = useFinalize(projectId);
+  const { data: project } = useProject(projectId);
+  const setPace = useMutation({
+    mutationFn: (pace: string | null) =>
+      put(`/projects/${projectId}/chapters/${chapterId}`, { pace }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
   });
 
   if (!chapter) {
     return (
-      <div className="prose-story p-8 text-stone-500">
-        还没有章节。先在左边对话里聊聊你想写的故事，整理出大纲后可以一键创建章节；也可以点左下角"+
-        新章节"。
+      <div className="mx-auto mt-10 max-w-md space-y-3 p-6 text-sm text-stone-600 dark:text-stone-400">
+        <p className="font-medium text-stone-800 dark:text-stone-200">这里会显示章节正文</p>
+        <p>还没有章节。通常的顺序是：</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>在左边和 AI 聊你的故事想法；</li>
+          <li>点"▶ 整理成大纲"，确认大纲卡片后会自动创建章节；</li>
+          <li>回到这里，一章一章规划节拍、写正文。</li>
+        </ol>
+        <p className="text-xs text-stone-500">也可以点最左侧目录下方的"+ 新章节"手动添加。</p>
       </div>
     );
   }
@@ -64,12 +64,36 @@ export function ChapterView({ projectId }: { projectId: string }) {
           {STATUS[chapter.status].icon} {STATUS[chapter.status].label} ·{' '}
           {chapter.word_count.toLocaleString()} 字
         </span>
-        <div className="ml-auto flex gap-1">
-          <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)}>
+        <div className="ml-auto flex items-center gap-1">
+          <Tip content={HELP.pace}>
+            <label className="flex items-center gap-1 text-xs text-stone-500">
+              节奏
+              <Select
+                className="!w-auto !py-0.5 text-xs"
+                value={chapter.pace ?? ''}
+                onChange={(e) => setPace.mutate(e.target.value || null)}
+              >
+                <option value="">
+                  跟随项目（{PACES.find((p) => p.value === project?.default_pace)?.label}）
+                </option>
+                {PACES.filter((p) => p.available).map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </Tip>
+          <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)} tip={HELP.history}>
             🕘 历史
           </Button>
           {chapter.status === 'final' ? (
-            <Button size="sm" variant="ghost" onClick={() => setStatus.mutate('draft')}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setStatus.mutate('draft')}
+              tip={HELP.unfinalize}
+            >
               取消定稿
             </Button>
           ) : (
@@ -77,7 +101,8 @@ export function ChapterView({ projectId }: { projectId: string }) {
               size="sm"
               variant="ghost"
               disabled={!existing || finalize.isPending}
-              onClick={() => finalize.mutate()}
+              onClick={() => finalize.mutate(chapter.id)}
+              tip={existing ? HELP.finalize : '本章还没有正文，写完后才能定稿。'}
             >
               {finalize.isPending ? '定稿中，生成摘要…' : '✔ 标记定稿'}
             </Button>

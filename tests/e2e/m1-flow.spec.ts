@@ -22,6 +22,8 @@ test('M1：配置模型 → 新建项目 → 构思 → 大纲 → 节拍 → �
   await shot(page, '02-new-project');
   await page.getByRole('button', { name: '创建' }).click();
   await expect(page.getByText('《雨夜旧宅》')).toBeVisible();
+  await expect(page.getByText('从这里开始')).toBeVisible();
+  await shot(page, '02b-empty-project');
 
   // 3. 构思
   const input = page.getByPlaceholder(/和 AI 聊聊你的故事/);
@@ -30,8 +32,16 @@ test('M1：配置模型 → 新建项目 → 构思 → 大纲 → 节拍 → �
   await expect(page.getByText(/模拟回复/)).toBeVisible();
 
   // 4. 大纲 → 应用并创建章节
-  await page.getByRole('tab', { name: '大纲' }).first().click();
-  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(page.getByRole('list', { name: '写作进度' })).toContainText('1聊构思');
+  // 悬停显示说明
+  await page.getByRole('button', { name: '▶ 整理成大纲' }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('整理（或更新）全书大纲');
+  await shot(page, '03a-tooltip');
+  await page.getByRole('button', { name: '更多操作 ▾' }).click();
+  await expect(page.getByRole('menuitem', { name: /写本章/ })).toBeDisabled();
+  await shot(page, '03b-actions-menu');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '▶ 整理成大纲' }).click();
   await page.getByRole('button', { name: '应用并创建章节' }).click();
   await expect(page.getByText('✓ 已应用大纲并创建章节')).toBeVisible();
   await expect(page.locator('aside').getByText('归来')).toBeVisible();
@@ -39,8 +49,8 @@ test('M1：配置模型 → 新建项目 → 构思 → 大纲 → 节拍 → �
 
   // 5. 第 1 章节拍 → 采用 → 确认并开始写作
   await page.locator('aside').getByText('归来').click();
-  await page.getByRole('tab', { name: '节拍' }).click();
-  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(page.getByRole('list', { name: '写作进度' })).toContainText('逐章写 · 第1章');
+  await page.getByRole('button', { name: '▶ 规划第1章节拍' }).click();
   await page.getByRole('button', { name: /采用这组节拍/ }).click();
   await expect(page.getByText('未确认')).toBeVisible();
   await shot(page, '04-beats');

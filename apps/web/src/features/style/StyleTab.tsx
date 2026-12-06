@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { StyleGuide } from '@sw/shared';
 import { put } from '../../api.ts';
 import { Button, Field, Input, Textarea } from '../../components/ui.tsx';
+import { HELP } from '../../help.ts';
 import { qk, useStyle } from '../../queries.ts';
 
 const EMPTY: StyleGuide = {
@@ -48,18 +49,18 @@ function StyleForm({ projectId, initial }: { projectId: string; initial: StyleGu
       <p className="text-sm text-stone-500">
         写作和规划节拍时，这里的内容会作为【风格要求】发给模型。留空的项不发送。
       </p>
-      <Field label="文风" hint="例如：冷峻克制，短句为主；或：华丽繁复的古风">
+      <Field label="文风" tip={HELP.style_voice}>
         <Textarea rows={2} value={s.voice} onChange={(e) => patch({ voice: e.target.value })} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="人称视角">
+        <Field label="人称视角" tip={HELP.style_pov}>
           <Input
             value={s.pov}
             onChange={(e) => patch({ pov: e.target.value })}
             placeholder="第三人称有限视角（林夏）"
           />
         </Field>
-        <Field label="时态">
+        <Field label="时态" tip={HELP.style_tense}>
           <Input
             value={s.tense}
             onChange={(e) => patch({ tense: e.target.value })}
@@ -67,7 +68,7 @@ function StyleForm({ projectId, initial }: { projectId: string; initial: StyleGu
           />
         </Field>
       </div>
-      <Field label="节奏">
+      <Field label="节奏" tip={HELP.style_pacing}>
         <Input
           value={s.pacing}
           onChange={(e) => patch({ pacing: e.target.value })}

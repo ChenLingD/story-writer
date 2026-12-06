@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { BibleEntryDTO, BibleType, SelectiveLogic } from '@sw/shared';
 import { del, post, put } from '../../api.ts';
 import { Button, Field, Input, Select, Textarea, cx } from '../../components/ui.tsx';
+import { HelpTip, Tip } from '../../components/Tooltip.tsx';
+import { HELP } from '../../help.ts';
 import { BIBLE_SOURCE, BIBLE_TYPES, LOGIC_LABEL } from '../../labels.ts';
 import { qk, useBible } from '../../queries.ts';
 import { useUI } from '../../store.ts';
@@ -82,20 +84,26 @@ export function BibleTab({ projectId }: { projectId: string }) {
             </Button>
           </div>
           <div className="flex gap-1">
-            <Button size="sm" className="flex-1" onClick={() => setImportOpen(true)}>
+            <Button
+              size="sm"
+              className="flex-1"
+              onClick={() => setImportOpen(true)}
+              tip={HELP.bible_import}
+            >
               ⇪ 导入世界书/角色卡
             </Button>
-            <a
-              className={cx(
-                'inline-flex items-center rounded-md border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800',
-                entries.length === 0 && 'pointer-events-none opacity-50',
-              )}
-              href={`/api/projects/${projectId}/bible/export/worldbook`}
-              download
-              title="导出为 SillyTavern 世界书 JSON"
-            >
-              ⇩ 导出
-            </a>
+            <Tip content={HELP.bible_export}>
+              <a
+                className={cx(
+                  'inline-flex items-center rounded-md border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800',
+                  entries.length === 0 && 'pointer-events-none opacity-50',
+                )}
+                href={`/api/projects/${projectId}/bible/export/worldbook`}
+                download
+              >
+                ⇩ 导出
+              </a>
+            </Tip>
           </div>
         </div>
         <ul className="min-h-0 flex-1 overflow-y-auto py-1 text-sm" aria-label="设定条目">
@@ -227,10 +235,7 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
           </Select>
         </Field>
       </div>
-      <Field
-        label="关键词（逗号分隔）"
-        hint="对话、节拍或前后文中出现任一关键词时注入；支持 /正则/ 写法"
-      >
+      <Field label="关键词（逗号分隔）" tip={HELP.bible_keys}>
         <Input
           value={keysText}
           onChange={(e) => setKeysText(e.target.value)}
@@ -238,10 +243,10 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
         />
       </Field>
       <div className="grid grid-cols-[1fr_9rem] gap-3">
-        <Field label="次关键词（可选）" hint="进一步限定触发条件">
+        <Field label="次关键词（可选）" tip={HELP.bible_secondary}>
           <Input value={secText} onChange={(e) => setSecText(e.target.value)} />
         </Field>
-        <Field label="次关键词逻辑">
+        <Field label="次关键词逻辑" tip={HELP.bible_logic}>
           <Select
             value={d.selective_logic}
             onChange={(e) => patch({ selective_logic: e.target.value as SelectiveLogic })}
@@ -262,17 +267,20 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
             onChange={(e) => patch({ enabled: e.target.checked })}
           />
           启用
+          <HelpTip content={HELP.bible_enabled} />
         </label>
-        <label className="flex items-center gap-1.5" title="每次都发给模型，不需要关键词">
+        <label className="flex items-center gap-1.5">
           <input
             type="checkbox"
             checked={d.constant}
             onChange={(e) => patch({ constant: e.target.checked })}
           />
           常驻
+          <HelpTip content={HELP.bible_constant} />
         </label>
         <label className="flex items-center gap-1.5">
           优先级
+          <HelpTip content={HELP.bible_priority} />
           <Input
             type="number"
             className="!w-20"

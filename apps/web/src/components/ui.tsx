@@ -6,6 +6,7 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 import { useEffect } from 'react';
+import { HelpTip, Tip } from './Tooltip.tsx';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 export { cx };
@@ -16,9 +17,15 @@ export function Button({
   variant = 'secondary',
   size = 'md',
   className,
+  tip,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' }) {
-  return (
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  size?: 'sm' | 'md';
+  /** 悬停时显示的简短说明 */
+  tip?: ReactNode;
+}) {
+  const button = (
     <button
       {...props}
       className={cx(
@@ -35,6 +42,7 @@ export function Button({
       )}
     />
   );
+  return tip ? <Tip content={tip}>{button}</Tip> : button;
 }
 
 const field =
@@ -55,15 +63,21 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
 export function Field({
   label,
   hint,
+  tip,
   children,
 }: {
   label: string;
   hint?: string;
+  /** 标签旁问号的悬停说明 */
+  tip?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">{label}</span>
+      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">
+        {label}
+        {tip && <HelpTip content={tip} />}
+      </span>
       {children}
       {hint && <span className="block text-xs text-stone-500">{hint}</span>}
     </label>

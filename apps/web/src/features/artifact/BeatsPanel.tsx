@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Beat, ChapterDTO } from '@sw/shared';
 import { Button, Textarea, cx } from '../../components/ui.tsx';
+import { HelpTip } from '../../components/Tooltip.tsx';
+import { HELP } from '../../help.ts';
 import { paceLabel } from '../../labels.ts';
 import { useBeats, useProject, useSaveBeats, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
@@ -22,7 +24,6 @@ export function BeatsPanel({
   const saveBeats = useSaveBeats(projectId, chapter.id);
   const turn = useTurn(projectId);
   const streaming = useUI((s) => s.streaming);
-  const setMode = useUI((s) => s.setMode);
   // draft 为 null 时显示服务器上的节拍；有本地修改时显示 draft
   const [draft, setDraft] = useState<Beat[] | null>(null);
   const [open, setOpen] = useState<boolean | null>(null);
@@ -54,12 +55,10 @@ export function BeatsPanel({
 
   const confirmAndWrite = async () => {
     await persist(true);
-    setMode('write');
     void turn({ mode: 'write', input: '', chapter_id: chapter.id });
   };
 
   const planWithAI = () => {
-    setMode('beats');
     void turn({ mode: 'beats', input: '', chapter_id: chapter.id });
   };
 
@@ -72,7 +71,10 @@ export function BeatsPanel({
         onClick={() => setOpen(!expanded)}
       >
         <span className="text-xs">{expanded ? '▾' : '▸'}</span>
-        <span className="font-medium">第{chapterNo}章节拍</span>
+        <span className="font-medium">
+          第{chapterNo}章节拍
+          <HelpTip content={HELP.beats} />
+        </span>
         <span
           className={cx(
             'rounded px-1.5 text-xs',
@@ -91,7 +93,7 @@ export function BeatsPanel({
         <div className="mt-3 space-y-2">
           {!needsBeats && (
             <p className="text-xs text-stone-500">
-              当前节奏不要求节拍，可以直接在对话中切到"写作"。节拍仍然可以写，写作时会作为参考。
+              当前节奏不要求节拍，可以直接在左边"更多操作"里选"写本章"。节拍仍然可以写，写作时会作为参考。
             </p>
           )}
           {beats.length === 0 && (
@@ -149,7 +151,7 @@ export function BeatsPanel({
             <Button size="sm" onClick={() => setBeats((bs) => [...bs, { text: '', notes: '' }])}>
               + 节拍
             </Button>
-            <Button size="sm" disabled={busy} onClick={planWithAI}>
+            <Button size="sm" disabled={busy} onClick={planWithAI} tip={HELP.beatsPlanAI}>
               ✨ 让 AI 规划
             </Button>
             {dirty && (
@@ -167,6 +169,7 @@ export function BeatsPanel({
                 size="sm"
                 disabled={busy || !beats.some((b) => b.text.trim())}
                 onClick={() => persist(true)}
+                tip={HELP.beatsConfirm}
               >
                 确认节拍
               </Button>
@@ -176,6 +179,7 @@ export function BeatsPanel({
               variant="primary"
               disabled={busy || !beats.some((b) => b.text.trim())}
               onClick={confirmAndWrite}
+              tip={HELP.beatsConfirmWrite}
             >
               {hasContent ? '确认并重写本章' : '确认并开始写作'}
             </Button>

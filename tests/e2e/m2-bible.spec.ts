@@ -114,18 +114,15 @@ test('M2：导入世界书/角色卡 → 编辑 → 导出 → 风格卡 → 人
   await expect(page.getByLabel('名称', { exact: true })).toHaveValue('林舟');
 
   // 7. 大纲 → 章节；第 1 章用"快速"节奏写
-  await page.getByRole('tab', { name: '大纲' }).first().click();
-  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await page.getByRole('button', { name: '▶ 整理成大纲' }).click();
   await page.getByRole('button', { name: '应用并创建章节' }).click();
   await page.locator('aside').getByText('归来').click();
   await page.getByRole('tab', { name: '正文' }).click();
-  await page.getByRole('tab', { name: '写作' }).click();
   await page.getByLabel('节奏').selectOption('quick');
-  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await page.getByRole('button', { name: '▶ 写第1章' }).click();
   await expect(page.getByLabel('章节正文')).toContainText('雨还没有停', { timeout: 15_000 });
 
   // 8. 聊天里说"这章就这样" → 定稿建议 → 定稿并生成摘要
-  await page.getByRole('tab', { name: '构思' }).click();
   await input.fill('这章就这样吧，可以写下一章了');
   await input.press('Enter');
   await expect(page.getByText('第1章《归来》还没有定稿')).toBeVisible();
@@ -138,9 +135,10 @@ test('M2：导入世界书/角色卡 → 编辑 → 导出 → 风格卡 → 人
 
   // 9. 写第 2 章：上下文包含前情摘要、常驻设定、命中的设定、风格要求
   await page.locator('aside').getByText('阁楼').click();
-  await page.getByRole('tab', { name: '写作' }).click();
   await page.getByLabel('节奏').selectOption('quick');
-  await page.getByRole('button', { name: '发送', exact: true }).click();
+  // 也可以从"更多操作"菜单直接发起写作
+  await page.getByRole('button', { name: '更多操作 ▾' }).click();
+  await page.getByRole('menuitem', { name: /写第2章/ }).click();
   await expect(page.getByLabel('章节正文')).toContainText('雨还没有停', { timeout: 15_000 });
   await page.getByRole('button', { name: '📋 本次发送内容' }).last().click();
   const drawer = page.getByRole('complementary');
