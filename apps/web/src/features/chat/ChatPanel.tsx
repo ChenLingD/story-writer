@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterDTO, ConversationDTO, MessageDTO, WorkMode } from '@sw/shared';
 import { post, put } from '../../api.ts';
+import { Markdown } from '../../components/Markdown.tsx';
 import { Button, Select, Textarea, cx } from '../../components/ui.tsx';
 import { MODES, PACES, modeLabel } from '../../labels.ts';
 import { qk, useChapters, useConversation, useProject, useTurn } from '../../queries.ts';
@@ -122,9 +123,11 @@ export function ChatPanel({ projectId }: { projectId: string }) {
                 正在写入正文… {streaming.text.length} 字（右侧实时显示）
               </div>
             ) : (
-              <div className="text-sm whitespace-pre-wrap">
-                {streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}
-                <span className="animate-pulse">▍</span>
+              <div>
+                <Markdown
+                  text={streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}
+                />
+                <span className="animate-pulse text-sm">▍</span>
               </div>
             )}
           </div>
@@ -327,7 +330,7 @@ function Message({
           )}
         </div>
       ) : (
-        text && <div className="text-sm leading-relaxed whitespace-pre-wrap">{text}</div>
+        text && <Markdown text={text} />
       )}
       {m.parsed?.blocks
         // 解析成功的提议块由下方的提议卡片展示
