@@ -5,13 +5,14 @@ import type {
   ChapterSummaryDTO,
   ConversationDTO,
   FinalizeResultDTO,
+  MessageDTO,
   ProjectDTO,
   ProposalDTO,
   TurnEvent,
 } from '@sw/shared';
 import { parseStFile } from '@sw/shared';
 import { createApp } from './app.ts';
-import { openDb } from './db/index.ts';
+import { openDb, type Db } from './db/index.ts';
 import { looksReadyToMoveOn } from './harness/turn.ts';
 
 type App = ReturnType<typeof createApp>;
@@ -77,9 +78,11 @@ describe('M2 设定集与上下文（mock 模型）', () => {
   let project: ProjectDTO;
   let conv: ConversationDTO;
   let base: string;
+  let db: Db;
 
   beforeEach(async () => {
-    app = createApp(openDb(':memory:'));
+    db = openDb(':memory:');
+    app = createApp(db);
     await call(app, 'POST', '/api/providers', {
       name: 'Mock',
       base_url: 'mock://local',
@@ -184,6 +187,38 @@ describe('M2 设定集与上下文（mock 模型）', () => {
     expect(ctx2.segments.some((s) => s.kind === 'style')).toBe(false);
     // 精灵要求次关键词全部命中（and_all: 森林），这里没有 → 不注入
     expect(ctx2.segments.some((s) => s.label.includes('精灵'))).toBe(false);
+  });
+
+  it('重新解析：正文含中文引号且结尾多一个括号的提议块可以恢复，且不重复创建提议', async () => {
+    const ev = await turn(app, project.id, {
+      conversation_id: conv.id,
+      mode: 'brainstorm',
+      input: '随便聊聊',
+    });
+    const mid = (ev.at(-1) as Done).message.id;
+    // 模拟旧解析器失败时存下的状态（DeepSeek 实际输出的形状）
+    const content = [
+      '好的。',
+      '',
+      '```sw:proposals',
+      '[{"op": "add", "kind": "bible", "data": {"type": "faction", "name": "时间典当铺", "keys": ["铺子"], "content": "门口木牌写着“今日已打烊”。"}, "reason": "气质"}]}',
+      '```',
+    ].join('\n');
+    db.sqlite
+      .prepare('UPDATE messages SET content=?, parsed=? WHERE id=?')
+      .run(
+        content,
+        JSON.stringify({ text: '好的。', blocks: [{ kind: 'proposals', raw: 'x', error: 'bad' }] }),
+        mid,
+      );
+    const m = await call<MessageDTO>(app, 'POST', `/api/messages/${mid}/reparse`);
+    expect(m.parsed?.blocks[0]).toMatchObject({ kind: 'proposals' });
+    expect(m.parsed?.blocks[0]?.error).toBeUndefined();
+    expect(m.proposals).toHaveLength(1);
+    expect(m.proposals![0]!.payload).toMatchObject({ content: '门口木牌写着“今日已打烊”。' });
+    // 再点一次不会重复创建
+    const again = await call<MessageDTO>(app, 'POST', `/api/messages/${mid}/reparse`);
+    expect(again.proposals).toHaveLength(1);
   });
 
   it('构思中的人物提议 → 接受后出现在设定集；再次提议同名变为修改', async () => {

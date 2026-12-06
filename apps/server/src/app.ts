@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { ZodError } from 'zod';
 import type { FinalizeResultDTO, HealthResponse, TaskKind, TurnEvent } from '@sw/shared';
-import { taskKindSchema, toStWorldbook } from '@sw/shared';
+import { splitSwBlocks, taskKindSchema, toStWorldbook } from '@sw/shared';
 import { ensureSummary } from './harness/summarize.ts';
 import { contentHash } from './repo/summaries.ts';
 import type { Db } from './db/index.ts';
@@ -369,6 +369,27 @@ export function createApp(db: Db) {
   app.post('/api/conversations/:cid/switch', async (c) => {
     const { message_id } = (await c.req.json()) as { message_id: string };
     return c.json(conversations.switchTo(c.req.param('cid'), message_id));
+  });
+  /**
+   * 重新解析：用当前解析器处理已保存的 AI 回复（不调用模型）。
+   * 解析器改进后，旧消息里失败的结构化块可以直接恢复；提议只在该消息还没有提议时创建，避免重复。
+   */
+  app.post('/api/messages/:mid/reparse', (c) => {
+    const mid = c.req.param('mid');
+    const m = conversations.message(mid);
+    if (m.role !== 'assistant' || m.mode === 'write')
+      throw new HttpError(400, '只有 AI 的非正文回复可以重新解析');
+    const parsed = splitSwBlocks(m.content);
+    conversations.setParsed(mid, parsed);
+    const [withProposals] = proposals.attach([m]);
+    if (!withProposals?.proposals?.length) {
+      const projectId = conversations.projectOfMessage(mid);
+      for (const b of parsed.blocks)
+        if (b.kind === 'proposals' && b.value !== undefined)
+          proposals.createFromBlock(projectId, mid, b.value);
+    }
+    const [result] = proposals.attach([conversations.message(mid)]);
+    return c.json(result);
   });
   app.get('/api/messages/:mid/context', (c) => {
     const sid = conversations.snapshotIdOf(c.req.param('mid'));

@@ -12,22 +12,16 @@ export function BlockCard({
   projectId,
   chapterId,
   chapters,
+  messageId,
 }: {
   block: SwBlock;
   projectId: string;
   chapterId: string | null;
   chapters: ChapterDTO[];
+  messageId?: string;
 }) {
   if (block.error || block.value === undefined) {
-    return (
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950">
-        <p className="mb-1 font-medium">
-          结构化内容解析失败（{block.kind}）：{block.error}
-        </p>
-        <p className="mb-1 text-stone-500">可以点"重新生成"，或换一个模型再试。原始输出：</p>
-        <pre className="max-h-40 overflow-auto whitespace-pre-wrap">{block.raw}</pre>
-      </div>
-    );
+    return <ParseErrorCard block={block} projectId={projectId} messageId={messageId} />;
   }
   if (block.kind === 'outline')
     return <OutlineCard value={block.value} projectId={projectId} truncated={block.truncated} />;
@@ -45,6 +39,64 @@ export function BlockCard({
     <pre className="rounded-lg border border-stone-200 p-3 text-xs whitespace-pre-wrap dark:border-stone-800">
       {JSON.stringify(block.value, null, 2)}
     </pre>
+  );
+}
+
+const BLOCK_LABEL: Record<string, string> = {
+  outline: '大纲',
+  beats: '节拍',
+  proposals: '设定提议',
+};
+
+/** 结构化块解析失败：先试"重新解析"（不调用模型，解析器改进后可恢复），不行再重新生成 */
+function ParseErrorCard({
+  block,
+  projectId,
+  messageId,
+}: {
+  block: SwBlock;
+  projectId: string;
+  messageId?: string;
+}) {
+  const qc = useQueryClient();
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const reparse = async () => {
+    if (!messageId) return;
+    setState('busy');
+    try {
+      await post(`/messages/${messageId}/reparse`);
+      await qc.invalidateQueries({ queryKey: qk.conversation(projectId) });
+      setState('failed'); // 成功时卡片会被替换掉；还在说明仍然解析不了
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950">
+      <p className="mb-1 font-medium">
+        AI 返回的{BLOCK_LABEL[block.kind] ?? block.kind}格式有误，没能显示成卡片。
+      </p>
+      <p className="mb-2 text-stone-500">
+        {state === 'failed'
+          ? '重新解析后仍然不行，可以点下方的"重新生成"让 AI 再写一次。'
+          : '可以先点"重新解析"（不重新调用 AI）；不行再点下方的"重新生成"。'}
+      </p>
+      {messageId && (
+        <Button
+          size="sm"
+          disabled={state === 'busy'}
+          onClick={reparse}
+          tip="用最新的解析规则重新读取这条回复，不调用 AI、不花费 token。"
+        >
+          {state === 'busy' ? '解析中…' : '↻ 重新解析'}
+        </Button>
+      )}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-stone-500">查看原始输出和错误</summary>
+        <p className="mt-1 text-stone-500">{block.error}</p>
+        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap">{block.raw}</pre>
+      </details>
+    </div>
   );
 }
 

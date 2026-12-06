@@ -17,6 +17,15 @@ describe('parseLenientJson', () => {
     expect(r).toMatchObject({ ok: true, value: { name: '林夏' } });
   });
 
+  it('keeps Chinese curly quotes inside strings when dropping a stray closing brace', () => {
+    // DeepSeek 实际输出：正文里有“”，结尾多了一个 }
+    const raw =
+      '[{"op": "add", "data": {"name": "时间典当铺", "content": "门口木牌写着“今日已打烊”。"}, "reason": "气质"}]}';
+    const r = parseLenientJson<{ data: { content: string } }[]>(raw);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value[0]!.data.content).toBe('门口木牌写着“今日已打烊”。');
+  });
+
   it('ignores prose around the JSON', () => {
     const r = parseLenientJson('好的，结果如下：\n[1,2,3]\n希望有帮助');
     expect(r).toMatchObject({ ok: true, value: [1, 2, 3] });

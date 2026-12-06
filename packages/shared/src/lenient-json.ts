@@ -2,7 +2,8 @@
  * 宽松 JSON 解析：容忍弱模型常见的格式问题（ADR-0002）。
  * - 代码围栏、前后多余文字
  * - 尾逗号
- * - 智能引号 / 全角引号
+ * - 智能引号 / 全角引号（仅当不替换就解析不了时）
+ * - 闭合后多余的括号或文字
  * - 被截断的输出（自动补全未闭合的字符串、括号）
  */
 export type LenientResult<T = unknown> =
@@ -15,20 +16,24 @@ export function parseLenientJson<T = unknown>(input: string): LenientResult<T> {
   } catch {
     // fall through to repair
   }
-  const repaired = repairJson(text);
-  if (repaired === null) return { ok: false, error: '找不到 JSON 内容' };
-  try {
-    return { ok: true, value: JSON.parse(repaired) as T, repaired: true };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  // 先不动引号：中文正文里的“”通常是内容（如 木牌写着“今日已打烊”），替换会把 JSON 弄坏。
+  // 只有这样仍解析不了，才把智能引号当成 JSON 引号再试一次。
+  let firstError = '';
+  for (const fixQuotes of [false, true]) {
+    const repaired = repairJson(text, { fixQuotes });
+    if (repaired === null) return { ok: false, error: '找不到 JSON 内容' };
+    try {
+      return { ok: true, value: JSON.parse(repaired) as T, repaired: true };
+    } catch (e) {
+      firstError ||= e instanceof Error ? e.message : String(e);
+    }
   }
+  return { ok: false, error: firstError };
 }
 
-export function repairJson(input: string): string | null {
-  let text = input
-    .replace(/^```[a-zA-Z:_-]*\s*\n?/, '')
-    .replace(/\n?```\s*$/, '')
-    .replace(/[“”＂]/g, '"');
+export function repairJson(input: string, opts: { fixQuotes?: boolean } = {}): string | null {
+  let text = input.replace(/^```[a-zA-Z:_-]*\s*\n?/, '').replace(/\n?```\s*$/, '');
+  if (opts.fixQuotes ?? true) text = text.replace(/[“”＂]/g, '"');
 
   const start = text.search(/[[{]/);
   if (start === -1) return null;

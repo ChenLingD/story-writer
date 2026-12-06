@@ -472,6 +472,7 @@ function Message({
             projectId={projectId}
             chapterId={m.target?.chapter_id ?? null}
             chapters={chapters}
+            messageId={m.id}
           />
         ))}
       {m.proposals && m.proposals.length > 0 && (

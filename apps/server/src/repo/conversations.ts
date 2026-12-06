@@ -195,6 +195,17 @@ export class ConversationRepo {
       );
   }
 
+  projectOfMessage(messageId: string): string {
+    return this.projectOf(this.msgRow(messageId).conversation_id);
+  }
+
+  /** 用新版解析器重新解析后更新（不改内容和状态） */
+  setParsed(id: string, parsed: object | null) {
+    this.db
+      .prepare('UPDATE messages SET parsed=? WHERE id=?')
+      .run(parsed ? JSON.stringify(parsed) : null, id);
+  }
+
   saveSnapshot(segments: object[], totalTokens: number): string {
     const id = newId();
     this.db
