@@ -33,6 +33,15 @@ export function createApp(db: Db) {
     return c.json({ error: errorMessage(err) }, 500);
   });
 
+  // 8787 只提供 API；有人直接在浏览器打开时给出前端地址，而不是一个空白 404。
+  app.get('/', (c) =>
+    c.html(
+      '<!doctype html><meta charset="utf-8"><title>Story Writer API</title>' +
+        '<p>这是 Story Writer 的后端接口（只提供 /api）。</p>' +
+        '<p>请打开前端界面：<a href="http://127.0.0.1:5173/">http://127.0.0.1:5173/</a></p>',
+    ),
+  );
+
   app.get('/api/health', (c) =>
     c.json<HealthResponse>({
       ok: true,
