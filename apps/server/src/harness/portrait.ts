@@ -83,15 +83,34 @@ async function run(
   task: 'vision_describe' | 'polish',
   messages: ChatMessage[],
   signal?: AbortSignal,
-): Promise<{ sections: Record<string, string>; model: string }> {
+): Promise<{ sections: Record<string, string>; notes: Record<string, string>; model: string }> {
   const { value, error, model } = await runRaw(repos, task, messages, signal);
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new HttpError(502, `模型没有按格式返回分段内容${error ? `：${error}` : ''}`);
   const sections: Record<string, string> = {};
-  for (const [k, v] of Object.entries(value as Record<string, unknown>))
+  const notes: Record<string, string> = {};
+  // 值可以是字符串，也可以是 {content, note}
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     if (typeof v === 'string') sections[k] = v;
-  return { sections, model };
+    else if (
+      v &&
+      typeof v === 'object' &&
+      typeof (v as { content?: unknown }).content === 'string'
+    ) {
+      sections[k] = (v as { content: string }).content;
+      const note = (v as { note?: unknown }).note;
+      if (typeof note === 'string' && note.trim()) notes[k] = note.trim();
+    }
+  }
+  return { sections, notes, model };
 }
+
+const profileText = (all: SectionDTO[], other: string) =>
+  all
+    .filter((s) => s.content.trim())
+    .map((s) => `【${s.label}】${s.content.trim()}`)
+    .concat(other.trim() ? [`【其他】${other.trim()}`] : [])
+    .join('\n') || '（暂无）';
 
 const sectionList = (list: SectionDTO[], withContent = false) =>
   list
@@ -185,9 +204,8 @@ export async function polishPortrait(
   const req = polishRequestSchema.parse(input);
   const { portrait, bible, projects } = repos;
   const entry = bible.get(projectId, entryId);
-  const targets = portrait
-    .sections(projectId, entry)
-    .filter((s) => req.section_keys.includes(s.key) && s.content.trim());
+  const all = portrait.sections(projectId, entry).filter((s) => !s.hidden);
+  const targets = all.filter((s) => req.section_keys.includes(s.key) && s.content.trim());
   if (!targets.length) throw new HttpError(422, '选中的分段还没有内容，先写一点再润色');
   const instruction =
     req.preset === 'custom' ? req.instruction.trim() : POLISH_INSTRUCTIONS[req.preset];
@@ -198,9 +216,11 @@ export async function polishPortrait(
     name: entry.name,
     instruction,
     detail_rule: req.allow_new_details
-      ? '可以补充新的细节（如果有参考照片，可以参考照片），但作者写下的事实必须全部保留。'
-      : '必须保留作者写下的所有事实、设定和关键措辞，不增加新的事实，只改表达方式。',
+      ? '可以补充新的细节和设定（有参考照片时可以参考照片），但作者写下的必须全部保留。'
+      : '为了把作者的意思写具体，可以补充表现方式和例子（示例台词、典型动作、具体场景），但不要加入作者没提过的新设定事实（身世、经历、人物关系、外貌特征）。',
     sections: sectionList(targets, true),
+    premise: projects.get(projectId).description.trim() || '（无）',
+    profile: profileText(all, entry.content),
   });
   // 允许补充细节且有照片、有视觉模型时，带上照片走视觉模型
   const withImages = imgs.length > 0 && visionStatus(repos).available;
@@ -216,7 +236,7 @@ export async function polishPortrait(
         { type: 'text', text: ask },
       ]
     : ask;
-  const { sections, model } = await run(
+  const { sections, notes, model } = await run(
     repos,
     withImages ? 'vision_describe' : 'polish',
     [
@@ -230,6 +250,7 @@ export async function polishPortrait(
   const r = portrait.applyAi(projectId, entryId, picked, 'ai_polish', {
     model,
     instruction,
+    notes,
     forcePending: true,
   });
   if (!r.pending.length) throw new HttpError(502, '模型没有返回可用的分段内容');

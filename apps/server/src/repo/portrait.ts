@@ -65,6 +65,8 @@ interface SectionRow {
   pending_content: string | null;
   pending_source: string | null;
   pending_instruction: string | null;
+  pending_note: string | null;
+  pending_model: string | null;
   updated_at: string;
 }
 
@@ -186,6 +188,8 @@ export class PortraitRepo {
               content: r.pending_content,
               source: r.pending_source ?? '',
               instruction: r.pending_instruction ?? '',
+              note: r.pending_note ?? '',
+              model: r.pending_model ?? null,
             }
           : null,
       revision_count: r ? this.revisionCount(r.id) : 0,
@@ -329,7 +333,12 @@ export class PortraitRepo {
     entryId: string,
     results: Record<string, string>,
     source: 'ai_describe' | 'ai_polish' | 'ai_split',
-    opts: { instruction?: string; model?: string; forcePending?: boolean },
+    opts: {
+      instruction?: string;
+      model?: string;
+      forcePending?: boolean;
+      notes?: Record<string, string>;
+    },
   ): { filled: string[]; pending: string[] } {
     const filled: string[] = [];
     const pending: string[] = [];
@@ -349,9 +358,17 @@ export class PortraitRepo {
       } else {
         this.db
           .prepare(
-            'UPDATE bible_sections SET pending_content=?, pending_source=?, pending_instruction=?, updated_at=? WHERE id=?',
+            'UPDATE bible_sections SET pending_content=?, pending_source=?, pending_instruction=?, pending_note=?, pending_model=?, updated_at=? WHERE id=?',
           )
-          .run(content, source, opts.instruction ?? '', now(), row.id);
+          .run(
+            content,
+            source,
+            opts.instruction ?? '',
+            opts.notes?.[key] ?? null,
+            opts.model ?? null,
+            now(),
+            row.id,
+          );
         pending.push(key);
       }
     }
@@ -361,7 +378,7 @@ export class PortraitRepo {
   private clearPending(sectionId: string) {
     this.db
       .prepare(
-        'UPDATE bible_sections SET pending_content=NULL, pending_source=NULL, pending_instruction=NULL WHERE id=?',
+        'UPDATE bible_sections SET pending_content=NULL, pending_source=NULL, pending_instruction=NULL, pending_note=NULL, pending_model=NULL WHERE id=?',
       )
       .run(sectionId);
   }
@@ -373,6 +390,7 @@ export class PortraitRepo {
     const source = (row.pending_source ?? 'ai_polish') as SectionRevisionDTO['source'];
     this.addRevision(row, edited ?? row.pending_content, source, {
       instruction: row.pending_instruction ?? '',
+      model: row.pending_model,
     });
     this.clearPending(row.id);
     return this.portrait(projectId, entryId);

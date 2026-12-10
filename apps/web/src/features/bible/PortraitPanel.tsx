@@ -315,6 +315,10 @@ function SectionCard({
   const [draft, setDraft] = useState(s.pending?.content ?? '');
   const [editingDiff, setEditingDiff] = useState(false);
   const [history, setHistory] = useState(false);
+  // 改动很大时对比会很乱，默认直接看新版本
+  const [plain, setPlain] = useState(
+    () => !!s.pending && s.pending.content.length > s.content.length * 1.6,
+  );
   const url = `${base}/sections/${encodeURIComponent(s.key)}`;
   const save = useMutation({
     mutationFn: (patch: object) => put<PortraitDTO>(url, patch),
@@ -419,11 +423,25 @@ function SectionCard({
       />
       {s.pending && (
         <div className="mt-2 rounded-md border border-sky-200 bg-sky-50 p-2 dark:border-sky-900 dark:bg-sky-950/30">
-          <div className="mb-1 text-xs text-sky-800 dark:text-sky-300">
-            {SOURCE[s.pending.source as SectionRevisionDTO['source']] ?? 'AI'} 的建议
-            {s.pending.instruction && `（${s.pending.instruction.replace(/[：:].*$/, '')}）`}
-            ——删除线是原文，绿色是新内容
+          <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-sky-800 dark:text-sky-300">
+            <span>
+              {SOURCE[s.pending.source as SectionRevisionDTO['source']] ?? 'AI'} 的建议
+              {s.pending.model && `（${s.pending.model}）`}
+            </span>
+            {!editingDiff && (
+              <button className="ml-auto underline" onClick={() => setPlain(!plain)}>
+                {plain ? '看改动对比' : '只看新版本'}
+              </button>
+            )}
           </div>
+          {s.pending.note && (
+            <p className="mb-1.5 rounded bg-white/70 px-2 py-1 text-xs text-stone-700 dark:bg-stone-900/60 dark:text-stone-300">
+              💬 {s.pending.note}
+            </p>
+          )}
+          {!editingDiff && !plain && (
+            <p className="mb-1 text-[11px] text-stone-500">删除线是原文，绿色是新内容</p>
+          )}
           {editingDiff ? (
             <Textarea
               rows={4}
@@ -432,6 +450,10 @@ function SectionCard({
               className="font-serif leading-relaxed"
               aria-label={`${s.label} 建议（可修改）`}
             />
+          ) : plain ? (
+            <p className="font-serif text-sm leading-relaxed whitespace-pre-wrap">
+              {s.pending.content}
+            </p>
           ) : (
             <TextDiff before={s.content} after={s.pending.content} />
           )}

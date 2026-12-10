@@ -145,6 +145,8 @@ describe('人物画像（mock 模型）', () => {
     const sec = r.portrait.sections.find((s) => s.key === 'speech')!;
     expect(sec.content).toBe('说话很慢。');
     expect(sec.pending!.content).toContain('说话很慢');
+    expect(sec.pending!.note).toContain('我理解');
+    expect(sec.pending!.model).toBe('mock-writer');
     const p = await call<PortraitDTO>(app, 'POST', `${eb}/sections/speech/reject`);
     expect(p.sections.find((s) => s.key === 'speech')!.pending).toBeNull();
     await expect(

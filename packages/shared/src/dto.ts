@@ -231,7 +231,14 @@ export interface SectionDTO {
   effective_inject: 'always' | 'on_keyword' | 'never';
   keywords: string[];
   /** AI 描述 / Polish / 拆分 的待确认结果 */
-  pending: { content: string; source: string; instruction: string } | null;
+  pending: {
+    content: string;
+    source: string;
+    instruction: string;
+    /** 模型对这一段的理解和改动说明 */
+    note: string;
+    model: string | null;
+  } | null;
   revision_count: number;
   updated_at: string | null;
 }

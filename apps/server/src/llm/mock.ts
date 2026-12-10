@@ -58,7 +58,20 @@ function mockPortrait(system: string): string | null {
       /^- ([\w一-鿿-]+)（[^）]*）：\n([\s\S]*?)(?=\n- |\n\n只输出)/gm,
     ))
       out[m[1]!] = `${m[2]!.trim().replace(/[。.]$/, '')}，说话时总是先停顿半拍。`;
-    return sectionsBlock(out);
+    return [
+      '```sw:sections',
+      JSON.stringify(
+        Object.fromEntries(
+          Object.entries(out).map(([k, v]) => [
+            k,
+            { content: v, note: '我理解她表面随和、其实很有分寸。' },
+          ]),
+        ),
+        null,
+        2,
+      ),
+      '```',
+    ].join('\n');
   }
   if (system.includes('[任务:分段模板]')) {
     return [
