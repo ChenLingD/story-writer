@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { BibleEntryDTO, BibleType, SelectiveLogic } from '@sw/shared';
-import { del, post, put } from '../../api.ts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { BibleEntryDTO, BibleType, SelectiveLogic, TemplateSection } from '@sw/shared';
+import { del, get, post, put } from '../../api.ts';
 import { Button, Field, Input, Select, Textarea, cx } from '../../components/ui.tsx';
 import { HelpTip, Tip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
@@ -9,6 +9,8 @@ import { BIBLE_SOURCE, BIBLE_TYPES, LOGIC_LABEL } from '../../labels.ts';
 import { qk, useBible } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { ImportDialog } from './ImportDialog.tsx';
+import { PortraitPanel } from './PortraitPanel.tsx';
+import { TemplateDialog } from './TemplateDialog.tsx';
 
 const splitKeys = (s: string) =>
   s
@@ -24,6 +26,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
   const [q, setQ] = useState('');
   const [type, setType] = useState<BibleType | ''>('');
   const [importOpen, setImportOpen] = useState(false);
+  const [tplOpen, setTplOpen] = useState<false | 'open' | 'suggest'>(false);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -105,6 +108,15 @@ export function BibleTab({ projectId }: { projectId: string }) {
               </a>
             </Tip>
           </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-full"
+            onClick={() => setTplOpen('open')}
+            tip={HELP.portrait_template}
+          >
+            ☰ 分段模板
+          </Button>
         </div>
         <ul className="min-h-0 flex-1 overflow-y-auto py-1 text-sm" aria-label="设定条目">
           {filtered.map((e) => (
@@ -155,6 +167,13 @@ export function BibleTab({ projectId }: { projectId: string }) {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         existing={entries}
+        onSuggestSections={() => setTplOpen('suggest')}
+      />
+      <TemplateDialog
+        projectId={projectId}
+        open={tplOpen !== false}
+        autoSuggest={tplOpen === 'suggest'}
+        onClose={() => setTplOpen(false)}
       />
     </div>
   );
@@ -167,6 +186,12 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
   const [keysText, setKeysText] = useState(entry.keys.join('，'));
   const [secText, setSecText] = useState(entry.secondary_keys.join('，'));
   const patch = (p: Partial<BibleEntryDTO>) => setD({ ...d, ...p });
+  // 这一类条目有分段模板时显示人物画像 / 分段
+  const { data: template = [] } = useQuery({
+    queryKey: qk.template(projectId, entry.type),
+    queryFn: () => get<TemplateSection[]>(`/projects/${projectId}/templates/${entry.type}`),
+  });
+  const sectioned = template.length > 0;
 
   const next = { ...d, keys: splitKeys(keysText), secondary_keys: splitKeys(secText) };
   const dirty =
@@ -292,9 +317,17 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
           来源：{BIBLE_SOURCE[entry.source] ?? entry.source}
         </span>
       </div>
-      <Field label="内容">
+      {sectioned && <PortraitPanel projectId={projectId} entry={entry} />}
+      <Field
+        label={sectioned ? '其他内容（不属于任何分段，写作时一起发送）' : '内容'}
+        tip={
+          sectioned
+            ? '分段之外的补充。导入的角色卡描述会先放在这里，可以让 AI 拆分到分段。'
+            : undefined
+        }
+      >
         <Textarea
-          rows={12}
+          rows={sectioned ? 4 : 12}
           value={d.content}
           onChange={(e) => patch({ content: e.target.value })}
           className="font-serif leading-relaxed"

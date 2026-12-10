@@ -20,15 +20,20 @@ export function ImportDialog({
   open,
   onClose,
   existing,
+  onSuggestSections,
 }: {
   projectId: string;
   open: boolean;
   onClose: () => void;
   existing: BibleEntryDTO[];
+  /** 导入后让 AI 建议这个世界特有的人物分段 */
+  onSuggestSections?: () => void;
 }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Row[]>([]);
-  const [sources, setSources] = useState<{ file: string; preview: StImportPreview }[]>([]);
+  const [sources, setSources] = useState<
+    { file: string; preview: StImportPreview; avatar?: { data_base64: string; mime: string } }[]
+  >([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<number | null>(null);
 
@@ -52,8 +57,14 @@ export function ImportDialog({
     const errs: string[] = [];
     for (const f of Array.from(files)) {
       try {
-        const preview = parseStFile(f.name, new Uint8Array(await f.arrayBuffer()));
-        nextSources.push({ file: f.name, preview });
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        const preview = parseStFile(f.name, bytes);
+        // 角色卡 PNG 本身就是人物头像
+        const avatar =
+          preview.kind === 'card' && bytes[0] === 0x89
+            ? { data_base64: toBase64(bytes), mime: 'image/png' }
+            : undefined;
+        nextSources.push({ file: f.name, preview, avatar });
         for (const entry of preview.entries) {
           const duplicate = names.has(entry.name.toLowerCase());
           nextRows.push({ entry, checked: !duplicate, duplicate, file: f.name });
@@ -68,10 +79,20 @@ export function ImportDialog({
   };
 
   const doImport = useMutation({
-    mutationFn: () =>
-      post<{ created: number }>(`/projects/${projectId}/bible/import`, {
-        entries: rows.filter((r) => r.checked).map((r) => r.entry),
-      }),
+    // 每个文件单独提交：角色卡的头像跟着自己的条目走
+    mutationFn: async () => {
+      let created = 0;
+      for (const src of sources) {
+        const entries = rows.filter((r) => r.checked && r.file === src.file).map((r) => r.entry);
+        if (!entries.length) continue;
+        const r = await post<{ created: number }>(`/projects/${projectId}/bible/import`, {
+          entries,
+          avatar: src.avatar,
+        });
+        created += r.created;
+      }
+      return { created };
+    },
     onSuccess: async (r) => {
       setResult(r.created);
       setRows([]);
@@ -105,7 +126,25 @@ export function ImportDialog({
             {e}
           </p>
         ))}
-        {result !== null && <p className="text-emerald-600">✓ 已导入 {result} 个条目</p>}
+        {result !== null && (
+          <div className="space-y-2">
+            <p className="text-emerald-600">✓ 已导入 {result} 个条目</p>
+            {onSuggestSections && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-sky-50 p-3 text-xs text-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
+                这个世界可能需要特有的人物分段（例如"种族""境界"）。
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    close();
+                    onSuggestSections();
+                  }}
+                >
+                  ✨ 让 AI 建议人物分段
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
 
         {sources.length > 0 && rows.length > 0 && (
           <>
@@ -205,4 +244,11 @@ export function ImportDialog({
       </div>
     </Dialog>
   );
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }

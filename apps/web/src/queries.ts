@@ -34,6 +34,9 @@ export const qk = {
   style: (id: string) => ['style', id] as const,
   summary: (pid: string, cid: string) => ['summary', pid, cid] as const,
   agenda: (pid: string) => ['agenda', pid] as const,
+  portrait: (pid: string, eid: string) => ['portrait', pid, eid] as const,
+  template: (pid: string, type: string) => ['template', pid, type] as const,
+  vision: ['vision-status'] as const,
 };
 
 export const useProjects = () =>

@@ -55,13 +55,14 @@
 
 > bible_entries.content 保留为"未分段的旧内容/导入原文"，实际内容以 bible_sections 为准；上下文组装时按分段拼接。
 
-**section_templates**：id, project_id, entry_type, sections JSON（`[{key, label, hint, order, origin: default|world|user, inject: always|on_keyword|never, keywords?}]`）, updated_at
-> 每个项目、每种条目类型一份模板；AI 提议的新分段经确认后加入，origin=world。
+**section_templates**：(project_id, entry_type) 主键, sections JSON（`[{key, label, hint, origin: default|world|user, inject: always|on_keyword|never, keywords}]`，数组顺序即显示顺序）, updated_at
+> 每个项目、每种条目类型一份模板；没有行时用内置默认（人物：外貌 / 体态与穿着 / 说话方式 / 性格 / 背景 / 人际关系；其他类型默认不分段）。AI 建议的新分段由作者挑选后加入，origin=world。
 
-**bible_sections**：id, entry_id, key（对应模板 key，或条目自定义 key）, label, content, order_index, hidden BOOL, inject(`inherit|always|on_keyword|never`), current_revision_id, updated_at
+**bible_sections**：id, entry_id, key（对应模板 key，或条目自定义 key）, label, content, order_index, custom BOOL（条目自己加的分段）, hidden BOOL, inject(`inherit|always|on_keyword|never`), current_revision_id, pending_content / pending_source / pending_instruction（AI 描述、Polish、拆分的待确认结果，每段最多一份）, updated_at, UNIQUE(entry_id, key)
+> 分段行在第一次写入时才创建。
 
-**section_revisions**：id, section_id, parent_revision_id, content, source(`manual|ai_describe|ai_polish|import|restore`), instruction（Polish 选项或自定义指令）, image_ids JSON, model, created_at
-> 每次手动保存（防抖合并）、AI 描述、AI Polish 都产生一条修订，可回到任意一次。
+**section_revisions**：id, section_id, parent_revision_id, content, source(`manual|ai_describe|ai_polish|ai_split|import|restore`), instruction（Polish 选项或自定义指令）, model, created_at
+> 每次手动保存（10 分钟内连续手改合并为一条）、接受 AI 结果、回退都产生一条修订，可回到任意一次。
 
 **character_images**：id, entry_id, file_name（存于 `data/images/<project>/<hash>.<ext>`）, mime, width, height, label(`face|full_body|hands|feet|outfit|hair|custom`), custom_label, note, target_section_keys JSON, order_index, created_at
 

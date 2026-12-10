@@ -91,6 +91,30 @@ export const HELP = {
   bible_import: '导入 SillyTavern 的世界书（JSON）或角色卡（PNG / JSON）。导入前可以预览和挑选。',
   bible_export: '导出为 SillyTavern 世界书 JSON，可以在 SillyTavern 里直接导入。',
 
+  // ---- 人物画像 ----
+  portrait_sections:
+    '人物档案分成几段来写（外貌、说话方式……）。\n写作时 AI 按段读取；每段可以设置什么时候发给 AI。',
+  portrait_upload:
+    '上传参考照片（可以多张）。照片只保存在本机，只有点"AI 描述"时才会发给你设置的视觉模型。',
+  portrait_label: '照片用途。决定这张照片用来描述哪些分段，例如头像 → 外貌、全身 → 体态与穿着。',
+  portrait_note: '给 AI 的补充说明，例如"只参考手的形状，不要参考指甲颜色"。',
+  portrait_targets: '这张照片用来描述哪些分段。换照片用途时会自动换成默认对应关系。',
+  portrait_describe:
+    '让 AI 看照片，为对应的分段写描述。\n空的分段直接填入；已经写了内容的分段只给出建议，由你决定要不要用。',
+  portrait_polish:
+    'AI 只改表达、不改事实：保留你写下的所有设定和关键措辞。\n结果会以对比的形式给你看，可以接受、拒绝，或者改一改再接受。',
+  portrait_allow_details: '勾选后 AI 可以补充新的细节（有照片时会参考照片）；不勾选则只改写法。',
+  portrait_split: '把这段没分段的文字交给 AI，按内容拆到各个分段里。原文措辞尽量保留。',
+  portrait_inject:
+    '写作时什么时候把这一段发给 AI：\n总是 —— 人物被提到就发；提到关键词时 —— 正文/对话里出现指定词才发；不注入 —— 只留作资料。',
+  portrait_history: '这个分段的每次修改（手写、AI 描述、润色）都有记录，可以回到任意一次。',
+  portrait_hide: '在这个人物里隐藏这一段（不影响其他人物，内容保留，可以恢复）。',
+  portrait_template:
+    '所有人物共用的分段列表。可以增删、改名、排序，也可以让 AI 根据你的世界观建议特有的分段（例如"种族""境界"）。',
+  portrait_suggest: 'AI 读取设定集、简介和大纲，建议这个世界特有的分段。你挑选后才会加入。',
+  portrait_card:
+    '导出为 SillyTavern 角色卡 PNG：头像作为卡面，分段合并进 description / personality / scenario。',
+
   // ---- 风格卡字段 ----
   style_voice: '整体文风，例如"冷峻克制，短句为主"或"轻快幽默"。',
   style_pov: '例如"第三人称限知，跟随林夏"或"第一人称"。',

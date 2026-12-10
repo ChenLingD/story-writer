@@ -168,6 +168,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
     setSavedId(p.id);
     setApiKey('');
     await qc.invalidateQueries({ queryKey: qk.providers });
+    await qc.invalidateQueries({ queryKey: qk.vision });
     return p.id;
   };
 
@@ -287,6 +288,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
                   : `✕ ${r.error}`,
               );
               await qc.invalidateQueries({ queryKey: qk.providers });
+              await qc.invalidateQueries({ queryKey: qk.vision });
             })
           }
         >
@@ -323,6 +325,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
                 if (!confirm(`删除「${provider.name}」？`)) return;
                 await del(`/providers/${provider.id}`);
                 await qc.invalidateQueries({ queryKey: qk.providers });
+                await qc.invalidateQueries({ queryKey: qk.vision });
                 await qc.invalidateQueries({ queryKey: qk.routes });
                 onDone();
               })
@@ -377,7 +380,10 @@ function RoutesSection() {
       provider_id
         ? put<TaskRouteDTO[]>(`/task-routes/${kind}`, { provider_id, model })
         : del<TaskRouteDTO[]>(`/task-routes/${kind}`),
-    onSuccess: (d) => qc.setQueryData(qk.routes, d),
+    onSuccess: (d) => {
+      qc.setQueryData(qk.routes, d);
+      void qc.invalidateQueries({ queryKey: qk.vision });
+    },
   });
 
   if (!providers.length) return <p className="text-sm text-stone-500">请先添加模型服务。</p>;
@@ -475,6 +481,11 @@ const PROMPT_LABELS: Record<string, string> = {
   'mode.write': '写作（规划写作）',
   'mode.write_quick': '写作（快速）',
   'mode.write_freeform': '写作（自由续写）',
+  'mode.summarize': '章节摘要',
+  'portrait.describe': '人物画像 · 按照片描述',
+  'portrait.polish': '人物画像 · 润色',
+  'portrait.split': '人物画像 · 拆分到分段',
+  'portrait.template': '人物画像 · 建议分段',
 };
 
 function PromptsSection() {
