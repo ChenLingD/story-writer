@@ -27,9 +27,9 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
     (agenda?.pending_proposals.length ?? 0);
 
   return (
-    <section className="flex min-h-0 flex-col">
+    <section className="flex min-h-0 min-w-0 flex-col">
       <div
-        className="flex gap-1 border-b border-stone-200 px-3 pt-2 text-sm dark:border-stone-800"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-stone-200 px-3 pt-2 text-sm whitespace-nowrap dark:border-stone-800"
         role="tablist"
       >
         {TABS.map((t, i) => (

@@ -46,7 +46,7 @@ export function ChapterView({ projectId }: { projectId: string }) {
           <li>点"▶ 整理成大纲"，确认大纲卡片后会自动创建章节；</li>
           <li>回到这里，一章一章规划节拍、写正文。</li>
         </ol>
-        <p className="text-xs text-stone-500">也可以点最左侧目录下方的"+ 新章节"手动添加。</p>
+        <p className="text-xs text-stone-500">也可以打开顶部的"📑 目录"，点"+ 新章节"手动添加。</p>
       </div>
     );
   }
@@ -56,7 +56,7 @@ export function ChapterView({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-stone-200 bg-stone-50/95 px-6 py-2 text-sm backdrop-blur dark:border-stone-800 dark:bg-stone-950/95">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-stone-200 bg-stone-50/95 px-4 py-2 md:px-6 text-sm backdrop-blur dark:border-stone-800 dark:bg-stone-950/95">
         <h2 className="font-semibold">
           第{idx + 1}章 {chapter.title || '未命名'}
         </h2>
@@ -64,7 +64,7 @@ export function ChapterView({ projectId }: { projectId: string }) {
           {STATUS[chapter.status].icon} {STATUS[chapter.status].label} ·{' '}
           {chapter.word_count.toLocaleString()} 字
         </span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           <Tip content={HELP.pace}>
             <label className="flex items-center gap-1 text-xs text-stone-500">
               节奏

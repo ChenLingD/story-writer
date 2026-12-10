@@ -77,7 +77,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   };
 
   return (
-    <section className="flex min-h-0 flex-col border-r border-stone-200 dark:border-stone-800">
+    <section className="flex min-h-0 min-w-0 flex-col">
       <FlowSteps flow={flow} />
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
