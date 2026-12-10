@@ -37,7 +37,9 @@ test('M2.5：人物画像 → 照片 → AI 描述 → 改后接受 → 润色 �
   const appearance = portrait.getByLabel('外貌 内容');
   await appearance.fill('我写的：琥珀色眼睛');
   await portrait.getByLabel('说话方式 内容').click();
-  await expect(portrait.getByRole('group', { name: '分段 外貌' }).getByText('历史 1')).toBeVisible();
+  await expect(
+    portrait.getByRole('group', { name: '分段 外貌' }).getByText('历史 1'),
+  ).toBeVisible();
 
   // 上传照片（第一张默认是头像 → 外貌）
   await portrait.getByLabel('选择参考照片').setInputFiles({
