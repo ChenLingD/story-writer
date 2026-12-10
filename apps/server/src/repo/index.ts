@@ -1,8 +1,11 @@
+import os from 'node:os';
+import path from 'node:path';
 import type { Db } from '../db/index.ts';
 import { AgendaRepo } from './agenda.ts';
 import { PromptRepo } from '../harness/prompts.ts';
 import { BibleRepo } from './bible.ts';
 import { ConversationRepo } from './conversations.ts';
+import { PortraitRepo } from './portrait.ts';
 import { ProjectRepo } from './projects.ts';
 import { ProposalRepo } from './proposals.ts';
 import { ProviderRepo } from './providers.ts';
@@ -17,6 +20,7 @@ export interface Repos {
   summaries: SummaryRepo;
   proposals: ProposalRepo;
   agenda: AgendaRepo;
+  portrait: PortraitRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -30,5 +34,12 @@ export function createRepos(db: Db): Repos {
     summaries: new SummaryRepo(db.sqlite),
     proposals: new ProposalRepo(db.sqlite, bible),
     agenda: new AgendaRepo(db.sqlite),
+    portrait: new PortraitRepo(db.sqlite, bible, imagesDir(db)),
   };
+}
+
+/** 参考照片目录：数据库旁边的 images/；内存数据库（测试）用临时目录 */
+function imagesDir(db: Db): string {
+  if (db.path === ':memory:') return path.join(os.tmpdir(), 'sw-images', String(process.pid));
+  return path.join(path.dirname(db.path), 'images');
 }

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { matchEntry } from './bible-match.ts';
 import type { BibleEntryDTO } from './dto.ts';
-import { parseStFile, parseWorldbook, readPngText, toStWorldbook } from './sillytavern.ts';
+import {
+  embedCharacterCard,
+  parseStFile,
+  parseWorldbook,
+  readPngText,
+  toStCharacterCard,
+  toStWorldbook,
+} from './sillytavern.ts';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
@@ -162,6 +169,28 @@ describe('SillyTavern 角色卡', () => {
     const p = parseStFile('card.png', png);
     expect(p.name).toBe('艾琳');
     expect(p.entries).toHaveLength(2);
+  });
+
+  it('分段导出为角色卡 PNG，替换旧的 chara 块，可以再导入', () => {
+    const old = pngWithText('chara', b64('{"old":true}'));
+    const cardJson = toStCharacterCard(
+      { name: '林夏', source_meta: { first_mes: '你好。', tags: ['悬疑'] } },
+      [
+        { key: 'appearance', label: '外貌', content: '琥珀色眼睛' },
+        { key: 'personality', label: '性格', content: '冷静' },
+        { key: 'background', label: '背景', content: '回到旧宅' },
+        { key: 'speech', label: '说话方式', content: '' },
+      ],
+    );
+    const png = embedCharacterCard(old, cardJson);
+    expect(Object.keys(readPngText(png))).toEqual(['chara']);
+    const back = parseStFile('linxia.png', png);
+    expect(back.name).toBe('林夏');
+    const meta = back.entries[0]!.source_meta as Record<string, unknown>;
+    expect(meta.description).toBe('【外貌】琥珀色眼睛');
+    expect(meta.personality).toBe('冷静');
+    expect(meta.scenario).toBe('回到旧宅');
+    expect(meta.first_mes).toBe('你好。');
   });
 
   it('世界书 JSON 不会被误认成角色卡', () => {

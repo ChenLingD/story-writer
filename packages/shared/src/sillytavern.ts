@@ -261,6 +261,121 @@ function base64ToUtf8(b64: string): string {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
+function utf8ToBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff]! ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * 写入 PNG tEXt 块（替换同名块），插在 IEND 之前。
+ * 值必须是 latin1 文本：ST 角色卡用 base64，天然满足。
+ */
+export function writePngText(png: Uint8Array, entries: Record<string, string>): Uint8Array {
+  readPngText(png); // 校验签名
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const latin1 = new TextDecoder('latin1');
+  const keep: Uint8Array[] = [png.subarray(0, 8)];
+  let pos = 8;
+  let iend: Uint8Array | null = null;
+  while (pos + 8 <= png.length) {
+    const len = view.getUint32(pos);
+    const type = latin1.decode(png.subarray(pos + 4, pos + 8));
+    const chunk = png.subarray(pos, pos + 12 + len);
+    if (type === 'IEND') {
+      iend = chunk;
+      break;
+    }
+    if (type === 'tEXt') {
+      const data = png.subarray(pos + 8, pos + 8 + len);
+      const key = latin1.decode(data.subarray(0, Math.max(0, data.indexOf(0))));
+      if (!(key in entries)) keep.push(chunk);
+    } else keep.push(chunk);
+    pos += 12 + len;
+  }
+  if (!iend) throw new Error('PNG 缺少 IEND');
+  for (const [key, value] of Object.entries(entries)) {
+    const body = new Uint8Array(4 + key.length + 1 + value.length);
+    body.set([0x74, 0x45, 0x58, 0x74], 0); // "tEXt"
+    for (let i = 0; i < key.length; i++) body[4 + i] = key.charCodeAt(i);
+    body[4 + key.length] = 0;
+    for (let i = 0; i < value.length; i++) body[5 + key.length + i] = value.charCodeAt(i) & 0xff;
+    const chunk = new Uint8Array(12 + body.length - 4);
+    const cv = new DataView(chunk.buffer);
+    cv.setUint32(0, body.length - 4);
+    chunk.set(body, 4);
+    cv.setUint32(chunk.length - 4, crc32(body));
+    keep.push(chunk);
+  }
+  keep.push(iend);
+  const out = new Uint8Array(keep.reduce((s, c) => s + c.length, 0));
+  let o = 0;
+  for (const c of keep) {
+    out.set(c, o);
+    o += c.length;
+  }
+  return out;
+}
+
+/** ST 角色卡 V2：分段合并进 description / personality / scenario；原卡的其他字段原样带回 */
+export function toStCharacterCard(
+  entry: { name: string; source_meta: Record<string, unknown> },
+  sections: { key: string; label: string; content: string }[],
+): object {
+  const meta = entry.source_meta ?? {};
+  const pick = (k: string) => sections.find((s) => s.key === k)?.content.trim() ?? '';
+  const used = new Set(['personality', 'background']);
+  const description = sections
+    .filter((s) => !used.has(s.key) && s.content.trim())
+    .map((s) => `【${s.label}】${s.content.trim()}`)
+    .join('\n\n');
+  const keepMeta = (k: string) => (meta[k] !== undefined ? { [k]: meta[k] } : {});
+  return {
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: {
+      name: entry.name,
+      description,
+      personality: pick('personality'),
+      scenario: pick('background'),
+      first_mes: typeof meta.first_mes === 'string' ? meta.first_mes : '',
+      mes_example: typeof meta.mes_example === 'string' ? meta.mes_example : '',
+      creator_notes: typeof meta.creator_notes === 'string' ? meta.creator_notes : '',
+      system_prompt: typeof meta.system_prompt === 'string' ? meta.system_prompt : '',
+      post_history_instructions:
+        typeof meta.post_history_instructions === 'string' ? meta.post_history_instructions : '',
+      alternate_greetings: Array.isArray(meta.alternate_greetings) ? meta.alternate_greetings : [],
+      tags: Array.isArray(meta.tags) ? meta.tags : [],
+      ...keepMeta('creator'),
+      ...keepMeta('character_version'),
+      extensions: {},
+    },
+  };
+}
+
+/** 把角色卡 JSON 写进 PNG（chara = base64 UTF-8 JSON） */
+export function embedCharacterCard(png: Uint8Array, card: object): Uint8Array {
+  return writePngText(png, { chara: utf8ToBase64(JSON.stringify(card)) });
+}
+
 // ---------------- 统一入口 ----------------
 
 export interface StImportPreview {

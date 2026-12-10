@@ -199,3 +199,64 @@ export const agendaBlockSchema = z.object({
     .default([]),
 });
 export type AgendaBlock = z.output<typeof agendaBlockSchema>;
+
+// ---------- 人物画像（FR-18） ----------
+export const sectionInjectSchema = z.enum(['always', 'on_keyword', 'never']);
+export type SectionInject = z.output<typeof sectionInjectSchema>;
+
+export const templateSectionSchema = z.object({
+  key: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[\w一-鿿-]+$/, '分段键只能包含文字、数字、下划线'),
+  label: z.string().trim().min(1, '请填写分段名称'),
+  hint: z.string().default(''),
+  inject: sectionInjectSchema.default('always'),
+  keywords: z.array(z.string()).default([]),
+  origin: z.enum(['default', 'world', 'user']).default('user'),
+});
+export type TemplateSection = z.output<typeof templateSectionSchema>;
+export const sectionTemplateSchema = z.array(templateSectionSchema);
+
+export const imageLabelSchema = z.enum([
+  'face',
+  'full_body',
+  'hands',
+  'feet',
+  'outfit',
+  'hair',
+  'custom',
+]);
+export type ImageLabel = z.output<typeof imageLabelSchema>;
+
+export const imageUpdateSchema = z.object({
+  label: imageLabelSchema.optional(),
+  custom_label: z.string().optional(),
+  note: z.string().optional(),
+  target_section_keys: z.array(z.string()).optional(),
+  order_index: z.number().int().optional(),
+});
+
+export const polishPresetSchema = z.enum(['polish', 'vivid', 'concise', 'specific', 'custom']);
+export type PolishPreset = z.output<typeof polishPresetSchema>;
+
+export const sectionUpdateSchema = z.object({
+  content: z.string().optional(),
+  label: z.string().trim().min(1).optional(),
+  hidden: z.boolean().optional(),
+  inject: z.enum(['inherit', 'always', 'on_keyword', 'never']).optional(),
+  order_index: z.number().int().optional(),
+});
+export type SectionUpdate = z.output<typeof sectionUpdateSchema>;
+
+export const describeRequestSchema = z.object({
+  section_keys: z.array(z.string()).optional(),
+  image_ids: z.array(z.string()).optional(),
+});
+export const polishRequestSchema = z.object({
+  section_keys: z.array(z.string()).min(1),
+  preset: polishPresetSchema.default('polish'),
+  instruction: z.string().default(''),
+  allow_new_details: z.boolean().default(false),
+});

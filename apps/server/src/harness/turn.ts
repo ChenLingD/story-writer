@@ -161,7 +161,16 @@ export async function runTurn(
   ].join('\n');
   const matchedBible = bible.list(projectId).flatMap((entry) => {
     const match = matchEntry(entry, scanText);
-    return match ? [{ entry, match }] : [];
+    if (!match) return [];
+    // 有分段的条目按分段注入（FR-18），遵守每段的"写作时注入"设置
+    const composed = repos.portrait.compose(projectId, entry, scanText);
+    return [
+      {
+        entry: { ...entry, content: composed.text },
+        match,
+        sections: { used: composed.used, skipped: composed.skipped },
+      },
+    ];
   });
 
   // 前情摘要：当前章之前（没选章节时用全部）

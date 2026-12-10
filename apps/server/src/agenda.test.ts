@@ -190,9 +190,7 @@ describe('待办：未定问题与阶段必备项（mock 模型）', () => {
       mode: 'brainstorm',
       input: '主角是谁好呢',
     });
-    const p = (ev.at(-1) as Done).message.proposals!.find(
-      (x: ProposalDTO) => x.kind === 'agenda',
-    )!;
+    const p = (ev.at(-1) as Done).message.proposals!.find((x: ProposalDTO) => x.kind === 'agenda')!;
     await call(app, 'POST', `${base}/proposals/${p.id}/reject`);
     const a = await call<AgendaDTO>(app, 'GET', `${base}/agenda`);
     expect(a.items.find((i) => i.ref_no === 2)!.status).toBe('open');

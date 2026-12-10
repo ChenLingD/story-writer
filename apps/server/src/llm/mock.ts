@@ -32,7 +32,58 @@ export class MockProvider implements LLMProvider {
   }
 }
 
+/** 系统提示里"- key（标签）"形式的分段键 */
+function listedKeys(system: string): string[] {
+  return [...system.matchAll(/^- ([\w一-鿿-]+)（/gm)].map((m) => m[1]!);
+}
+
+function sectionsBlock(value: Record<string, string>): string {
+  return ['```sw:sections', JSON.stringify(value, null, 2), '```'].join('\n');
+}
+
+function mockPortrait(system: string): string | null {
+  if (system.includes('[任务:画像描述]')) {
+    const text: Record<string, string> = {
+      appearance: '鹅蛋脸，眉眼细长，琥珀色的眼睛在光下偏浅；黑发及肩，发尾微卷。',
+      body: '身形清瘦，站姿笔直，习惯把手插在旧风衣口袋里。',
+    };
+    return sectionsBlock(
+      Object.fromEntries(listedKeys(system).map((k) => [k, text[k] ?? `（${k} 的描述）`])),
+    );
+  }
+  if (system.includes('[任务:画像润色]')) {
+    // 系统提示里每段为"- key（标签）：\n内容"
+    const out: Record<string, string> = {};
+    for (const m of system.matchAll(
+      /^- ([\w一-鿿-]+)（[^）]*）：\n([\s\S]*?)(?=\n- |\n\n只输出)/gm,
+    ))
+      out[m[1]!] = `${m[2]!.trim().replace(/[。.]$/, '')}，说话时总是先停顿半拍。`;
+    return sectionsBlock(out);
+  }
+  if (system.includes('[任务:分段模板]')) {
+    return [
+      '```sw:sections',
+      JSON.stringify([
+        {
+          key: 'race',
+          label: '种族',
+          hint: '人物属于哪个种族、血统纯度',
+          reason: '世界书里有多个种族',
+        },
+      ]),
+      '```',
+    ].join('\n');
+  }
+  if (system.includes('[任务:画像拆分]')) {
+    const content = system.split('原文：\n')[1]?.split('\n\n只输出')[0]?.trim() ?? '';
+    return sectionsBlock({ personality: content, _rest: '' });
+  }
+  return null;
+}
+
 function mockReply(system: string, user: string): string {
+  const portrait = mockPortrait(system);
+  if (portrait) return portrait;
   if (system.includes('[任务:大纲]')) {
     return [
       '这是根据我们的讨论整理的大纲：',

@@ -11,6 +11,7 @@ import {
 } from '@sw/shared';
 import type { AgendaDTO } from '@sw/shared';
 import { applyAgendaBlocks } from './harness/agenda.ts';
+import { registerPortraitRoutes } from './portrait-routes.ts';
 import { ensureSummary } from './harness/summarize.ts';
 import { contentHash } from './repo/summaries.ts';
 import type { Db } from './db/index.ts';
@@ -252,10 +253,33 @@ export function createApp(db: Db) {
   app.post('/api/projects/:id/bible/import', async (c) => {
     const id = c.req.param('id');
     projects.get(id);
-    const { entries } = (await c.req.json()) as { entries: unknown[] };
+    const { entries, avatar } = (await c.req.json()) as {
+      entries: unknown[];
+      /** 角色卡 PNG 本身，作为人物头像 */
+      avatar?: { data_base64: string; mime: string };
+    };
     if (!Array.isArray(entries) || entries.length === 0)
       throw new HttpError(400, '没有要导入的条目');
     const created = bible.createMany(id, entries);
+    // 角色卡：性格 / 场景拆到分段，描述保留为整段内容（可以再让 AI 拆分），卡面作为头像
+    const card = created.find((e) => e.type === 'character' && e.source === 'st_card');
+    if (card) {
+      const meta = card.source_meta as Record<string, unknown>;
+      const sub = (v: unknown) =>
+        (typeof v === 'string' ? v : '').replace(/\{\{char\}\}|<BOT>/gi, card.name).trim();
+      repos.portrait.importSections(id, card.id, {
+        personality: sub(meta.personality),
+        background: sub(meta.scenario),
+      });
+      if (sub(meta.personality) || sub(meta.scenario))
+        bible.update(id, card.id, { content: sub(meta.description) });
+      if (avatar?.data_base64)
+        repos.portrait.addImage(id, card.id, {
+          bytes: new Uint8Array(Buffer.from(avatar.data_base64, 'base64')),
+          mime: avatar.mime,
+          label: 'face',
+        });
+    }
     projects.touch(id);
     return c.json({ created: created.length });
   });
@@ -275,6 +299,8 @@ export function createApp(db: Db) {
     bible.delete(c.req.param('id'), c.req.param('eid'));
     return c.body(null, 204);
   });
+  registerPortraitRoutes(app, repos);
+
   app.get('/api/projects/:id/style', (c) => {
     projects.get(c.req.param('id'));
     return c.json(bible.style(c.req.param('id')));

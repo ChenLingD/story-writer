@@ -215,3 +215,64 @@ export interface AgendaDTO {
   /** 所有等待作者确认的提议（设定、定稿、结论），汇总到待办里 */
   pending_proposals: ProposalDTO[];
 }
+
+// ---------- 人物画像（FR-18） ----------
+export interface SectionDTO {
+  key: string;
+  label: string;
+  hint: string;
+  content: string;
+  order_index: number;
+  /** 条目自己加的分段（不在模板里） */
+  custom: boolean;
+  hidden: boolean;
+  inject: 'inherit' | 'always' | 'on_keyword' | 'never';
+  /** inherit 时取模板的设置 */
+  effective_inject: 'always' | 'on_keyword' | 'never';
+  keywords: string[];
+  /** AI 描述 / Polish / 拆分 的待确认结果 */
+  pending: { content: string; source: string; instruction: string } | null;
+  revision_count: number;
+  updated_at: string | null;
+}
+
+export interface SectionRevisionDTO {
+  id: string;
+  content: string;
+  source: 'manual' | 'ai_describe' | 'ai_polish' | 'ai_split' | 'import' | 'restore';
+  instruction: string;
+  model: string | null;
+  created_at: string;
+  current: boolean;
+}
+
+export interface CharacterImageDTO {
+  id: string;
+  entry_id: string;
+  mime: string;
+  width: number | null;
+  height: number | null;
+  label: 'face' | 'full_body' | 'hands' | 'feet' | 'outfit' | 'hair' | 'custom';
+  custom_label: string;
+  note: string;
+  target_section_keys: string[];
+  order_index: number;
+  url: string;
+}
+
+export interface PortraitDTO {
+  entry_id: string;
+  sections: SectionDTO[];
+  images: CharacterImageDTO[];
+  /** 还没分段的原始内容（旧条目、导入的角色卡描述） */
+  legacy_content: string;
+}
+
+export interface PortraitTaskResultDTO {
+  portrait: PortraitDTO;
+  /** 直接写入的分段（原本为空） */
+  filled: string[];
+  /** 作为待确认结果的分段（原本有内容） */
+  pending: string[];
+  model: string;
+}
