@@ -22,7 +22,8 @@
 ## 项目与故事线
 **projects**：id, title, description, language, `default_pace`(`planned|beat_by_beat|cowrite|freeform|quick`，默认 `planned`), `custom_system_prompt`, created_at, updated_at, `current_branch_id`
 
-**story_branches**：id, project_id, name, `parent_branch_id`, `heads` JSON（`{chapterId: versionId}`）, `outline_version_id`, created_at
+**story_branches**：id, project_id, name, `parent_branch_id`, `heads` JSON（`{chapterId: versionId}`，键也决定这条线有哪些章节）, `outline_version_id`, `chapter_status` JSON（`{chapterId: status}`，章节状态按线区分）, created_at
+> 分出新线时复制 heads、chapter_status、outline_version_id，以及该线的 beat_plans、chapter_summaries 和当前对话路径；版本内容共享，写入时才产生新版本。设定集、风格卡、待办是项目级的，所有线共用。
 
 **chapters**：id, project_id, order_index, title, status(`empty|planning|draft|final`), `pace`（为空时使用项目默认）, created_at
 > 章节本身跨分支共享"身份"；内容由分支 heads 指向的版本决定。分支中新增章节只会出现在该分支 heads 中。

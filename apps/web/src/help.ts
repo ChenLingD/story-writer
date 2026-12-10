@@ -91,6 +91,12 @@ export const HELP = {
   bible_import: '导入 SillyTavern 的世界书（JSON）或角色卡（PNG / JSON）。导入前可以预览和挑选。',
   bible_export: '导出为 SillyTavern 世界书 JSON，可以在 SillyTavern 里直接导入。',
 
+  // ---- 故事线 / 版本（M3） ----
+  branch_menu:
+    '故事线：想试另一种写法（比如"林夏没回来"）时，分出一条新线去改，原来的线不受影响，可以随时切回来。',
+  branch_fork: '复制当前线的全部章节、大纲、节拍和对话，生成一条新线并切换过去。',
+  version_compare: '勾选两个版本对比差异；只勾一个时和当前版本对比。',
+
   // ---- 人物画像 ----
   portrait_sections:
     '人物档案分成几段来写（外貌、说话方式……）。\n写作时 AI 按段读取；每段可以设置什么时候发给 AI。',

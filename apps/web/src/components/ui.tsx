@@ -139,17 +139,22 @@ export function Drawer({
   onClose,
   title,
   children,
+  wide,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  wide?: boolean;
 }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/20" onMouseDown={onClose}>
       <aside
-        className="flex h-full w-full max-w-md flex-col bg-stone-50 shadow-xl dark:bg-stone-900"
+        className={cx(
+          'flex h-full w-full flex-col bg-stone-50 shadow-xl transition-[max-width] dark:bg-stone-900',
+          wide ? 'max-w-3xl' : 'max-w-md',
+        )}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center border-b border-stone-200 px-4 py-3 dark:border-stone-800">

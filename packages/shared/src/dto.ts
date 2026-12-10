@@ -55,6 +55,8 @@ export interface ChapterVersionDTO {
   note: string;
   created_at: string;
   updated_at: string;
+  /** 以这个版本为当前版本的故事线名称（版本历史列表里才有） */
+  branches?: string[];
 }
 
 export interface OutlineDTO {
@@ -282,4 +284,18 @@ export interface PortraitTaskResultDTO {
   /** 作为待确认结果的分段（原本有内容） */
   pending: string[];
   model: string;
+}
+
+// ---------- 故事线（M3） ----------
+export interface BranchDTO {
+  id: string;
+  name: string;
+  parent_branch_id: string | null;
+  parent_name: string | null;
+  /** 从哪一章分出来的（只用于显示） */
+  fork_point: { chapter_id: string | null; chapter_title: string } | null;
+  created_at: string;
+  current: boolean;
+  chapter_count: number;
+  word_count: number;
 }

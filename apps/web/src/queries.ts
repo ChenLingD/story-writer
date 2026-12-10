@@ -37,6 +37,7 @@ export const qk = {
   portrait: (pid: string, eid: string) => ['portrait', pid, eid] as const,
   template: (pid: string, type: string) => ['template', pid, type] as const,
   vision: ['vision-status'] as const,
+  branches: (pid: string) => ['branches', pid] as const,
 };
 
 export const useProjects = () =>

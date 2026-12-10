@@ -8,6 +8,7 @@ import { ChapterList } from '../chapters/ChapterList.tsx';
 import { ChatPanel } from '../chat/ChatPanel.tsx';
 import { ArtifactPanel } from '../artifact/ArtifactPanel.tsx';
 import { ContextDrawer } from '../chat/ContextDrawer.tsx';
+import { BranchMenu } from './BranchMenu.tsx';
 
 /** 小于这个宽度时一次只显示一栏（对话 / 作品切换） */
 const NARROW = 1024;
@@ -131,6 +132,7 @@ export function Workspace({ projectId }: { projectId: string }) {
           </button>
         </Tip>
         <span className="min-w-0 truncate font-semibold">《{project?.title ?? '…'}》</span>
+        <BranchMenu projectId={projectId} />
         {listButton}
         {narrow && (
           <div

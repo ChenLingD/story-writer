@@ -219,7 +219,12 @@ export function createApp(db: Db) {
   });
   app.get('/api/projects/:id/chapters/:cid/versions', (c) => {
     projects.chapter(c.req.param('id'), c.req.param('cid'));
-    return c.json(projects.versions(c.req.param('cid')));
+    const owners = projects.versionBranches(c.req.param('id'));
+    return c.json(
+      projects
+        .versions(c.req.param('cid'))
+        .map((v) => ({ ...v, branches: owners.get(v.id) ?? [] })),
+    );
   });
   app.get('/api/projects/:id/chapters/:cid/versions/:vid', (c) =>
     c.json(projects.version(c.req.param('vid'))),
@@ -227,6 +232,34 @@ export function createApp(db: Db) {
   app.post('/api/projects/:id/chapters/:cid/versions/:vid/restore', (c) =>
     c.json(projects.restoreVersion(c.req.param('id'), c.req.param('cid'), c.req.param('vid'))),
   );
+
+  // ---------- 故事线（M3） ----------
+  app.get('/api/projects/:id/branches', (c) => c.json(projects.branches(c.req.param('id'))));
+  /** 从当前线分出新线并切换过去；对话复制当前路径 */
+  app.post('/api/projects/:id/branches', async (c) => {
+    const id = c.req.param('id');
+    const body = (await c.req.json().catch(() => ({}))) as {
+      name?: string;
+      chapter_id?: string | null;
+    };
+    const fromConv = conversations.forProject(id, projects.branch(id).id);
+    const branchId = projects.forkBranch(id, body);
+    conversations.copyActivePath(fromConv, id, branchId);
+    return c.json(projects.branches(id), 201);
+  });
+  app.post('/api/projects/:id/branches/:bid/switch', (c) => {
+    projects.switchBranch(c.req.param('id'), c.req.param('bid'));
+    return c.json(projects.branches(c.req.param('id')));
+  });
+  app.put('/api/projects/:id/branches/:bid', async (c) => {
+    const { name } = (await c.req.json()) as { name: string };
+    projects.renameBranch(c.req.param('id'), c.req.param('bid'), String(name ?? ''));
+    return c.json(projects.branches(c.req.param('id')));
+  });
+  app.delete('/api/projects/:id/branches/:bid', (c) => {
+    projects.deleteBranch(c.req.param('id'), c.req.param('bid'));
+    return c.json(projects.branches(c.req.param('id')));
+  });
 
   // ---------- 大纲 / 节拍 ----------
   app.get('/api/projects/:id/outline', (c) => c.json(projects.outline(c.req.param('id'))));

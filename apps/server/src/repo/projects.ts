@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   BeatPlanDTO,
+  BranchDTO,
   ChapterDTO,
   ChapterStatus,
   ChapterVersionDTO,
@@ -28,8 +29,13 @@ type Heads = Record<string, string | null>;
 interface BranchRow {
   id: string;
   project_id: string;
+  name: string;
+  parent_branch_id: string | null;
   heads: string;
   outline_version_id: string | null;
+  fork_point: string | null;
+  chapter_status: string;
+  created_at: string;
 }
 
 export class ProjectRepo {
@@ -113,10 +119,181 @@ export class ProjectRepo {
     return parseJson<Heads>(b.heads, {});
   }
 
+  private statuses(b: BranchRow): Record<string, ChapterStatus> {
+    return parseJson<Record<string, ChapterStatus>>(b.chapter_status, {});
+  }
+
+  /** 章节状态按故事线保存 */
+  private setStatus(projectId: string, chapterId: string, status: ChapterStatus) {
+    const b = this.branch(projectId);
+    this.db
+      .prepare('UPDATE story_branches SET chapter_status=? WHERE id=?')
+      .run(JSON.stringify({ ...this.statuses(b), [chapterId]: status }), b.id);
+  }
+
   private setHeads(branchId: string, heads: Heads) {
     this.db
       .prepare('UPDATE story_branches SET heads=? WHERE id=?')
       .run(JSON.stringify(heads), branchId);
+  }
+
+  branches(projectId: string): BranchDTO[] {
+    const p = this.get(projectId);
+    const rows = this.db
+      .prepare('SELECT * FROM story_branches WHERE project_id = ? ORDER BY created_at')
+      .all(projectId) as unknown as BranchRow[];
+    const names = new Map(rows.map((r) => [r.id, r.name]));
+    return rows.map((r) => {
+      const heads = this.heads(r);
+      const ids = Object.values(heads).filter((v): v is string => !!v);
+      const wc = ids.length
+        ? (
+            this.db
+              .prepare(
+                `SELECT COALESCE(SUM(word_count), 0) AS n FROM chapter_versions WHERE id IN (${ids.map(() => '?').join(',')})`,
+              )
+              .get(...ids) as { n: number }
+          ).n
+        : 0;
+      return {
+        id: r.id,
+        name: r.name,
+        parent_branch_id: r.parent_branch_id,
+        parent_name: r.parent_branch_id ? (names.get(r.parent_branch_id) ?? null) : null,
+        fork_point: parseJson<BranchDTO['fork_point']>(r.fork_point, null),
+        created_at: r.created_at,
+        current: r.id === p.current_branch_id,
+        chapter_count: Object.keys(heads).length,
+        word_count: wc,
+      };
+    });
+  }
+
+  private branchRow(projectId: string, branchId: string): BranchRow {
+    const r = this.db
+      .prepare('SELECT * FROM story_branches WHERE id = ? AND project_id = ?')
+      .get(branchId, projectId) as BranchRow | undefined;
+    return r ?? notFound('故事线');
+  }
+
+  /**
+   * 从当前故事线分出一条新线：复制章节版本指针、章节状态、大纲版本、节拍、摘要。
+   * 版本内容本身是共享的（写时才产生新版本），所以复制很轻。返回新线 id（已切换过去）。
+   */
+  forkBranch(projectId: string, input: { name?: string; chapter_id?: string | null }): string {
+    const b = this.branch(projectId);
+    const name = input.name?.trim() || `${b.name} 的分支`;
+    const chapter = input.chapter_id
+      ? this.chapters(projectId).find((c) => c.id === input.chapter_id)
+      : undefined;
+    const id = newId();
+    const t = now();
+    this.tx(() => {
+      this.db
+        .prepare(
+          `INSERT INTO story_branches (id, project_id, name, parent_branch_id, heads, outline_version_id, fork_point, chapter_status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          projectId,
+          name,
+          b.id,
+          b.heads,
+          b.outline_version_id,
+          JSON.stringify(chapter ? { chapter_id: chapter.id, chapter_title: chapter.title } : null),
+          b.chapter_status,
+          t,
+        );
+      for (const r of this.db.prepare('SELECT * FROM beat_plans WHERE branch_id = ?').all(b.id) as {
+        chapter_id: string;
+        beats: string;
+        confirmed: number;
+      }[])
+        this.db
+          .prepare(
+            `INSERT INTO beat_plans (id, chapter_id, branch_id, beats, confirmed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(newId(), r.chapter_id, id, r.beats, r.confirmed, t, t);
+      for (const r of this.db
+        .prepare('SELECT * FROM chapter_summaries WHERE branch_id = ?')
+        .all(b.id) as {
+        chapter_id: string;
+        chapter_version_id: string | null;
+        content_hash: string;
+        summary: string;
+        model: string | null;
+        locked: number;
+      }[])
+        this.db
+          .prepare(
+            `INSERT INTO chapter_summaries (id, chapter_id, branch_id, chapter_version_id, content_hash, summary, model, locked, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            newId(),
+            r.chapter_id,
+            id,
+            r.chapter_version_id,
+            r.content_hash,
+            r.summary,
+            r.model,
+            r.locked,
+            t,
+            t,
+          );
+      this.db.prepare('UPDATE projects SET current_branch_id=? WHERE id=?').run(id, projectId);
+    });
+    this.touch(projectId);
+    return id;
+  }
+
+  switchBranch(projectId: string, branchId: string) {
+    this.branchRow(projectId, branchId);
+    this.db.prepare('UPDATE projects SET current_branch_id=? WHERE id=?').run(branchId, projectId);
+    this.touch(projectId);
+  }
+
+  renameBranch(projectId: string, branchId: string, name: string) {
+    this.branchRow(projectId, branchId);
+    if (!name.trim()) throw new HttpError(422, '请填写故事线名称');
+    this.db.prepare('UPDATE story_branches SET name=? WHERE id=?').run(name.trim(), branchId);
+  }
+
+  /** 删除故事线：不能删当前线和唯一的线；只属于这条线的章节一起删除 */
+  deleteBranch(projectId: string, branchId: string) {
+    const b = this.branchRow(projectId, branchId);
+    if (this.get(projectId).current_branch_id === branchId)
+      throw new HttpError(409, '不能删除正在使用的故事线，请先切换到别的线');
+    const own = Object.keys(this.heads(b));
+    this.tx(() => {
+      // 子线改挂到被删线的父线上
+      this.db
+        .prepare('UPDATE story_branches SET parent_branch_id=? WHERE parent_branch_id=?')
+        .run(b.parent_branch_id, branchId);
+      this.db.prepare('DELETE FROM story_branches WHERE id=?').run(branchId);
+      const used = new Set(
+        (
+          this.db
+            .prepare('SELECT heads FROM story_branches WHERE project_id = ?')
+            .all(projectId) as { heads: string }[]
+        ).flatMap((r) => Object.keys(parseJson<Heads>(r.heads, {}))),
+      );
+      for (const cid of own)
+        if (!used.has(cid)) this.db.prepare('DELETE FROM chapters WHERE id=?').run(cid);
+    });
+    this.touch(projectId);
+  }
+
+  /** 每个版本是哪些故事线的当前版本（版本历史里标注） */
+  versionBranches(projectId: string): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const r of this.db
+      .prepare('SELECT name, heads FROM story_branches WHERE project_id = ? ORDER BY created_at')
+      .all(projectId) as { name: string; heads: string }[])
+      for (const v of Object.values(parseJson<Heads>(r.heads, {})))
+        if (v) out.set(v, [...(out.get(v) ?? []), r.name]);
+    return out;
   }
 
   // ---------- 章节 ----------
@@ -138,13 +315,14 @@ export class ProjectRepo {
       wc: number | null;
       bc: number | null;
     })[];
+    const statuses = this.statuses(b);
     return rows
       .filter((r) => r.id in heads)
       .map((r) => ({
         id: r.id,
         order_index: r.order_index,
         title: r.title,
-        status: r.status,
+        status: statuses[r.id] ?? r.status,
         pace: r.pace,
         head_version_id: heads[r.id] ?? null,
         word_count: r.wc ?? 0,
@@ -198,20 +376,20 @@ export class ProjectRepo {
       .partial()
       .parse(input);
     this.db
-      .prepare('UPDATE chapters SET title=?, status=?, pace=?, order_index=? WHERE id=?')
+      .prepare('UPDATE chapters SET title=?, pace=?, order_index=? WHERE id=?')
       .run(
         p.title ?? cur.title,
-        p.status ?? cur.status,
         p.pace === undefined ? cur.pace : p.pace,
         p.order_index ?? cur.order_index,
         chapterId,
       );
+    if (p.status && p.status !== cur.status) this.setStatus(projectId, chapterId, p.status);
     this.touch(projectId);
     return this.chapter(projectId, chapterId);
   }
 
   setChapterStatus(projectId: string, chapterId: string, status: ChapterStatus) {
-    this.db.prepare('UPDATE chapters SET status=? WHERE id=?').run(status, chapterId);
+    this.setStatus(projectId, chapterId, status);
     this.touch(projectId);
   }
 
@@ -312,11 +490,9 @@ export class ProjectRepo {
         )
         .run(id, chapterId, headId, content, wc, source, note, t, t);
       this.setHeads(b.id, { ...heads, [chapterId]: id });
-      const ch = this.db.prepare('SELECT status FROM chapters WHERE id=?').get(chapterId) as {
-        status: string;
-      };
-      if (ch.status === 'empty' || ch.status === 'planning')
-        this.db.prepare(`UPDATE chapters SET status='draft' WHERE id=?`).run(chapterId);
+      const status = this.chapter(projectId, chapterId).status;
+      if (status === 'empty' || status === 'planning')
+        this.setStatus(projectId, chapterId, 'draft');
     });
     this.touch(projectId);
     return this.version(id);

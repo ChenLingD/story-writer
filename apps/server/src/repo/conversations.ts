@@ -35,6 +35,35 @@ export class ConversationRepo {
     return id;
   }
 
+  /**
+   * 新故事线的对话：复制当前对话正在看的那条路径（不复制其他分支），
+   * 让新线上继续聊时还记得之前讨论过什么。
+   */
+  copyActivePath(fromConversationId: string, projectId: string, branchId: string): string {
+    const from = this.convRow(fromConversationId);
+    const path = this.pathTo(from.active_leaf_id);
+    const convId = newId();
+    this.db
+      .prepare(
+        `INSERT INTO conversations (id, project_id, branch_id, title, created_at) VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(convId, projectId, branchId, from.title, now());
+    let parent: string | null = null;
+    for (const m of path) {
+      const id = newId();
+      this.db
+        .prepare(
+          `INSERT INTO messages (id, conversation_id, parent_id, role, mode, content, parsed, target, context_snapshot_id, model, token_usage, status, created_at)
+           SELECT ?, ?, ?, role, mode, content, parsed, target, context_snapshot_id, model, token_usage, status, created_at
+           FROM messages WHERE id = ?`,
+        )
+        .run(id, convId, parent, m.id);
+      parent = id;
+    }
+    this.setActiveLeaf(convId, parent);
+    return convId;
+  }
+
   private convRow(id: string) {
     const r = this.db.prepare('SELECT * FROM conversations WHERE id = ?').get(id) as
       { id: string; project_id: string; title: string; active_leaf_id: string | null } | undefined;
