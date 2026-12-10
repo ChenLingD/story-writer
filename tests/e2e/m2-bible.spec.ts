@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { setupMock } from './helpers.ts';
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `tests/e2e/.results/screens/${name}.png` });
@@ -26,10 +27,7 @@ test('M2：导入世界书/角色卡 → 编辑 → 导出 → 风格卡 → 人
   await page.goto('/');
 
   // 配置 mock 模型、新建项目
-  await page.getByRole('button', { name: '⚙ 设置' }).click();
-  await page.getByRole('button', { name: '离线测试（Mock）' }).click();
-  await page.getByRole('button', { name: '保存', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await setupMock(page);
   await page.getByRole('button', { name: '+ 新建项目' }).click();
   await page.getByPlaceholder('例如：雨夜旧宅').fill('雨夜旧宅 M2');
   await page.getByRole('button', { name: '创建' }).click();

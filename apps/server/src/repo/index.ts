@@ -8,6 +8,7 @@ import { ConversationRepo } from './conversations.ts';
 import { PortraitRepo } from './portrait.ts';
 import { ProjectRepo } from './projects.ts';
 import { ProposalRepo } from './proposals.ts';
+import { StoryMapRepo } from './storymap.ts';
 import { ProviderRepo } from './providers.ts';
 import { SummaryRepo } from './summaries.ts';
 
@@ -21,12 +22,14 @@ export interface Repos {
   proposals: ProposalRepo;
   agenda: AgendaRepo;
   portrait: PortraitRepo;
+  storymap: StoryMapRepo;
 }
 
 export function createRepos(db: Db): Repos {
   const bible = new BibleRepo(db.sqlite);
+  const projects = new ProjectRepo(db.sqlite);
   return {
-    projects: new ProjectRepo(db.sqlite),
+    projects,
     conversations: new ConversationRepo(db.sqlite),
     providers: new ProviderRepo(db.sqlite),
     prompts: new PromptRepo(db.sqlite),
@@ -35,6 +38,7 @@ export function createRepos(db: Db): Repos {
     proposals: new ProposalRepo(db.sqlite, bible),
     agenda: new AgendaRepo(db.sqlite),
     portrait: new PortraitRepo(db.sqlite, bible, imagesDir(db)),
+    storymap: new StoryMapRepo(db.sqlite, projects),
   };
 }
 

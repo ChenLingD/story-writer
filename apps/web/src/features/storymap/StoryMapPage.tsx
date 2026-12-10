@@ -1,0 +1,666 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Background,
+  Controls,
+  MarkerType,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type Node,
+  type NodeChangeset,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  BranchDTO,
+  MapCompareDTO,
+  MapSuggestResultDTO,
+  StoryMapDTO,
+  StoryNodeDTO,
+} from '@sw/shared';
+import { get, post, put } from '../../api.ts';
+import { Button, Input, Select, cx } from '../../components/ui.tsx';
+import { Tip } from '../../components/Tooltip.tsx';
+import { HELP } from '../../help.ts';
+import { qk, useBible, useChapters, useProject } from '../../queries.ts';
+import { useUI } from '../../store.ts';
+import { BranchMenu } from '../workspace/BranchMenu.tsx';
+import { DetailPanel, EDGE_KINDS, type Selection } from './DetailPanel.tsx';
+import {
+  COL_W,
+  HEADER_H,
+  LANE_LABEL_X,
+  autoLayout,
+  chapterAtX,
+  type LaneMode,
+  type MapViewKind,
+} from './layout.ts';
+import { MapActionsContext, nodeTypes, type EventData } from './MapNodes.tsx';
+
+const EDGE_STYLE: Record<string, { stroke: string; strokeWidth: number; dash?: string }> = {
+  sequence: { stroke: '#a8a29e', strokeWidth: 1.5 },
+  cause: { stroke: '#44403c', strokeWidth: 3 },
+  foreshadow: { stroke: '#f59e0b', strokeWidth: 2, dash: '6 4' },
+  conflict: { stroke: '#dc2626', strokeWidth: 2.5 },
+};
+const COMPACT_ZOOM = 0.5;
+/** 稳定的空数组：默认值每次渲染都新建会让 useMemo 链反复失效 */
+const NONE: never[] = [];
+
+export function StoryMapPage({ projectId }: { projectId: string }) {
+  return (
+    <ReactFlowProvider>
+      <MapInner projectId={projectId} />
+    </ReactFlowProvider>
+  );
+}
+
+function MapInner({ projectId }: { projectId: string }) {
+  const qc = useQueryClient();
+  const rf = useReactFlow();
+  const setView = useUI((s) => s.setView);
+  const setChapter = useUI((s) => s.setChapter);
+  const setTab = useUI((s) => s.setTab);
+  const setTextFocus = useUI((s) => s.setTextFocus);
+  const mapFocus = useUI((s) => s.mapFocus);
+  const setMapFocus = useUI((s) => s.setMapFocus);
+  const { data: project } = useProject(projectId);
+  const { data: chapters = NONE } = useChapters(projectId);
+  const { data: bible = NONE } = useBible(projectId);
+  const characters = useMemo(() => bible.filter((e) => e.type === 'character'), [bible]);
+  const mapKey = ['storymap', projectId];
+  const { data: map } = useQuery({
+    queryKey: mapKey,
+    queryFn: () => get<StoryMapDTO>(`/projects/${projectId}/storymap`),
+  });
+  const { data: branches = NONE as BranchDTO[] } = useQuery({
+    queryKey: qk.branches(projectId),
+    queryFn: () => get<BranchDTO[]>(`/projects/${projectId}/branches`),
+  });
+  const refresh = useCallback(() => qc.invalidateQueries({ queryKey: mapKey }), [qc, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [view, setMapView] = useState<MapViewKind>(
+    () => (localStorage.getItem('sw.mapView') as MapViewKind) || 'narrative',
+  );
+  const [lanes, setLanes] = useState<LaneMode>(
+    () => (localStorage.getItem('sw.mapLanes') as LaneMode) || 'plotline',
+  );
+  const [compareWith, setCompareWith] = useState('');
+  const [q, setQ] = useState('');
+  const [kindFilter, setKindFilter] = useState<'' | 'event' | 'foreshadow'>('');
+  const [charFilter, setCharFilter] = useState('');
+  const [selection, setSelection] = useState<Selection>(null);
+  const [compact, setCompact] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const { data: compare } = useQuery({
+    queryKey: ['map-compare', projectId, map?.branch_id, compareWith],
+    queryFn: () =>
+      get<MapCompareDTO>(`/projects/${projectId}/storymap/compare?with=${compareWith}`),
+    enabled: !!compareWith && !!map && compareWith !== map.branch_id,
+  });
+
+  // ---------- 排版 ----------
+  const charName = useMemo(() => new Map(characters.map((c) => [c.id, c.name])), [characters]);
+  const allNodes = useMemo(
+    () => [
+      ...(map?.nodes ?? []),
+      ...(compare?.removed ?? []).map((n) => ({ ...n, id: `ghost-${n.id}` })),
+    ],
+    [map, compare],
+  );
+  const layout = useMemo(
+    () =>
+      autoLayout(allNodes, chapters, view, lanes, (k) =>
+        lanes === 'character' ? (charName.get(k) ?? '无人物') : k || '未分剧情线',
+      ),
+    [allNodes, chapters, view, lanes, charName],
+  );
+  const saved = useMemo(() => map?.layouts[view] ?? {}, [map, view]);
+
+  const matches = useCallback(
+    (n: StoryNodeDTO) => {
+      const s = q.trim().toLowerCase();
+      return (
+        (!s || `${n.title} ${n.description} ${n.story_time}`.toLowerCase().includes(s)) &&
+        (!kindFilter || n.kind === kindFilter) &&
+        (!charFilter || n.character_ids.includes(charFilter))
+      );
+    },
+    [q, kindFilter, charFilter],
+  );
+  const filtering = !!(q.trim() || kindFilter || charFilter);
+
+  const baseNodes = useMemo((): Node[] => {
+    if (!map) return [];
+    const chNo = new Map(chapters.map((c, i) => [c.id, i + 1]));
+    const added = new Set(compare?.added ?? []);
+    const changed = new Map((compare?.changed ?? []).map((c) => [c.id, c.before]));
+    const out: Node[] = [];
+    const width = Math.max(layout.columns.length, 1) * COL_W + 200;
+    for (const lane of layout.lanes)
+      out.push({
+        id: `lane-${lane.key}`,
+        type: 'lane',
+        position: { x: LANE_LABEL_X, y: lane.top - 8 },
+        data: { label: lane.label, height: lane.height + 16, width: width - LANE_LABEL_X },
+        draggable: false,
+        selectable: false,
+        zIndex: -1,
+        hidden: compact,
+      });
+    for (const col of layout.columns) {
+      const inCol = map.nodes.filter((n) => (n.chapter_id ?? null) === col.chapterId);
+      out.push({
+        id: `chapter-${col.chapterId ?? 'none'}`,
+        type: 'chapter',
+        position: { x: col.x, y: 0 },
+        data: { label: col.label, count: inCol.length, titles: inCol.map((n) => n.title), compact },
+        draggable: false,
+        selectable: false,
+      });
+    }
+    if (map.fork && view === 'narrative') {
+      const i = chapters.findIndex((c) => c.id === map.fork!.chapter_id);
+      if (i >= 0)
+        out.push({
+          id: 'fork-marker',
+          type: 'fork',
+          position: { x: i * COL_W - 34, y: -26 },
+          data: { label: `从「${map.fork.parent_name}」分出`, height: layout.height + 30 },
+          draggable: false,
+          selectable: false,
+          zIndex: -1,
+        });
+    }
+    for (const n of allNodes) {
+      const ghost = n.id.startsWith('ghost-');
+      const p = saved[n.id];
+      const auto = layout.pos.get(n.id) ?? { x: 0, y: HEADER_H };
+      const data: EventData = {
+        n,
+        chars: n.character_ids
+          .map((id) => charName.get(id))
+          .filter(Boolean)
+          .join('、'),
+        chapterLabel:
+          view === 'story_time' && n.chapter_id ? `第${chNo.get(n.chapter_id) ?? '?'}章` : null,
+        compare: ghost
+          ? 'removed'
+          : added.has(n.id)
+            ? 'added'
+            : changed.has(n.id)
+              ? 'changed'
+              : undefined,
+        before: changed.get(n.id)?.title,
+        dim: filtering && !matches(n),
+        pinned: !!p?.pinned,
+      };
+      out.push({
+        id: n.id,
+        type: 'event',
+        position: p ? { x: p.x, y: p.y } : auto,
+        data,
+        draggable: !ghost,
+        selectable: !ghost,
+        connectable: !ghost && n.status === 'active',
+        hidden: compact && view === 'narrative',
+        selected: selection?.kind === 'node' && selection.id === n.id,
+      });
+    }
+    return out;
+  }, [
+    map,
+    chapters,
+    compare,
+    layout,
+    allNodes,
+    saved,
+    charName,
+    view,
+    compact,
+    filtering,
+    matches,
+    selection,
+  ]);
+
+  // React Flow 需要自己管理节点尺寸等状态：基础数据变化时合并进来（保留测量结果）
+  const [rfNodes, setRfNodes] = useState<Node[]>([]);
+  const [prevBase, setPrevBase] = useState<Node[] | null>(null);
+  if (prevBase !== baseNodes) {
+    setPrevBase(baseNodes);
+    const old = new Map(rfNodes.map((n) => [n.id, n]));
+    setRfNodes(
+      baseNodes.map((n) => {
+        const o = old.get(n.id);
+        return o?.measured ? { ...n, measured: o.measured } : n;
+      }),
+    );
+  }
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<Node>) => setRfNodes((ns) => changes.applyTo(ns)),
+    [],
+  );
+
+  const edges = useMemo((): Edge[] => {
+    if (!map) return [];
+    return map.edges.map((e) => {
+      const st = EDGE_STYLE[e.kind] ?? EDGE_STYLE.sequence!;
+      const pending = e.status !== 'active';
+      const color =
+        e.status === 'proposed' ? '#0284c7' : e.status === 'remove' ? '#dc2626' : st.stroke;
+      const sel = selection?.kind === 'edge' && selection.id === e.id;
+      return {
+        id: e.id,
+        type: 'smoothstep',
+        source: e.from_node_id,
+        target: e.to_node_id,
+        label:
+          e.status === 'proposed'
+            ? `建议：${EDGE_KINDS[e.kind]}${e.label ? ` · ${e.label}` : ''}`
+            : e.status === 'remove'
+              ? '建议删除'
+              : e.label || (e.kind === 'sequence' ? undefined : EDGE_KINDS[e.kind]),
+        hidden: compact && view === 'narrative',
+        selected: sel,
+        style: {
+          stroke: color,
+          strokeWidth: st.strokeWidth + (sel ? 1.5 : 0),
+          strokeDasharray: pending ? '5 4' : st.dash,
+        },
+        markerEnd: { type: MarkerType.ArrowClosed, color },
+        labelStyle: { fontSize: 11 },
+        labelBgStyle: { fillOpacity: 0.85 },
+      };
+    });
+  }, [map, selection, compact, view]);
+
+  // ---------- 动作 ----------
+  const act = useMutation({
+    mutationFn: (fn: () => Promise<unknown>) => fn(),
+    onSuccess: () => refresh(),
+    onError: (e) => setNotice(e.message),
+  });
+  const ai = useMutation({
+    mutationFn: (path: 'extract' | 'revise') =>
+      post<MapSuggestResultDTO>(`/projects/${projectId}/storymap/${path}`),
+    onSuccess: async (r) => {
+      setNotice(
+        `AI 给出了 ${
+          [
+            r.nodes && `${r.nodes} 个新节点`,
+            r.edges && `${r.edges} 条连线`,
+            r.updates && `${r.updates} 处修改`,
+          ]
+            .filter(Boolean)
+            .join('、') || '0 条'
+        }建议（${r.model}），虚线的就是，确认后才会生效。`,
+      );
+      await refresh();
+    },
+    onError: (e) => setNotice(e.message),
+  });
+  const actions = useMemo(
+    () => ({
+      acceptNode: (id: string) =>
+        act.mutate(() => post(`/projects/${projectId}/storymap/nodes/${id}/accept`)),
+      rejectNode: (id: string) =>
+        act.mutate(() => post(`/projects/${projectId}/storymap/nodes/${id}/reject`)),
+    }),
+    [act, projectId],
+  );
+
+  const onNodeDragStop = (_: unknown, node: Node) => {
+    if (node.type !== 'event') return;
+    act.mutate(() =>
+      put(`/projects/${projectId}/storymap/layout/${view}`, {
+        positions: [{ node_id: node.id, x: node.position.x, y: node.position.y }],
+      }),
+    );
+  };
+  const onConnect = (c: Connection) => {
+    if (!c.source || !c.target) return;
+    act.mutate(async () => {
+      const e = await post<{ id: string }>(`/projects/${projectId}/storymap/edges`, {
+        from_node_id: c.source,
+        to_node_id: c.target,
+        kind: 'sequence',
+      });
+      setSelection({ kind: 'edge', id: e.id });
+    });
+  };
+  const addNodeAt = (pos: { x: number; y: number } | null) =>
+    act.mutate(async () => {
+      const chapterId = pos && view === 'narrative' ? chapterAtX(pos.x, chapters) : null;
+      const n = await post<StoryNodeDTO>(`/projects/${projectId}/storymap/nodes`, {
+        title: '新事件',
+        chapter_id: chapterId,
+      });
+      if (pos)
+        await put(`/projects/${projectId}/storymap/layout/${view}`, {
+          positions: [{ node_id: n.id, x: pos.x, y: pos.y }],
+        });
+      setSelection({ kind: 'node', id: n.id });
+    });
+
+  const jump = (n: StoryNodeDTO) => {
+    if (!n.chapter_id) return;
+    setChapter(n.chapter_id);
+    setTab('text');
+    if (n.anchor) setTextFocus({ chapterId: n.chapter_id, quote: n.anchor.quote });
+    setView('write');
+  };
+  const forkHere = (n: StoryNodeDTO) => {
+    const name = prompt(
+      '新故事线的名称',
+      `${branches.find((b) => b.current)?.name ?? '主线'}——${n.title}`,
+    );
+    if (name === null) return;
+    act.mutate(async () => {
+      await post(`/projects/${projectId}/branches`, { name, chapter_id: n.chapter_id });
+      await qc.invalidateQueries();
+      setSelection(null);
+      setCompareWith('');
+    });
+  };
+
+  // 从正文"在故事图中定位"过来：选中最匹配的节点并居中
+  const focusOn = (f: NonNullable<typeof mapFocus>) => {
+    if (!map) return;
+    setMapFocus(null);
+    const mapFocus = f;
+    const inChapter = map.nodes.filter((n) => n.chapter_id === mapFocus.chapterId);
+    const sel = mapFocus.quote;
+    const hit =
+      (sel &&
+        inChapter.find(
+          (n) =>
+            n.anchor &&
+            (sel.includes(n.anchor.quote.slice(0, 8)) || n.anchor.quote.includes(sel.slice(0, 8))),
+        )) ||
+      inChapter[0];
+    if (hit) {
+      setSelection({ kind: 'node', id: hit.id });
+      if (compact) setCompact(false);
+      const p = map.layouts[view][hit.id] ?? layout.pos.get(hit.id);
+      if (p)
+        setTimeout(() => void rf.setCenter(p.x + 110, p.y + 40, { zoom: 1, duration: 300 }), 50);
+    } else setNotice('这一章在故事图上还没有节点。');
+  };
+  useEffect(() => {
+    if (!mapFocus || !map) return;
+    const t = setTimeout(() => focusOn(mapFocus), 150);
+    return () => clearTimeout(t);
+  });
+
+  const proposedCount =
+    (map?.nodes.filter((n) => n.status === 'proposed').length ?? 0) +
+    (map?.edges.filter((e) => e.status === 'proposed').length ?? 0);
+  const pendingCount =
+    (map?.nodes.filter((n) => n.pending).length ?? 0) +
+    (map?.edges.filter((e) => e.status === 'remove').length ?? 0);
+  const commentCount =
+    (map?.nodes.reduce((s, n) => s + n.open_comments, 0) ?? 0) +
+    (map?.edges.reduce((s, e) => s + e.open_comments, 0) ?? 0);
+  const unextracted = map?.unextracted_chapter_ids.length ?? 0;
+  const otherBranches = branches.filter((b) => !b.current);
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 text-sm dark:border-stone-800">
+        <Button size="sm" variant="ghost" onClick={() => setView('write')}>
+          ← 返回写作
+        </Button>
+        <span className="font-semibold">《{project?.title ?? '…'}》故事图</span>
+        <BranchMenu projectId={projectId} />
+        <span className="mx-1 h-5 w-px bg-stone-300 dark:bg-stone-700" />
+        <Tip content={HELP.map_view}>
+          <div
+            role="radiogroup"
+            aria-label="横轴"
+            className="flex rounded-md border border-stone-300 p-0.5 text-xs dark:border-stone-700"
+          >
+            {(
+              [
+                ['narrative', '叙述顺序'],
+                ['story_time', '故事内时间'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                role="radio"
+                aria-checked={view === k}
+                onClick={() => {
+                  setMapView(k);
+                  localStorage.setItem('sw.mapView', k);
+                }}
+                className={cx(
+                  'rounded px-2 py-0.5',
+                  view === k && 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Tip>
+        <Tip content={HELP.map_lanes}>
+          <span>
+            <Select
+              aria-label="泳道"
+              className="!w-auto !py-0.5 text-xs"
+              value={lanes}
+              onChange={(e) => {
+                setLanes(e.target.value as LaneMode);
+                localStorage.setItem('sw.mapLanes', e.target.value);
+              }}
+            >
+              <option value="none">泳道：不分</option>
+              <option value="plotline">泳道：按剧情线</option>
+              <option value="character">泳道：按人物</option>
+            </Select>
+          </span>
+        </Tip>
+        {otherBranches.length > 0 && (
+          <Tip content={HELP.map_compare}>
+            <span>
+              <Select
+                aria-label="对比故事线"
+                className="!w-auto !py-0.5 text-xs"
+                value={compareWith}
+                onChange={(e) => setCompareWith(e.target.value)}
+              >
+                <option value="">不对比</option>
+                {otherBranches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    对比：{b.name}
+                  </option>
+                ))}
+              </Select>
+            </span>
+          </Tip>
+        )}
+        <Input
+          className="!w-36 !py-0.5 text-xs"
+          placeholder="🔍 搜索节点"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Select
+          aria-label="按类型筛选"
+          className="!w-auto !py-0.5 text-xs"
+          value={kindFilter}
+          onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)}
+        >
+          <option value="">全部类型</option>
+          <option value="event">只看事件</option>
+          <option value="foreshadow">只看伏笔</option>
+        </Select>
+        {characters.length > 0 && (
+          <Select
+            aria-label="按人物筛选"
+            className="!w-auto !py-0.5 text-xs"
+            value={charFilter}
+            onChange={(e) => setCharFilter(e.target.value)}
+          >
+            <option value="">全部人物</option>
+            {characters.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </header>
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-800 dark:bg-stone-900/40">
+        <Button size="sm" onClick={() => addNodeAt(null)} tip={HELP.map_add}>
+          + 事件
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            act.mutate(async () => {
+              await fetch(`/api/projects/${projectId}/storymap/layout/${view}`, {
+                method: 'DELETE',
+              });
+            })
+          }
+          tip={HELP.map_autolayout}
+        >
+          ⟲ 重新自动排版
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => void rf.fitView({ duration: 300 })}>
+          适应窗口
+        </Button>
+        {unextracted > 0 && (
+          <Button
+            size="sm"
+            disabled={ai.isPending}
+            onClick={() => ai.mutate('extract')}
+            tip={HELP.map_extract}
+          >
+            {ai.isPending && ai.variables === 'extract'
+              ? 'AI 提取中…'
+              : `✨ 从 ${unextracted} 个定稿章节提取事件`}
+          </Button>
+        )}
+        {commentCount > 0 && (
+          <Button
+            size="sm"
+            disabled={ai.isPending}
+            onClick={() => ai.mutate('revise')}
+            tip={HELP.map_revise}
+          >
+            {ai.isPending && ai.variables === 'revise'
+              ? 'AI 修订中…'
+              : `✨ 按批注修订（${commentCount}）`}
+          </Button>
+        )}
+        {proposedCount > 0 && (
+          <span className="flex items-center gap-1 rounded bg-sky-100 px-2 py-0.5 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">
+            {proposedCount} 条 AI 建议
+            <button
+              className="underline"
+              onClick={() => act.mutate(() => post(`/projects/${projectId}/storymap/accept-all`))}
+            >
+              全部加入
+            </button>
+          </span>
+        )}
+        {pendingCount > 0 && (
+          <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+            {pendingCount} 处修改建议待确认（点节点 / 连线查看）
+          </span>
+        )}
+        {compare && (
+          <span className="text-stone-600 dark:text-stone-300">
+            和「{compare.with_branch.name}」相比：
+            <span className="text-emerald-700">新增 {compare.added.length}</span> ·{' '}
+            <span className="text-amber-700">改变 {compare.changed.length}</span> ·{' '}
+            <span className="text-stone-500">删除 {compare.removed.length}</span>
+          </span>
+        )}
+        {notice && (
+          <span className="flex items-center gap-1 text-stone-600 dark:text-stone-300">
+            {notice}
+            <button onClick={() => setNotice('')} aria-label="关闭提示">
+              ✕
+            </button>
+          </span>
+        )}
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        <div
+          className="relative min-w-0 flex-1"
+          onDoubleClick={(e) => {
+            if ((e.target as HTMLElement).closest('.react-flow__node, .react-flow__edge')) return;
+            addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+          }}
+        >
+          <MapActionsContext.Provider value={actions}>
+            <ReactFlow
+              nodes={rfNodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onNodeDragStop={onNodeDragStop}
+              onConnect={onConnect}
+              onNodeClick={(_, n) => n.type === 'event' && setSelection({ kind: 'node', id: n.id })}
+              onEdgeClick={(_, e) => setSelection({ kind: 'edge', id: e.id })}
+              onPaneClick={() => setSelection(null)}
+              onMove={(_, vp) => {
+                const c = vp.zoom < COMPACT_ZOOM;
+                if (c !== compact) setCompact(c);
+              }}
+              zoomOnDoubleClick={false}
+              minZoom={0.15}
+              fitView
+              fitViewOptions={{ maxZoom: 1 }}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background gap={24} />
+              <Controls showInteractive={false} />
+              <MiniMap pannable zoomable nodeStrokeWidth={2} ariaLabel="小地图" />
+            </ReactFlow>
+          </MapActionsContext.Provider>
+          {map && map.nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-x-0 top-24 mx-auto max-w-md rounded-lg border border-dashed border-stone-300 bg-white/90 p-4 text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-900/90 dark:text-stone-300">
+              <p className="mb-2 font-medium">故事图还是空的</p>
+              <ul className="list-disc space-y-1 pl-5 text-xs">
+                <li>章节定稿时，AI 会提取关键事件和伏笔，作为建议出现在这里，你确认后才加入。</li>
+                <li>
+                  也可以点"+ 事件"或在空白处双击，手动添加；从节点右边的圆点拖到另一个节点就能连线。
+                </li>
+                {unextracted > 0 && <li>已经有定稿的章节？点上方"✨ 从定稿章节提取事件"。</li>}
+              </ul>
+            </div>
+          )}
+          {compact && view === 'narrative' && (
+            <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded bg-stone-800/80 px-2 py-0.5 text-xs text-white">
+              已缩小：只显示章节，放大可以看到事件
+            </div>
+          )}
+        </div>
+        {selection && map && (
+          <DetailPanel
+            projectId={projectId}
+            map={map}
+            selection={selection}
+            chapters={chapters}
+            characters={characters}
+            onChanged={refresh}
+            onClose={() => setSelection(null)}
+            onJump={jump}
+            onFork={forkHere}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

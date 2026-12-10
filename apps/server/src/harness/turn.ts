@@ -5,6 +5,7 @@ import type { Repos } from '../repo/index.ts';
 import { cleanProse } from './clean.ts';
 import { agendaInput, applyAgendaBlocks } from './agenda.ts';
 import { assembleContext } from './context.ts';
+import { mapContextFor } from './storymap.ts';
 import { render, type PromptKey } from './prompts.ts';
 import { describeLLMError } from '../llm/errors.ts';
 import { chaptersNeedingSummary, ensureSummary } from './summarize.ts';
@@ -198,6 +199,8 @@ export async function runTurn(
     style: bible.style(projectId),
     summaries: summaryList,
     agenda: agendaInput(agenda, projectId),
+    storyMap:
+      req.mode === 'beats' && chapter ? mapContextFor(repos, projectId, chapter.id) : undefined,
   });
   const snapshotId = conversations.saveSnapshot(ctx.segments, ctx.totalTokens);
 

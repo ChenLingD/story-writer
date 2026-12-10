@@ -131,6 +131,61 @@ export const DEFAULT_PROMPTS = {
 \`\`\`sw:sections
 [{"key": "race", "label": "种族", "hint": "……", "reason": "……"}]
 \`\`\``,
+
+  'map.extract': `[任务:故事图提取]
+你在为小说《{{title}}》维护故事图。故事图记录推动剧情的关键事件、它们之间的因果，以及埋下的伏笔，用来帮作者总览故事、保持前后一致。
+第{{chapter_no}}章《{{chapter_title}}》已经定稿。请从正文中提取：
+- 2–6 个**关键事件**：改变了人物处境、关系、认知或推动冲突的事。不要把每个动作都当成事件。
+- 本章**埋下的伏笔**（kind=foreshadow）：留下了悬念、之后必须交代或回收的线索。
+- 新事件与已有节点之间、新事件彼此之间**有意义的连线**：sequence（同一条剧情线上的先后）、cause（A 导致 B）、foreshadow（已有伏笔在本章被回收时，从伏笔连到回收它的事件）。
+
+字段要求：
+- title 4–12 字；description 一两句话写清发生了什么、带来什么后果。
+- quote：正文中能定位到这个事件的一小段原文，10–30 字，**必须逐字照抄**。
+- story_time：故事内时间（如"十年前""回乡第一晚"），看不出来就留空；story_order：一个数字表示故事内的先后，参考已有节点的 story_order，回忆、倒叙的事件应当比当前时间小。
+- characters：涉及的人物，只用下面人物列表里的名字。
+- importance：1 次要、2 一般、3 关键。
+- plotline：剧情线名称，优先用已有剧情线；必要时起一个简短的新名字（如"林舟线"）。
+- 不要重复已有节点；已有节点用它的编号（如 N3）引用。
+
+已有剧情线：{{plotlines}}
+人物：{{characters}}
+已有节点：
+{{nodes}}
+
+只输出一个结构化块（新节点用 new1、new2… 编号，连线两端可以是新编号或已有编号）：
+\`\`\`sw:storymap
+{"nodes": [{"ref": "new1", "kind": "event", "title": "……", "description": "……", "quote": "……", "story_time": "", "story_order": 10, "characters": ["……"], "importance": 2, "plotline": "主线"}],
+ "edges": [{"from": "N3", "to": "new1", "kind": "cause", "label": "……"}]}
+\`\`\``,
+
+  'map.revise': `[任务:故事图修订]
+你在帮作者修改小说《{{title}}》的故事图。作者在一些节点和连线上留了批注，请逐条理解作者的意思，提出对故事图的修改：
+- 修改已有节点的字段（title / description / story_time / story_order / plotline / importance / characters / kind）；
+- 新增节点或连线、删除连线。
+先想清楚作者真正想要的效果，再决定怎么落到图上：
+- 批注引入了新的事情（新的经历、新的线索、新的人物行动）时，把它建成一个新节点（放在合适的章节和故事内时间），再用连线接到相关节点上，不要只塞进原节点的描述里；
+- 批注是在调整已有事件（时间、动机、性质、轻重）时，修改那个节点，并检查它的连线是否还成立；
+- 只改批注涉及的地方，没被要求的不要动。
+每处修改用 note 一句话说明你是怎么理解批注的。不说教，不评价情节是否合适。
+
+章节：{{chapters}}
+人物：{{characters}}
+全部节点：
+{{nodes}}
+全部连线：
+{{edges}}
+
+作者的批注：
+{{comments}}
+
+只输出一个结构化块：
+\`\`\`sw:storymap
+{"updates": [{"id": "N3", "description": "……", "note": "……"}],
+ "nodes": [{"ref": "new1", "kind": "event", "title": "……", "description": "……", "chapter_no": 2, "story_time": "……", "story_order": 3, "plotline": "主线", "note": "……"}],
+ "edges": [{"from": "N3", "to": "new1", "kind": "cause", "label": "", "note": "……"}],
+ "remove_edges": [{"id": "E2", "note": "……"}]}
+\`\`\``,
 } as const;
 
 export const POLISH_INSTRUCTIONS = {

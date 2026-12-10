@@ -94,7 +94,63 @@ function mockPortrait(system: string): string | null {
   return null;
 }
 
+function mockStoryMap(system: string): string | null {
+  const block = (v: object) => ['```sw:storymap', JSON.stringify(v, null, 2), '```'].join('\n');
+  if (system.includes('[任务:故事图提取]')) {
+    const text = system.split(/章正文：\n/)[1] ?? '';
+    const quote = text.replace(/\s+/g, '').slice(0, 10);
+    const who = /^人物：([^、\n（]+)/m.exec(system)?.[1];
+    const has = /^N1 /m.test(system);
+    return block({
+      nodes: [
+        {
+          ref: 'new1',
+          kind: 'event',
+          title: '雨夜回到旧宅',
+          description: '林夏冒雨回到十年没回的旧宅。',
+          quote,
+          story_time: '回乡第一晚',
+          story_order: 10,
+          characters: who ? [who] : [],
+          importance: 3,
+          plotline: '主线',
+        },
+        {
+          ref: 'new2',
+          kind: 'foreshadow',
+          title: '阁楼的响动',
+          description: '阁楼传来响动，来源不明。',
+          quote: '',
+          story_order: 11,
+          importance: 2,
+          plotline: '主线',
+        },
+      ],
+      edges: [
+        { from: 'new1', to: 'new2', kind: 'sequence', label: '' },
+        ...(has ? [{ from: 'N1', to: 'new1', kind: 'cause', label: '' }] : []),
+      ],
+    });
+  }
+  if (system.includes('[任务:故事图修订]')) {
+    const ref = /作者的批注：\n(N\d+)/.exec(system)?.[1] ?? 'N1';
+    return block({
+      updates: [
+        {
+          id: ref,
+          description: '按批注改过的描述。',
+          story_time: '十年前',
+          note: '我理解作者想把它挪到十年前。',
+        },
+      ],
+    });
+  }
+  return null;
+}
+
 function mockReply(system: string, user: string): string {
+  const map = mockStoryMap(system);
+  if (map) return map;
   const portrait = mockPortrait(system);
   if (portrait) return portrait;
   if (system.includes('[任务:大纲]')) {

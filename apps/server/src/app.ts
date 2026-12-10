@@ -12,6 +12,8 @@ import {
 import type { AgendaDTO } from '@sw/shared';
 import { applyAgendaBlocks } from './harness/agenda.ts';
 import { registerPortraitRoutes } from './portrait-routes.ts';
+import { registerStoryMapRoutes } from './storymap-routes.ts';
+import { extractChapterEvents } from './harness/storymap.ts';
 import { ensureSummary } from './harness/summarize.ts';
 import { contentHash } from './repo/summaries.ts';
 import type { Db } from './db/index.ts';
@@ -242,9 +244,11 @@ export function createApp(db: Db) {
       name?: string;
       chapter_id?: string | null;
     };
-    const fromConv = conversations.forProject(id, projects.branch(id).id);
+    const fromBranch = projects.branch(id).id;
+    const fromConv = conversations.forProject(id, fromBranch);
     const branchId = projects.forkBranch(id, body);
     conversations.copyActivePath(fromConv, id, branchId);
+    repos.storymap.copyBranch(fromBranch, branchId);
     return c.json(projects.branches(id), 201);
   });
   app.post('/api/projects/:id/branches/:bid/switch', (c) => {
@@ -333,6 +337,7 @@ export function createApp(db: Db) {
     return c.body(null, 204);
   });
   registerPortraitRoutes(app, repos);
+  registerStoryMapRoutes(app, repos);
 
   app.get('/api/projects/:id/style', (c) => {
     projects.get(c.req.param('id'));
@@ -357,10 +362,19 @@ export function createApp(db: Db) {
     proposals.resolveFinalizeFor(projectId, chapterId, 'accepted');
     try {
       const r = await ensureSummary(repos, projectId, chapterId);
+      // 故事图：提取本章事件作为建议（失败不影响定稿）
+      let map: FinalizeResultDTO['map'];
+      try {
+        const m = await extractChapterEvents(repos, projectId, chapterId);
+        map = { nodes: m.nodes, edges: m.edges };
+      } catch (e) {
+        map = { nodes: 0, edges: 0, error: errorMessage(e) };
+      }
       return {
         chapter: projects.chapter(projectId, chapterId),
         summary: r.summary,
         summary_status: r.status,
+        map,
       };
     } catch (e) {
       return {

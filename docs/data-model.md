@@ -92,16 +92,21 @@
 
 **style_guides**：project_id PK, data JSON（`{voice, pov, tense, pacing, banned:[], samples:[]}`）
 
-## 故事图（替代原 timeline_events 表）
-**story_nodes**：id, project_id, branch_id, `origin_id`（fork 时复制前的节点 id，用于分支对比）, kind(`event|chapter|foreshadow|bridge`), title, description, chapter_id, anchor JSON（正文定位）, story_time（文本）, story_time_sort（可排序值，可空）, character_ids JSON, importance INT, plotline, source(`ai|manual`), content_hash, deleted BOOL, updated_at
+## 故事图（替代原 timeline_events 表，迁移 008）
+**story_nodes**：id, project_id, branch_id, `origin_id`（fork 时复制前的节点 id，用于分支对比）, kind(`event|foreshadow`), title, description, chapter_id, anchor JSON `{quote}`（正文定位，提取时校验原文中确实存在）, story_time（文本）, story_time_sort REAL（可空）, character_ids JSON, importance 1–3, plotline, source(`ai|manual`), status(`active|proposed`), pending JSON（按批注修订的修改建议，含 note）, reason, content_hash, created_at, updated_at
 
-**story_edges**：id, branch_id, origin_id, from_node_id, to_node_id, kind(`sequence|cause|foreshadow|conflict`), label, source
+**story_edges**：id, project_id, branch_id, origin_id, from_node_id, to_node_id（节点删除时级联）, kind(`sequence|cause|foreshadow|conflict`), label, source, status(`active|proposed|remove`), reason, created_at
 
-**node_layouts**：branch_id, node_id, view(`narrative|story_time`), x, y, pinned BOOL — 主键 (branch_id, node_id, view)
+**node_layouts**：branch_id, node_id, view(`narrative|story_time`), x, y, pinned — 主键 (branch_id, node_id, view)；没有记录的节点自动排版
 
-> 分支：fork 时把节点和连线复制到新分支（数量通常只有几百，复制成本低），新记录的 origin_id 指向原记录。
-> 对比两条故事线 = 按 origin_id 配对，content_hash 不同即为"改变"，没有配对即为"新增/删除"。
-> story_branches 增加 `fork_point` JSON（从哪一章/哪个节点分叉），用于画分叉位置。
+**map_comments**：id, branch_id, target_kind(`node|edge`), target_id, text, resolved, created_at
+
+**map_extractions**：(branch_id, chapter_id) → content_hash，记录哪一版正文已经提取过
+
+> AI 建议不进通用 proposals 表：新节点/连线以 status=proposed 存在图上，对已有节点的修改放在 pending，删除连线标 status=remove，都由作者在图上确认。
+> 分支：fork 时把节点、连线、位置、批注复制到新分支，新记录的 origin_id 指向原记录（已有 origin 的沿用）。
+> 对比两条故事线 = 按 `origin_id ?? id` 配对，content_hash 不同即为"改变"，没有配对即为"新增/删除"。
+> 分叉位置取 story_branches.fork_point。
 
 **foreshadows**：id, project_id, content, planted_chapter_id, payoff_chapter_id, status(`open|paid|dropped`)
 

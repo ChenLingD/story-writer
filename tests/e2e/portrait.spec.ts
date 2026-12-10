@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { setupMock } from './helpers.ts';
 import { parseStFile } from '../../packages/shared/src/sillytavern.ts';
 
 const shot = (page: Page, name: string) =>
@@ -14,10 +15,7 @@ test('M2.5：人物画像 → 照片 → AI 描述 → 改后接受 → 润色 �
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '⚙ 设置' }).click();
-  await page.getByRole('button', { name: '离线测试（Mock）' }).click();
-  await page.getByRole('button', { name: '保存', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await setupMock(page);
   await page.getByRole('button', { name: '+ 新建项目' }).click();
   await page.getByPlaceholder('例如：雨夜旧宅').fill('画像测试');
   await page.getByRole('button', { name: '创建' }).click();

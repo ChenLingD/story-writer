@@ -84,6 +84,19 @@ export function ChapterView({ projectId }: { projectId: string }) {
               </Select>
             </label>
           </Tip>
+          <Button
+            size="sm"
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const quote = window.getSelection()?.toString().trim().slice(0, 60) ?? '';
+              useUI.getState().setMapFocus({ chapterId: chapter.id, quote });
+              useUI.getState().setView('map');
+            }}
+            tip={HELP.map_locate}
+          >
+            🗺 在故事图中
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)} tip={HELP.history}>
             🕘 历史
           </Button>

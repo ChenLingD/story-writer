@@ -1,4 +1,5 @@
 ﻿import { expect, test, type Page } from '@playwright/test';
+import { openProviderForm } from './helpers.ts';
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `tests/e2e/.results/screens/${name}.png` });
@@ -7,8 +8,7 @@ test('M1：配置模型 → 新建项目 → 构思 → 大纲 → 节拍 → �
   await page.goto('/');
 
   // 1. 配置离线测试模型
-  await page.getByRole('button', { name: '⚙ 设置' }).click();
-  await page.getByRole('button', { name: '离线测试（Mock）' }).click();
+  await openProviderForm(page);
   await page.getByRole('button', { name: '测试连接' }).click();
   await expect(page.getByText(/连接成功/)).toBeVisible();
   await shot(page, '01-settings');

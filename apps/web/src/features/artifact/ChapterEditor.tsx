@@ -5,8 +5,27 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ChapterVersionDTO } from '@sw/shared';
 import { put } from '../../api.ts';
 import { qk } from '../../queries.ts';
+import { useUI } from '../../store.ts';
 
 const SAVE_DELAY_MS = 1500;
+
+/** 在编辑器里找一段原文，返回 ProseMirror 位置（先找全文，找不到再找开头一小段） */
+export function findQuote(editor: Editor, quote: string): { from: number; to: number } | null {
+  const tries = [quote.trim(), quote.split('\n')[0]!.trim(), quote.trim().slice(0, 8)].filter(
+    (q) => q.length >= 2,
+  );
+  for (const q of tries) {
+    let hit: { from: number; to: number } | null = null;
+    editor.state.doc.descendants((node, pos) => {
+      if (hit || !node.isTextblock) return !hit;
+      const i = node.textContent.indexOf(q);
+      if (i >= 0) hit = { from: pos + 1 + i, to: pos + 1 + i + q.length };
+      return false;
+    });
+    if (hit) return hit;
+  }
+  return null;
+}
 
 /** 正文存储格式：段落之间空一行的纯文本 */
 export function textToHtml(text: string): string {
@@ -90,6 +109,21 @@ export function ChapterEditor({
       editor.commands.setContent(textToHtml(loaded.content ?? ''), { emitUpdate: false });
     }
   }, [editor, loaded]);
+
+  // 从故事图"跳到原文"：内容加载好后选中那段并滚动过去
+  const textFocus = useUI((s) => s.textFocus);
+  useEffect(() => {
+    if (!editor || !loaded || !textFocus || textFocus.chapterId !== chapterId) return;
+    const t = setTimeout(() => {
+      useUI.getState().setTextFocus(null);
+      const r = findQuote(editor, textFocus.quote);
+      if (!r) return;
+      editor.chain().focus().setTextSelection(r).run();
+      const dom = editor.view.domAtPos(r.from).node;
+      (dom instanceof Element ? dom : dom.parentElement)?.scrollIntoView({ block: 'center' });
+    }, 30);
+    return () => clearTimeout(t);
+  }, [editor, loaded, textFocus, chapterId]);
 
   // 切换章节或卸载时立即保存
   useEffect(() => {

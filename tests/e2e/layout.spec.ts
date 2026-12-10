@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { setupMock } from './helpers.ts';
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `tests/e2e/.results/screens/${name}.png` });
@@ -7,10 +8,7 @@ const shot = (page: Page, name: string) =>
 test('窗口大小变化时界面自适应', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/');
-  await page.getByRole('button', { name: '⚙ 设置' }).click();
-  await page.getByRole('button', { name: '离线测试（Mock）' }).click();
-  await page.getByRole('button', { name: '保存', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await setupMock(page);
   await page.getByRole('button', { name: '+ 新建项目' }).click();
   await page.getByPlaceholder('例如：雨夜旧宅').fill('布局测试');
   await page.getByRole('button', { name: '创建' }).click();

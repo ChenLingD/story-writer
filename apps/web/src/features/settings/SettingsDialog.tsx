@@ -486,6 +486,8 @@ const PROMPT_LABELS: Record<string, string> = {
   'portrait.polish': '人物画像 · 润色',
   'portrait.split': '人物画像 · 拆分到分段',
   'portrait.template': '人物画像 · 建议分段',
+  'map.extract': '故事图 · 从章节提取事件',
+  'map.revise': '故事图 · 按批注修订',
 };
 
 function PromptsSection() {

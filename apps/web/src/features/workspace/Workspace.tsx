@@ -9,6 +9,7 @@ import { ChatPanel } from '../chat/ChatPanel.tsx';
 import { ArtifactPanel } from '../artifact/ArtifactPanel.tsx';
 import { ContextDrawer } from '../chat/ContextDrawer.tsx';
 import { BranchMenu } from './BranchMenu.tsx';
+import { StoryMapPage } from '../storymap/StoryMapPage.tsx';
 
 /** 小于这个宽度时一次只显示一栏（对话 / 作品切换） */
 const NARROW = 1024;
@@ -39,6 +40,8 @@ export function Workspace({ projectId }: { projectId: string }) {
   const setSettingsOpen = useUI((s) => s.setSettingsOpen);
   const chapterId = useUI((s) => s.chapterId);
   const tab = useUI((s) => s.tab);
+  const view = useUI((s) => s.view);
+  const setView = useUI((s) => s.setView);
   const { data: providers = [] } = useProviders();
   const { data: routes = [] } = useRoutes();
 
@@ -119,6 +122,13 @@ export function Workspace({ projectId }: { projectId: string }) {
     </Tip>
   );
 
+  if (view === 'map')
+    return (
+      <div className="h-full">
+        <StoryMapPage projectId={projectId} />
+      </div>
+    );
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-stone-200 px-3 text-sm dark:border-stone-800">
@@ -161,6 +171,14 @@ export function Workspace({ projectId }: { projectId: string }) {
             ))}
           </div>
         )}
+        <Tip content={HELP.map_open}>
+          <button
+            className="shrink-0 rounded px-2 py-1 text-sm hover:bg-stone-200 dark:hover:bg-stone-800"
+            onClick={() => setView('map')}
+          >
+            🗺 故事图
+          </button>
+        </Tip>
         <span className="ml-auto" />
         <Tip content={HELP.modelBadge}>
           <button

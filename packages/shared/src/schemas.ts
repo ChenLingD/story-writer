@@ -260,3 +260,32 @@ export const polishRequestSchema = z.object({
   instruction: z.string().default(''),
   allow_new_details: z.boolean().default(false),
 });
+
+// ---------- 故事图（M3.5） ----------
+export const storyNodeKindSchema = z.enum(['event', 'foreshadow']);
+export const storyEdgeKindSchema = z.enum(['sequence', 'cause', 'foreshadow', 'conflict']);
+export type StoryEdgeKind = z.output<typeof storyEdgeKindSchema>;
+
+export const storyNodeInputSchema = z.object({
+  kind: storyNodeKindSchema.default('event'),
+  title: z.string().trim().min(1, '请填写事件标题'),
+  description: z.string().default(''),
+  chapter_id: z.string().nullable().default(null),
+  anchor: z.object({ quote: z.string() }).nullable().default(null),
+  story_time: z.string().default(''),
+  story_time_sort: z.number().nullable().default(null),
+  character_ids: z.array(z.string()).default([]),
+  importance: z.number().int().min(1).max(3).default(2),
+  plotline: z.string().default(''),
+});
+export type StoryNodeInput = z.output<typeof storyNodeInputSchema>;
+
+export const storyEdgeInputSchema = z.object({
+  from_node_id: z.string(),
+  to_node_id: z.string(),
+  kind: storyEdgeKindSchema.default('sequence'),
+  label: z.string().default(''),
+});
+
+export const mapViewSchema = z.enum(['narrative', 'story_time']);
+export type MapView = z.output<typeof mapViewSchema>;

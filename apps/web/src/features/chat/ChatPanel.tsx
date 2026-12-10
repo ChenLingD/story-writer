@@ -20,6 +20,9 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: chapters = [] } = useChapters(projectId);
   const streaming = useUI((s) => s.streaming);
   const error = useUI((s) => s.error);
+  const notice = useUI((s) => s.notice);
+  const setNotice = useUI((s) => s.setNotice);
+  const setView = useUI((s) => s.setView);
   const setError = useUI((s) => s.setError);
   const setTab = useUI((s) => s.setTab);
   const setChapter = useUI((s) => s.setChapter);
@@ -104,6 +107,25 @@ export function ChatPanel({ projectId }: { projectId: string }) {
                 <span className="animate-pulse text-sm">▍</span>
               </div>
             )}
+          </div>
+        )}
+        {notice && (
+          <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
+            <span className="flex-1">{notice.text}</span>
+            {notice.action === 'map' && (
+              <button
+                className="shrink-0 underline"
+                onClick={() => {
+                  setNotice(null);
+                  setView('map');
+                }}
+              >
+                去故事图看看
+              </button>
+            )}
+            <button onClick={() => setNotice(null)} aria-label="关闭提示">
+              ✕
+            </button>
           </div>
         )}
         {error && (

@@ -154,6 +154,8 @@ export interface FinalizeResultDTO {
   /** generated=新生成；unchanged=正文没变，沿用；locked=手动摘要不覆盖；empty=没有正文；error=生成失败 */
   summary_status: 'generated' | 'unchanged' | 'locked' | 'empty' | 'error';
   error?: string;
+  /** 故事图：这次定稿提取出的建议（等作者在故事图里确认） */
+  map?: { nodes: number; edges: number; error?: string };
 }
 
 export interface ProposalDTO {
@@ -298,4 +300,82 @@ export interface BranchDTO {
   current: boolean;
   chapter_count: number;
   word_count: number;
+}
+
+// ---------- 故事图（M3.5） ----------
+export interface StoryNodeDTO {
+  id: string;
+  origin_id: string | null;
+  kind: 'event' | 'foreshadow';
+  title: string;
+  description: string;
+  chapter_id: string | null;
+  anchor: { quote: string } | null;
+  story_time: string;
+  story_time_sort: number | null;
+  character_ids: string[];
+  importance: number;
+  plotline: string;
+  source: 'manual' | 'ai';
+  /** proposed：AI 建议，等作者确认 */
+  status: 'active' | 'proposed';
+  /** 按批注修订得到的修改建议 */
+  pending: (Partial<Omit<StoryNodeDTO, 'pending'>> & { note?: string }) | null;
+  reason: string;
+  open_comments: number;
+  updated_at: string;
+}
+
+export interface StoryEdgeDTO {
+  id: string;
+  from_node_id: string;
+  to_node_id: string;
+  kind: 'sequence' | 'cause' | 'foreshadow' | 'conflict';
+  label: string;
+  source: 'manual' | 'ai';
+  /** proposed：AI 建议新增；remove：AI 建议删除 */
+  status: 'active' | 'proposed' | 'remove';
+  reason: string;
+  open_comments: number;
+}
+
+export interface NodePosition {
+  x: number;
+  y: number;
+  pinned: boolean;
+}
+
+export interface StoryMapDTO {
+  branch_id: string;
+  nodes: StoryNodeDTO[];
+  edges: StoryEdgeDTO[];
+  layouts: { narrative: Record<string, NodePosition>; story_time: Record<string, NodePosition> };
+  /** 当前线从哪里分出来 */
+  fork: { parent_name: string; chapter_id: string | null; chapter_title: string } | null;
+  /** 已定稿但还没提取过事件的章节 */
+  unextracted_chapter_ids: string[];
+}
+
+export interface MapCommentDTO {
+  id: string;
+  target_kind: 'node' | 'edge';
+  target_id: string;
+  text: string;
+  resolved: boolean;
+  created_at: string;
+}
+
+export interface MapCompareDTO {
+  with_branch: { id: string; name: string };
+  added: string[];
+  changed: { id: string; before: { title: string; description: string } }[];
+  /** 对方线有、当前线没有的节点 */
+  removed: StoryNodeDTO[];
+}
+
+export interface MapSuggestResultDTO {
+  nodes: number;
+  edges: number;
+  updates: number;
+  model: string;
 }
