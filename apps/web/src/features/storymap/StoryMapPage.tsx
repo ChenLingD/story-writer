@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   Controls,
@@ -30,7 +30,7 @@ import { useUI } from '../../store.ts';
 import { BranchMenu } from '../workspace/BranchMenu.tsx';
 import { DetailPanel, EDGE_KINDS, type Selection } from './DetailPanel.tsx';
 import {
-  COL_W,
+  NODE_W,
   HEADER_H,
   LANE_LABEL_X,
   autoLayout,
@@ -39,6 +39,7 @@ import {
   type MapViewKind,
 } from './layout.ts';
 import { MapActionsContext, nodeTypes, type EventData } from './MapNodes.tsx';
+import { Legend } from './Legend.tsx';
 
 const EDGE_STYLE: Record<string, { stroke: string; strokeWidth: number; dash?: string }> = {
   sequence: { stroke: '#a8a29e', strokeWidth: 1.5 },
@@ -46,7 +47,7 @@ const EDGE_STYLE: Record<string, { stroke: string; strokeWidth: number; dash?: s
   foreshadow: { stroke: '#f59e0b', strokeWidth: 2, dash: '6 4' },
   conflict: { stroke: '#dc2626', strokeWidth: 2.5 },
 };
-const COMPACT_ZOOM = 0.5;
+const COMPACT_ZOOM = 0.35;
 /** 稳定的空数组：默认值每次渲染都新建会让 useMemo 链反复失效 */
 const NONE: never[] = [];
 
@@ -114,10 +115,15 @@ function MapInner({ projectId }: { projectId: string }) {
   );
   const layout = useMemo(
     () =>
-      autoLayout(allNodes, chapters, view, lanes, (k) =>
-        lanes === 'character' ? (charName.get(k) ?? '无人物') : k || '未分剧情线',
+      autoLayout(
+        allNodes,
+        chapters,
+        view,
+        lanes,
+        (k) => (lanes === 'character' ? (charName.get(k) ?? '无人物') : k || '未分剧情线'),
+        map?.edges ?? NONE,
       ),
-    [allNodes, chapters, view, lanes, charName],
+    [allNodes, chapters, view, lanes, charName, map],
   );
   const saved = useMemo(() => map?.layouts[view] ?? {}, [map, view]);
 
@@ -140,7 +146,8 @@ function MapInner({ projectId }: { projectId: string }) {
     const added = new Set(compare?.added ?? []);
     const changed = new Map((compare?.changed ?? []).map((c) => [c.id, c.before]));
     const out: Node[] = [];
-    const width = Math.max(layout.columns.length, 1) * COL_W + 200;
+    const last = layout.columns.at(-1);
+    const width = (last ? last.x + last.width : allNodes.length * (NODE_W + 40)) + 200;
     for (const lane of layout.lanes)
       out.push({
         id: `lane-${lane.key}`,
@@ -158,7 +165,13 @@ function MapInner({ projectId }: { projectId: string }) {
         id: `chapter-${col.chapterId ?? 'none'}`,
         type: 'chapter',
         position: { x: col.x, y: 0 },
-        data: { label: col.label, count: inCol.length, titles: inCol.map((n) => n.title), compact },
+        data: {
+          label: col.label,
+          count: inCol.length,
+          titles: inCol.map((n) => n.title),
+          compact,
+          width: col.width,
+        },
         draggable: false,
         selectable: false,
         // 章节列不能拖；加 nopan 让按住它拖动时也不会带着整张图移动
@@ -166,12 +179,12 @@ function MapInner({ projectId }: { projectId: string }) {
       });
     }
     if (map.fork && view === 'narrative') {
-      const i = chapters.findIndex((c) => c.id === map.fork!.chapter_id);
-      if (i >= 0)
+      const col = layout.columns.find((c) => c.chapterId === map.fork!.chapter_id);
+      if (col)
         out.push({
           id: 'fork-marker',
           type: 'fork',
-          position: { x: i * COL_W - 34, y: -26 },
+          position: { x: col.x - 34, y: -26 },
           data: { label: `从「${map.fork.parent_name}」分出`, height: layout.height + 30 },
           draggable: false,
           selectable: false,
@@ -249,6 +262,12 @@ function MapInner({ projectId }: { projectId: string }) {
 
   const edges = useMemo((): Edge[] => {
     if (!map) return [];
+    const at = (id: string) => map.layouts[view][id] ?? layout.pos.get(id);
+    const below = (a: string, b: string) => {
+      const pa = at(a),
+        pb = at(b);
+      return !!pa && !!pb && pb.y - pa.y > 60 && Math.abs(pb.x - pa.x) < NODE_W;
+    };
     return map.edges.map((e) => {
       const st = EDGE_STYLE[e.kind] ?? EDGE_STYLE.sequence!;
       const pending = e.status !== 'active';
@@ -260,6 +279,10 @@ function MapInner({ projectId }: { projectId: string }) {
         type: 'smoothstep',
         source: e.from_node_id,
         target: e.to_node_id,
+        // 目标在源的下方（伏笔行）且几乎正对着：从底部连到顶部
+        ...(below(e.from_node_id, e.to_node_id)
+          ? { sourceHandle: 'bottom', targetHandle: 'top' }
+          : {}),
         label:
           e.status === 'proposed'
             ? `建议：${EDGE_KINDS[e.kind]}${e.label ? ` · ${e.label}` : ''}`
@@ -278,7 +301,31 @@ function MapInner({ projectId }: { projectId: string }) {
         labelBgStyle: { fillOpacity: 0.85 },
       };
     });
-  }, [map, selection, compact, view]);
+  }, [map, selection, compact, view, layout]);
+
+  /** 适应窗口：只框住事件卡片（章节很多时框住全部会缩得太小，看不清卡片） */
+  const fitEvents = (duration: number) => {
+    const ids = (map?.nodes ?? []).map((n) => ({ id: n.id }));
+    void rf.fitView({
+      duration,
+      maxZoom: 1,
+      minZoom: COMPACT_ZOOM + 0.1,
+      padding: 0.15,
+      ...(ids.length ? { nodes: ids } : {}),
+    });
+  };
+
+  // 打开故事图 / 切换故事线后，等卡片量好尺寸再框住事件
+  const fitted = useRef('');
+  useEffect(() => {
+    const key = `${map?.branch_id}:${view}`;
+    if (!map || fitted.current === key) return;
+    const t = setTimeout(() => {
+      fitted.current = key;
+      fitEvents(0);
+    }, 80);
+    return () => clearTimeout(t);
+  });
 
   // ---------- 动作 ----------
   const act = useMutation({
@@ -336,7 +383,7 @@ function MapInner({ projectId }: { projectId: string }) {
   };
   const addNodeAt = (pos: { x: number; y: number } | null) =>
     act.mutate(async () => {
-      const chapterId = pos && view === 'narrative' ? chapterAtX(pos.x, chapters) : null;
+      const chapterId = pos && view === 'narrative' ? chapterAtX(pos.x, layout.columns) : null;
       const n = await post<StoryNodeDTO>(`/projects/${projectId}/storymap/nodes`, {
         title: '新事件',
         chapter_id: chapterId,
@@ -530,13 +577,14 @@ function MapInner({ projectId }: { projectId: string }) {
               await fetch(`/api/projects/${projectId}/storymap/layout/${view}`, {
                 method: 'DELETE',
               });
+              setTimeout(() => fitEvents(300), 150);
             })
           }
           tip={HELP.map_autolayout}
         >
-          ⟲ 重新自动排版
+          🧹 自动整理
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => void rf.fitView({ duration: 300 })}>
+        <Button size="sm" variant="ghost" onClick={() => fitEvents(300)}>
           适应窗口
         </Button>
         {unextracted > 0 && (
@@ -622,13 +670,12 @@ function MapInner({ projectId }: { projectId: string }) {
               }}
               zoomOnDoubleClick={false}
               minZoom={0.15}
-              fitView
-              fitViewOptions={{ maxZoom: 1 }}
               proOptions={{ hideAttribution: true }}
             >
               <Background gap={24} />
               <Controls showInteractive={false} />
               <MiniMap pannable zoomable nodeStrokeWidth={2} ariaLabel="小地图" />
+              <Legend comparing={!!compare} />
             </ReactFlow>
           </MapActionsContext.Provider>
           {map && map.nodes.length === 0 && (

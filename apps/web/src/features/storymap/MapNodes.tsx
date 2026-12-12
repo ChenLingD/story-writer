@@ -107,18 +107,39 @@ export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
         </div>
       )}
       <Handle type="source" position={Position.Right} className="!h-2.5 !w-2.5 !bg-stone-400" />
+      {/* 上下两个隐藏的连接点：事件 → 正下方的伏笔时走竖线 */}
+      <Handle
+        id="bottom"
+        type="source"
+        position={Position.Bottom}
+        className="!opacity-0"
+        isConnectable={false}
+      />
+      <Handle
+        id="top"
+        type="target"
+        position={Position.Top}
+        className="!opacity-0"
+        isConnectable={false}
+      />
     </div>
   );
 }
 
-export type ChapterData = { label: string; count: number; titles: string[]; compact: boolean };
+export type ChapterData = {
+  label: string;
+  count: number;
+  titles: string[];
+  compact: boolean;
+  width: number;
+};
 export type ChapterNodeType = Node<ChapterData, 'chapter'>;
 
 /** 章节块：平时是列标题；缩小后变成概览卡片 */
 export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
   return (
     <div
-      style={{ width: NODE_W }}
+      style={{ width: data.width }}
       title="章节标题块：位置跟着章节顺序，不能拖动。拖动事件卡片可以调整位置，拖动空白处移动整张图。"
       className={cx(
         'cursor-default rounded-lg border border-stone-300 bg-stone-100 px-3 py-2 dark:border-stone-700 dark:bg-stone-800',
