@@ -9,6 +9,7 @@ export const SW_BLOCK_KINDS = [
   'sections',
   'tracker',
   'storymap',
+  'characters',
 ] as const;
 export type SwBlockKind = (typeof SW_BLOCK_KINDS)[number];
 

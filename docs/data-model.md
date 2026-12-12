@@ -71,24 +71,31 @@
 **character_aliases**：id, entry_id, alias, kind(`name|nickname|title|other`)
 > 同时参与关键词匹配（与 bible_entries.keys 合并）。
 
-**tag_dimensions**：id, project_id, name（如"种族"）, values JSON（`[{value, color}]`）, origin(`world|user`), linked_section_key（可选，关联画像分段）, order_index
+**tag_dimensions**：id, project_id, name（如"种族"）, values JSON（`[{value, color}]`）, origin(`world|user`), linked_section_key（可选，关联画像分段）, order_index, status(`active|proposed`), reason
 
-**character_tags**：id, entry_id, dimension_id（自由标签为空）, value, source(`ai|manual`)
+**character_tags**：id, project_id, entry_id, dimension_id（自由标签为空）, value, source(`ai|manual`), status(`active|proposed`), reason
+> 每个维度每人只有一个生效取值；AI 建议的取值在接受时替换旧值。
 
-**character_relations**：id, project_id, branch_id, origin_id, from_entry_id, to_entry_id, type(`family|lover|mentor|friend|ally|enemy|superior|custom`), label, directed BOOL, since_chapter_id, until_chapter_id（为空表示持续）, note, source
-> 关系变化 = 结束旧记录（until_chapter_id）并新建一条记录。
+**character_relations**：id, project_id, branch_id, origin_id, from_entry_id, to_entry_id, type(`family|lover|mentor|friend|ally|enemy|superior|custom`), label, directed BOOL, since_chapter_id, until_chapter_id（为空表示持续）, note, source, status(`active|proposed`), replaces_id, reason, batch_id
+> 关系变化 = 结束旧记录（until_chapter_id）并新建一条记录。AI 建议的变化带 replaces_id，接受时旧关系在新关系开始的那一章结束；只有 until 的建议表示"关系结束"。
 
-**state_field_templates**：id, project_id, key, label, hint, origin(`default|world|user`), order_index
+**state_field_templates**：id, project_id, key, label, hint, origin(`default|world|user`), order_index, status — 默认字段：所在位置、生死/健康、情绪状态、持有的重要物品、已知的秘密、所属阵营
 
-**character_events**：id, project_id, branch_id, entry_id, chapter_id, story_node_id（可空，关联故事图）, content, importance INT, anchor JSON, source(`ai|manual`), update_batch_id, created_at
+**character_events**：id, project_id, branch_id, entry_id, chapter_id, story_node_id（可空，关联故事图）, content, importance INT, anchor JSON, source(`ai|manual`), status, origin_id, batch_id, created_at
 
-**character_states**：id, project_id, branch_id, entry_id, field_key, value, chapter_id（从哪章起生效）, source, update_batch_id, created_at
+**character_states**：id, project_id, branch_id, entry_id, field_key, value, chapter_id（从哪章起生效）, source, status, origin_id, batch_id, created_at
 > 某人第 N 章的状态 = 每个 field_key 取 chapter 顺序 ≤ N 的最新一条。
 
 **character_appearances**：branch_id, entry_id, chapter_id, mention_count — 主键 (branch_id, entry_id, chapter_id)
 
-**update_batches**：id, project_id, branch_id, chapter_id, kind(`chapter_final`), summary JSON（更新了哪些人物/多少条）, undone BOOL, created_at
-> 每次自动跟踪产生一个批次，支持一键查看和撤销整批。
+**update_batches**：id, project_id, branch_id, chapter_id, kind(`chapter_final`), content_hash, summary JSON（更新了哪些人物/多少条、发现的矛盾）, undone BOOL, created_at
+> 每次自动跟踪产生一个批次，支持一键查看和撤销整批（删除这批的经历、状态和未处理的建议）。
+
+**character_suggestions**：id, project_id, branch_id, kind(`new|merge`), payload JSON, reason, status(`pending|accepted|rejected`), batch_id, created_at
+> 新人物（接受后建设定集条目，可先改名字和简介）与疑似重复人物的合并建议。
+
+**projects.character_settings**：JSON `{events_need_confirm, states_need_confirm}`（迁移 009）
+> 关系、经历、状态、出场、批次随故事线复制；维度、标签、别名全项目共享。
 
 **style_guides**：project_id PK, data JSON（`{voice, pov, tense, pacing, banned:[], samples:[]}`）
 

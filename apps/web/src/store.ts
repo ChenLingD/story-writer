@@ -23,18 +23,22 @@ interface UIState {
   contextMessageId: string | null;
   streaming: StreamingState | null;
   error: string | null;
-  /** 写作页 / 故事图页 */
-  view: 'write' | 'map';
+  /** 写作页 / 故事图页 / 人物页 */
+  view: View;
+  /** 人物页打开时选中的人物 */
+  characterId: string | null;
   /** 跳到正文某段（故事图 → 正文） */
   textFocus: { chapterId: string; quote: string } | null;
   /** 在故事图中定位（正文 → 故事图） */
   mapFocus: { chapterId: string; quote: string } | null;
   /** 非错误的提示（例如定稿后故事图有新建议） */
-  notice: { text: string; action?: 'map' } | null;
-  setView: (v: 'write' | 'map') => void;
+  notice: Notice | null;
+  setView: (v: View) => void;
+  /** 打开人物页并选中某人（null = 只打开人物页） */
+  openCharacter: (id: string | null) => void;
   setTextFocus: (f: { chapterId: string; quote: string } | null) => void;
   setMapFocus: (f: { chapterId: string; quote: string } | null) => void;
-  setNotice: (n: { text: string; action?: 'map' } | null) => void;
+  setNotice: (n: Notice | null) => void;
   setProject: (id: string | null) => void;
   setChapter: (id: string | null) => void;
   setTab: (t: ArtifactTab) => void;
@@ -46,6 +50,10 @@ interface UIState {
   ) => void;
   setError: (e: string | null) => void;
 }
+
+export type View = 'write' | 'map' | 'characters';
+/** 提示条；actions 是提示里可以直接跳过去的页面 */
+export type Notice = { text: string; actions?: ('map' | 'characters')[] };
 
 const savedProject = localStorage.getItem('sw.projectId');
 
@@ -59,17 +67,26 @@ export const useUI = create<UIState>((set) => ({
   streaming: null,
   error: null,
   view: 'write',
+  characterId: null,
   textFocus: null,
   mapFocus: null,
   notice: null,
   setView: (view) => set({ view }),
+  openCharacter: (characterId) => set({ view: 'characters', characterId }),
   setTextFocus: (textFocus) => set({ textFocus }),
   setMapFocus: (mapFocus) => set({ mapFocus }),
   setNotice: (notice) => set({ notice }),
   setProject: (id) => {
     if (id) localStorage.setItem('sw.projectId', id);
     else localStorage.removeItem('sw.projectId');
-    set({ projectId: id, chapterId: null, tab: 'text', bibleEntryId: null, view: 'write' });
+    set({
+      projectId: id,
+      chapterId: null,
+      tab: 'text',
+      bibleEntryId: null,
+      view: 'write',
+      characterId: null,
+    });
   },
   setChapter: (id) => set({ chapterId: id }),
   setTab: (tab) => set({ tab }),

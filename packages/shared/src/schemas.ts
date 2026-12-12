@@ -289,3 +289,53 @@ export const storyEdgeInputSchema = z.object({
 
 export const mapViewSchema = z.enum(['narrative', 'story_time']);
 export type MapView = z.output<typeof mapViewSchema>;
+
+// ---------- 人物管理（FR-19） ----------
+export const relationTypeSchema = z
+  .enum(['family', 'lover', 'mentor', 'friend', 'ally', 'enemy', 'superior', 'custom'])
+  .catch('custom');
+
+export const relationInputSchema = z.object({
+  from_entry_id: z.string().min(1),
+  to_entry_id: z.string().min(1),
+  type: relationTypeSchema.default('custom'),
+  label: z.string().default(''),
+  directed: z.boolean().default(false),
+  since_chapter_id: z.string().nullable().default(null),
+  until_chapter_id: z.string().nullable().default(null),
+  note: z.string().default(''),
+});
+
+export const relationPatchSchema = z
+  .object({
+    type: relationTypeSchema,
+    label: z.string(),
+    directed: z.boolean(),
+    since_chapter_id: z.string().nullable(),
+    until_chapter_id: z.string().nullable(),
+    note: z.string(),
+  })
+  .partial();
+
+export const dimensionInputSchema = z.object({
+  name: z.string().trim().min(1, '请填写维度名称'),
+  values: z
+    .array(z.object({ value: z.string().trim().min(1), color: z.string().default('') }))
+    .default([]),
+  linked_section_key: z.string().nullable().default(null),
+});
+
+export const characterEventInputSchema = z.object({
+  entry_id: z.string().min(1),
+  chapter_id: z.string().min(1),
+  content: z.string().trim().min(1, '请填写事件内容'),
+  importance: z.number().int().min(1).max(3).default(2),
+  story_node_id: z.string().nullable().default(null),
+});
+
+export const characterStateInputSchema = z.object({
+  entry_id: z.string().min(1),
+  field_key: z.string().min(1),
+  value: z.string().default(''),
+  chapter_id: z.string().nullable().default(null),
+});

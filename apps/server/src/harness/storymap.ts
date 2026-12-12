@@ -1,50 +1,12 @@
-import type { BibleEntryDTO, MapSuggestResultDTO, StoryNodeDTO } from '@sw/shared';
-import { splitSwBlocks } from '@sw/shared';
+import type { MapSuggestResultDTO, StoryNodeDTO } from '@sw/shared';
 import { HttpError } from '../db/util.ts';
 import type { Repos } from '../repo/index.ts';
 import { contentHash } from '../repo/summaries.ts';
 import { render } from './prompts.ts';
+import { anchorOf, callModel, characterIndex, isObj, num, str } from './extract-util.ts';
 
 const KINDS = new Set(['sequence', 'cause', 'foreshadow', 'conflict']);
 const CHAPTER_TEXT_MAX = 30_000;
-
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-
-async function callModel(
-  repos: Repos,
-  system: string,
-  signal?: AbortSignal,
-): Promise<{ value: Obj; model: string }> {
-  const route = repos.providers.resolve('extract');
-  let out = '';
-  const gen = route.client.stream(
-    [
-      { role: 'system', content: system },
-      { role: 'user', content: '请按要求输出 sw:storymap。' },
-    ],
-    {
-      model: route.model,
-      temperature: route.params.temperature,
-      max_tokens: route.params.max_tokens,
-      signal,
-    },
-  );
-  for (;;) {
-    const r = await gen.next();
-    if (r.done) break;
-    out += r.value;
-  }
-  const block = splitSwBlocks(out).blocks.find((b) => b.kind === 'storymap');
-  if (!block || !isObj(block.value))
-    throw new HttpError(
-      502,
-      `模型没有按格式返回故事图内容${block?.error ? `：${block.error}` : ''}`,
-    );
-  return { value: block.value, model: route.model };
-}
 
 /** 节点编号：按章节顺序排，N1、N2…；返回编号表和给模型看的列表 */
 function numberNodes(repos: Repos, projectId: string, nodes: StoryNodeDTO[]) {
@@ -74,40 +36,6 @@ function numberNodes(repos: Repos, projectId: string, nodes: StoryNodeDTO[]) {
     return `${refOf.get(n.id)} [${no ? `第${no}章` : '未定章节'}] ${n.title}${meta ? `（${meta}）` : ''} —— ${n.description}`;
   });
   return { refOf, idOf, text: lines.join('\n') || '（暂无）', chNo, chapters };
-}
-
-function characterIndex(entries: BibleEntryDTO[]) {
-  const chars = entries.filter((e) => e.type === 'character' && e.enabled);
-  const byName = new Map<string, string>();
-  for (const c of chars) {
-    byName.set(c.name, c.id);
-    for (const k of c.keys) if (!k.startsWith('/')) byName.set(k, c.id);
-  }
-  return {
-    names: chars.map((c) => c.name).join('、') || '（设定集里还没有人物）',
-    ids: (names: unknown) =>
-      Array.isArray(names)
-        ? [...new Set(names.map((n) => byName.get(str(n))).filter((x): x is string => !!x))]
-        : [],
-    nameOf: new Map(chars.map((c) => [c.id, c.name])),
-  };
-}
-
-/** 引文必须能在正文里找到，否则不保存定位 */
-function anchorOf(quote: unknown, text: string): { quote: string } | null {
-  const q = str(quote).replace(/^["“「]|["”」]$/g, '');
-  if (q.length < 4) return null;
-  if (text.includes(q)) return { quote: q };
-  const head = q.slice(0, 12);
-  if (text.includes(head)) return { quote: head };
-  // 模型常把标点、引号改掉：去掉标点后逐段找一小截能在原文里对上的
-  const parts = q.split(/[\s，。！？、；：“”‘’"'「」…—,.!?;:]+/).filter((x) => x.length >= 6);
-  for (const part of parts) if (text.includes(part)) return { quote: part };
-  for (let i = 0; i + 8 <= q.length; i += 4) {
-    const w = q.slice(i, i + 8);
-    if (text.includes(w)) return { quote: w };
-  }
-  return null;
 }
 
 /**

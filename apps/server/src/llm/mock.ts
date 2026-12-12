@@ -148,7 +148,87 @@ function mockStoryMap(system: string): string | null {
   return null;
 }
 
+function mockCharacters(system: string): string | null {
+  const block = (v: object) => ['```sw:characters', JSON.stringify(v, null, 2), '```'].join('\n');
+  // 只取"人物"列表里的名字（提示词里其他行也以"- "开头）
+  const list = (system.split(/\n人物[^\n]*：\n/)[1] ?? '').split(/\n(?!- )/)[0] ?? '';
+  const names = [...list.matchAll(/^- ([^（：\n]+)/gm)].map((m) => m[1]!.trim());
+  if (system.includes('[任务:人物跟踪]')) {
+    const [a, b] = names;
+    const text = system.split(/章正文：\n/)[1] ?? '';
+    const dead = a && new RegExp(`^- ${a}.*=死亡`, 'm').test(system);
+    return block({
+      present: names.filter((n) => text.includes(n)),
+      events: a
+        ? [
+            {
+              character: a,
+              content: `${a}回到旧宅，发现有人来过。`,
+              importance: 3,
+              quote: text.replace(/\s+/g, '').slice(0, 10),
+            },
+          ]
+        : [],
+      states: a
+        ? [
+            { character: a, field: 'location', value: '旧宅阁楼' },
+            { character: a, field: 'health', value: dead ? '死亡' : '轻伤' },
+          ]
+        : [],
+      relations:
+        a && b
+          ? [
+              {
+                from: a,
+                to: b,
+                type: 'family',
+                label: '兄妹',
+                directed: false,
+                change: 'new',
+                replaces: null,
+                note: '本章交代',
+              },
+            ]
+          : [],
+      new_characters:
+        text.includes('周婶') && !names.includes('周婶')
+          ? [{ name: '周婶', description: '隔壁邻居，告诉林夏哥哥的消息', aliases: ['周阿姨'] }]
+          : [],
+      conflicts: dead
+        ? [{ character: a, issue: `${a}在前文已经死亡，但本章仍在行动`, quote: '' }]
+        : [],
+    });
+  }
+  if (system.includes('[任务:人物分类]')) {
+    const hero = names.includes('林夏') ? '林夏' : names[0];
+    return block({
+      dimensions: [
+        {
+          name: '阵营',
+          values: ['林家', '外人'],
+          reason: '故事围绕林家旧宅展开，谁是林家人决定了谁知道秘密',
+        },
+      ],
+      tags: names.map((n) => ({
+        character: n,
+        dimension: '阵营',
+        value: n.startsWith('林') ? '林家' : '外人',
+      })),
+      free_tags: hero ? [{ character: hero, tag: '主角' }] : [],
+      aliases: hero ? [{ character: hero, alias: '夏夏', kind: 'nickname' }] : [],
+      state_fields: [{ key: 'clue', label: '掌握的线索', hint: '关于哥哥失踪知道了什么' }],
+      duplicates:
+        names.includes('林远') && names.includes('哥哥')
+          ? [{ names: ['林远', '哥哥'], reason: '“哥哥”就是林远' }]
+          : [],
+    });
+  }
+  return null;
+}
+
 function mockReply(system: string, user: string): string {
+  const chars = mockCharacters(system);
+  if (chars) return chars;
   const map = mockStoryMap(system);
   if (map) return map;
   const portrait = mockPortrait(system);

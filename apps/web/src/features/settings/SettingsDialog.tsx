@@ -488,6 +488,8 @@ const PROMPT_LABELS: Record<string, string> = {
   'portrait.template': '人物画像 · 建议分段',
   'map.extract': '故事图 · 从章节提取事件',
   'map.revise': '故事图 · 按批注修订',
+  'characters.track': '人物 · 定稿后跟踪经历和状态',
+  'characters.classify': '人物 · 分类建议',
 };
 
 function PromptsSection() {

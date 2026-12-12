@@ -10,6 +10,7 @@ import { ArtifactPanel } from '../artifact/ArtifactPanel.tsx';
 import { ContextDrawer } from '../chat/ContextDrawer.tsx';
 import { BranchMenu } from './BranchMenu.tsx';
 import { StoryMapPage } from '../storymap/StoryMapPage.tsx';
+import { CharactersPage } from '../characters/CharactersPage.tsx';
 
 /** 小于这个宽度时一次只显示一栏（对话 / 作品切换） */
 const NARROW = 1024;
@@ -128,6 +129,12 @@ export function Workspace({ projectId }: { projectId: string }) {
         <StoryMapPage projectId={projectId} />
       </div>
     );
+  if (view === 'characters')
+    return (
+      <div className="h-full">
+        <CharactersPage projectId={projectId} />
+      </div>
+    );
 
   return (
     <div className="flex h-full flex-col">
@@ -177,6 +184,14 @@ export function Workspace({ projectId }: { projectId: string }) {
             onClick={() => setView('map')}
           >
             🗺 故事图
+          </button>
+        </Tip>
+        <Tip content={HELP.ch_open}>
+          <button
+            className="shrink-0 rounded px-2 py-1 text-sm hover:bg-stone-200 dark:hover:bg-stone-800"
+            onClick={() => setView('characters')}
+          >
+            👥 人物
           </button>
         </Tip>
         <span className="ml-auto" />

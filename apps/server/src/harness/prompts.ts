@@ -159,6 +159,63 @@ export const DEFAULT_PROMPTS = {
  "edges": [{"from": "N3", "to": "new1", "kind": "cause", "label": "……"}]}
 \`\`\``,
 
+  'characters.track': `[任务:人物跟踪]
+你在为小说《{{title}}》维护人物档案，帮作者记住每个人物经历了什么、现在处于什么状态、和谁是什么关系，避免后文写出矛盾。
+第{{chapter_no}}章《{{chapter_title}}》已经定稿。请读正文，记录这一章里人物身上**真正发生的变化**：
+- present：本章出场（在场景里出现、说话、行动）或被实质性提到（别人谈论他 / 她的事）的人物名字。
+- events：对这个人物重要的经历或行为（改变了处境、关系、认知、立场的事），每人 0–3 条，一句话写清楚。不记录无关紧要的动作。
+- states：这一章结束时状态**发生了变化**的字段（只写变了的，没变的不写）。字段只能用下面的状态字段 key；值是简短具体的状态（不超过 20 字），例如 location 写"部门六楼档案室"而不是"公司"，mood 写"松了口气，有点期待"而不是复述情节。
+- relations：这一章里**新出现或发生变化**的人物关系。change 取 new（新关系）、change（关系性质变了，如挚友→敌对，用 replaces 指向旧关系编号）、end（关系结束，用 replaces 指向旧关系编号）。type 取 family / lover / mentor / friend / ally / enemy / superior / custom；label 用两三个字说清具体关系（如"带教""表妹""暗恋"）；单向关系（暗恋、效忠、上下级）directed=true，from 是发出方或上级。
+- new_characters：正文里有名有姓、或有明确身份且后面可能再出现、但不在人物列表里的人物。一闪而过的路人不要。
+- conflicts：这一章和人物已有状态或经历**矛盾**的地方，例如已经死亡的人物说话或行动、人物出现在不可能的位置、和已知关系不符。没有就给空数组。
+
+要求：
+- 人物只能用人物列表里的名字（或其别名）指代；quote 是正文中逐字照抄的 10–30 字。
+- 只记录正文里写到的，不要推测。
+
+状态字段：{{fields}}
+人物（截至上一章的状态）：
+{{characters}}
+已有关系：
+{{relations}}
+
+只输出一个结构化块：
+\`\`\`sw:characters
+{"present": ["……"],
+ "events": [{"character": "……", "content": "……", "importance": 2, "quote": "……"}],
+ "states": [{"character": "……", "field": "location", "value": "……"}],
+ "relations": [{"from": "……", "to": "……", "type": "superior", "label": "带教", "directed": true, "change": "new", "replaces": null, "note": "……"}],
+ "new_characters": [{"name": "……", "description": "一句话：身份和在本章做了什么", "aliases": []}],
+ "conflicts": [{"character": "……", "issue": "……", "quote": "……"}]}
+\`\`\``,
+
+  'characters.classify': `[任务:人物分类]
+你在帮作者整理小说《{{title}}》的人物。请先读懂这个故事的世界观，再提出适合**这个世界**的人物分类方式，帮作者把人物分门别类、看清楚。
+请给出：
+- dimensions：2–4 个分类维度及取值。维度要来自这个世界本身最重要的区分（如奇幻世界的"种族""阵营"、修仙世界的"门派""境界"、职场故事的"所属机构""立场"），不要用"性别""年龄"这类放之四海皆准的维度，除非它在这个故事里特别重要。维度是人物**相对固定**的归属；会随剧情逐章变化的（生死、协议是否执行、境界）放进 state_fields，不要做成维度。每个维度 2–8 个取值。reason 一句话说明为什么这个维度对这个故事重要。
+- tags：按维度给每个人物打标签，value 必须原样照抄该维度的**一个**取值，不要用"/"组合多个（看不出来的就不打）；free_tags：不属于维度的自由标签，如"主角团""反派""已退场"，每人 0–2 个。
+- aliases：从设定里能看出来的别名、昵称、称号（kind 取 nickname / title / name）。
+- state_fields：除了已有状态字段外，这个世界特有、值得逐章跟踪的人物状态（如"境界""法力""通缉等级"），0–3 个；没有就给空数组。
+- duplicates：看起来是同一个人的两个条目（如一个写本名、一个写称号），给出两个名字和理由。
+
+已有维度：{{dimensions}}
+已有状态字段：{{fields}}
+故事简介：{{premise}}
+世界设定：
+{{world}}
+人物：
+{{characters}}
+
+只输出一个结构化块：
+\`\`\`sw:characters
+{"dimensions": [{"name": "……", "values": ["……", "……"], "reason": "……"}],
+ "tags": [{"character": "……", "dimension": "……", "value": "……"}],
+ "free_tags": [{"character": "……", "tag": "……"}],
+ "aliases": [{"character": "……", "alias": "……", "kind": "nickname"}],
+ "state_fields": [{"key": "realm", "label": "境界", "hint": "……"}],
+ "duplicates": [{"names": ["……", "……"], "reason": "……"}]}
+\`\`\``,
+
   'map.revise': `[任务:故事图修订]
 你在帮作者修改小说《{{title}}》的故事图。作者在一些节点和连线上留了批注，请逐条理解作者的意思，提出对故事图的修改：
 - 修改已有节点的字段（title / description / story_time / story_order / plotline / importance / characters / kind）；

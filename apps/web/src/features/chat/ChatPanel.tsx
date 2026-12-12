@@ -113,17 +113,18 @@ export function ChatPanel({ projectId }: { projectId: string }) {
         {notice && (
           <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
             <span className="flex-1">{notice.text}</span>
-            {notice.action === 'map' && (
+            {notice.actions?.map((a) => (
               <button
+                key={a}
                 className="shrink-0 underline"
                 onClick={() => {
                   setNotice(null);
-                  setView('map');
+                  setView(a);
                 }}
               >
-                去故事图看看
+                {a === 'map' ? '去故事图看看' : '去人物页看看'}
               </button>
-            )}
+            ))}
             <button onClick={() => setNotice(null)} aria-label="关闭提示">
               ✕
             </button>

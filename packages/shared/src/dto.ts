@@ -156,6 +156,8 @@ export interface FinalizeResultDTO {
   error?: string;
   /** 故事图：这次定稿提取出的建议（等作者在故事图里确认） */
   map?: { nodes: number; edges: number; error?: string };
+  /** 人物跟踪：这次定稿更新了哪些人物 */
+  characters?: TrackResultDTO;
 }
 
 export interface ProposalDTO {
@@ -377,5 +379,194 @@ export interface MapSuggestResultDTO {
   nodes: number;
   edges: number;
   updates: number;
+  model: string;
+}
+
+// ---------- 人物管理（FR-19） ----------
+export type RelationType =
+  'family' | 'lover' | 'mentor' | 'friend' | 'ally' | 'enemy' | 'superior' | 'custom';
+export type ItemStatus = 'active' | 'proposed';
+
+export interface AliasDTO {
+  id: string;
+  entry_id: string;
+  alias: string;
+  kind: 'name' | 'nickname' | 'title' | 'other';
+}
+
+export interface TagDimensionDTO {
+  id: string;
+  name: string;
+  values: { value: string; color: string }[];
+  origin: 'world' | 'user';
+  linked_section_key: string | null;
+  order_index: number;
+  status: ItemStatus;
+  reason: string;
+}
+
+export interface CharacterTagDTO {
+  id: string;
+  entry_id: string;
+  /** 空 = 自由标签 */
+  dimension_id: string | null;
+  value: string;
+  source: 'ai' | 'manual';
+  status: ItemStatus;
+  reason: string;
+}
+
+export interface CharacterRelationDTO {
+  id: string;
+  from_entry_id: string;
+  to_entry_id: string;
+  type: RelationType;
+  label: string;
+  directed: boolean;
+  /** 空 = 故事开始前就有 */
+  since_chapter_id: string | null;
+  /** 空 = 一直持续；有值 = 从这一章起不再成立 */
+  until_chapter_id: string | null;
+  note: string;
+  source: 'ai' | 'manual';
+  status: ItemStatus;
+  /** 提议的关系变化：接受时结束这条旧关系 */
+  replaces_id: string | null;
+  reason: string;
+  batch_id: string | null;
+}
+
+export interface StateFieldDTO {
+  id: string;
+  key: string;
+  label: string;
+  hint: string;
+  origin: 'default' | 'world' | 'user';
+  order_index: number;
+  status: ItemStatus;
+}
+
+export interface CharacterEventDTO {
+  id: string;
+  entry_id: string;
+  chapter_id: string;
+  story_node_id: string | null;
+  content: string;
+  importance: number;
+  anchor: { quote: string } | null;
+  source: 'ai' | 'manual';
+  status: ItemStatus;
+  batch_id: string | null;
+  created_at: string;
+}
+
+export interface CharacterStateDTO {
+  id: string;
+  entry_id: string;
+  field_key: string;
+  value: string;
+  /** 从哪章起生效；空 = 故事开始时 */
+  chapter_id: string | null;
+  source: 'ai' | 'manual';
+  status: ItemStatus;
+  batch_id: string | null;
+  created_at: string;
+}
+
+export interface CharacterSuggestionDTO {
+  id: string;
+  kind: 'new' | 'merge';
+  /** new: {name, description, aliases}；merge: {keep_id, drop_id, keep_name, drop_name} */
+  payload: Record<string, unknown>;
+  reason: string;
+  batch_id: string | null;
+}
+
+export interface TrackConflict {
+  entry_id: string | null;
+  name: string;
+  issue: string;
+  quote: string;
+}
+
+export interface UpdateBatchDTO {
+  id: string;
+  chapter_id: string;
+  undone: boolean;
+  created_at: string;
+  summary: {
+    characters: string[];
+    events: number;
+    states: number;
+    relations: number;
+    new_characters: number;
+    conflicts: TrackConflict[];
+    model: string;
+  };
+}
+
+export interface TrackResultDTO {
+  batch_id: string | null;
+  /** 更新了几个人物 */
+  characters: number;
+  events: number;
+  states: number;
+  /** 需要确认的建议数（关系、新人物，以及设置为需确认的事件和状态） */
+  proposals: number;
+  conflicts: TrackConflict[];
+  skipped?: boolean;
+  error?: string;
+}
+
+export interface CharacterSettings {
+  events_need_confirm: boolean;
+  states_need_confirm: boolean;
+}
+
+/** 列表 / 表格 / 分类墙用的人物概要 */
+export interface CharacterSummaryDTO {
+  id: string;
+  name: string;
+  /** 简介：档案第一段或条目内容的开头 */
+  brief: string;
+  avatar_image_id: string | null;
+  aliases: AliasDTO[];
+  tags: CharacterTagDTO[];
+  /** 当前（最新一章）的状态：field_key → 值 */
+  state: Record<string, { value: string; chapter_id: string | null }>;
+  first_chapter_id: string | null;
+  last_chapter_id: string | null;
+  appearance_count: number;
+}
+
+export interface CharactersOverviewDTO {
+  branch_id: string;
+  characters: CharacterSummaryDTO[];
+  dimensions: TagDimensionDTO[];
+  state_fields: StateFieldDTO[];
+  relations: CharacterRelationDTO[];
+  suggestions: CharacterSuggestionDTO[];
+  batches: UpdateBatchDTO[];
+  /** 待确认的事件、状态数 */
+  pending: { events: number; states: number };
+  settings: CharacterSettings;
+  /** 已定稿但还没跟踪过人物的章节 */
+  untracked_chapter_ids: string[];
+}
+
+export interface CharacterDetailDTO {
+  summary: CharacterSummaryDTO;
+  events: CharacterEventDTO[];
+  states: CharacterStateDTO[];
+  relations: CharacterRelationDTO[];
+  appearances: { chapter_id: string; mention_count: number }[];
+}
+
+export interface ClassifyResultDTO {
+  dimensions: number;
+  tags: number;
+  aliases: number;
+  state_fields: number;
+  merges: number;
   model: string;
 }

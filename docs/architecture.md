@@ -104,10 +104,14 @@ interface Mode {
 - Polish 的结果以 `sw:sections` 块返回 `{sectionKey: newContent}`，前端做逐段 diff。
 
 ### 3.4b 章节定稿后的跟踪任务（Chapter Tracker）
-章节定稿（或 FR-7 的其他触发）时，**一次调用**同时产出：摘要、关键事实、故事图事件/连线提议、人物事件、状态变化、出场人物、关系变化与新人物提议、标签提议。
-- 输出为一个 `sw:tracker` JSON 块；按内容哈希去重，同一版本不重复跑。
-- 自动写入部分（摘要、事实、人物事件、状态、出场）归入一个 `update_batch`，可整批撤销；其余进入 proposals。
-- 长章节超出单次预算时按场景分段调用再合并。
+章节定稿时依次做三件事，**互相独立**（任何一步失败不影响定稿和其他步骤）：
+1. 摘要（`summarize`，FR-7）；
+2. 故事图提取（`map.extract` → `sw:storymap`，FR-20）：事件、伏笔、连线作为建议；
+3. 人物跟踪（`characters.track` → `sw:characters`，FR-19）：出场人物、经历、状态变化、关系变化、新人物、矛盾。
+- 实现时没有合成一次大调用：拆开后每个结构化块更小，弱模型更容易输出合法 JSON，也能单独重试。
+- 每步都按正文内容哈希去重，同一版本不重复调用模型。
+- 人物跟踪的自动写入部分（经历、状态、出场）归入一个 `update_batch`，可整批撤销；关系变化、新人物是建议。出场次数由程序按名字 / 关键词 / 别名数，不靠模型。
+- 跟踪时注入人物截至上一章的状态和仍成立的关系（编号 R1…），模型据此报告变化与矛盾。
 
 ### 3.5 任务路由
 `TaskKind = chat | outline | beats | write | revise | summarize | extract | consistency | vision_describe | polish`，

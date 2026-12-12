@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { BibleEntryDTO, BibleEntryInput, BibleType, StImportPreview } from '@sw/shared';
+import type {
+  BibleEntryDTO,
+  BibleEntryInput,
+  BibleType,
+  StImportPreview,
+  ClassifyResultDTO,
+} from '@sw/shared';
 import { parseStFile } from '@sw/shared';
 import { post } from '../../api.ts';
 import { Button, Dialog, Select } from '../../components/ui.tsx';
 import { BIBLE_TYPES } from '../../labels.ts';
 import { qk } from '../../queries.ts';
+import { useUI } from '../../store.ts';
 
 interface Row {
   entry: BibleEntryInput;
@@ -30,6 +37,7 @@ export function ImportDialog({
   onSuggestSections?: () => void;
 }) {
   const qc = useQueryClient();
+  const setNotice = useUI((s) => s.setNotice);
   const [rows, setRows] = useState<Row[]>([]);
   const [sources, setSources] = useState<
     { file: string; preview: StImportPreview; avatar?: { data_base64: string; mime: string } }[]
@@ -82,6 +90,7 @@ export function ImportDialog({
     // 每个文件单独提交：角色卡的头像跟着自己的条目走
     mutationFn: async () => {
       let created = 0;
+      const chars = rows.filter((r) => r.checked && r.entry.type === 'character').length;
       for (const src of sources) {
         const entries = rows.filter((r) => r.checked && r.file === src.file).map((r) => r.entry);
         if (!entries.length) continue;
@@ -91,12 +100,24 @@ export function ImportDialog({
         });
         created += r.created;
       }
-      return { created };
+      return { created, chars };
     },
     onSuccess: async (r) => {
       setResult(r.created);
       setRows([]);
       await qc.invalidateQueries({ queryKey: qk.bible(projectId) });
+      // 导入了一批人物：后台让 AI 按这个世界观建议分类（FR-19），完成后提示
+      if (r.chars >= 2)
+        void post<ClassifyResultDTO>(`/projects/${projectId}/characters/classify`)
+          .then((c) => {
+            void qc.invalidateQueries({ queryKey: ['characters', projectId] });
+            if (c.dimensions || c.tags)
+              setNotice({
+                text: `导入了 ${r.chars} 个人物。AI 按这个世界观建议了 ${c.dimensions} 个分类维度、${c.tags} 个标签${c.merges ? `，还发现 ${c.merges} 对可能重复的人物` : ''}，等你确认。`,
+                actions: ['characters'],
+              });
+          })
+          .catch(() => undefined);
     },
   });
 

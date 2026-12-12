@@ -13,6 +13,8 @@ import type { AgendaDTO } from '@sw/shared';
 import { applyAgendaBlocks } from './harness/agenda.ts';
 import { registerPortraitRoutes } from './portrait-routes.ts';
 import { registerStoryMapRoutes } from './storymap-routes.ts';
+import { registerCharacterRoutes } from './characters-routes.ts';
+import { trackChapter } from './harness/characters.ts';
 import { extractChapterEvents } from './harness/storymap.ts';
 import { ensureSummary } from './harness/summarize.ts';
 import { contentHash } from './repo/summaries.ts';
@@ -249,6 +251,7 @@ export function createApp(db: Db) {
     const branchId = projects.forkBranch(id, body);
     conversations.copyActivePath(fromConv, id, branchId);
     repos.storymap.copyBranch(fromBranch, branchId);
+    repos.characters.copyBranch(fromBranch, branchId);
     return c.json(projects.branches(id), 201);
   });
   app.post('/api/projects/:id/branches/:bid/switch', (c) => {
@@ -338,6 +341,7 @@ export function createApp(db: Db) {
   });
   registerPortraitRoutes(app, repos);
   registerStoryMapRoutes(app, repos);
+  registerCharacterRoutes(app, repos);
 
   app.get('/api/projects/:id/style', (c) => {
     projects.get(c.req.param('id'));
@@ -370,10 +374,26 @@ export function createApp(db: Db) {
       } catch (e) {
         map = { nodes: 0, edges: 0, error: errorMessage(e) };
       }
+      // 人物跟踪：经历、状态、出场直接记录，关系和新人物作为建议（失败不影响定稿）
+      let tracked: FinalizeResultDTO['characters'];
+      try {
+        tracked = await trackChapter(repos, projectId, chapterId);
+      } catch (e) {
+        tracked = {
+          batch_id: null,
+          characters: 0,
+          events: 0,
+          states: 0,
+          proposals: 0,
+          conflicts: [],
+          error: errorMessage(e),
+        };
+      }
       return {
         chapter: projects.chapter(projectId, chapterId),
         summary: r.summary,
         summary_status: r.status,
+        characters: tracked,
         map,
       };
     } catch (e) {

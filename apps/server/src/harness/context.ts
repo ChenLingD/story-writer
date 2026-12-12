@@ -38,6 +38,8 @@ export interface ContextInput {
     match: NonNullable<MatchResult>;
     /** 分段式条目：注入了哪些分段、哪些设为不注入 */
     sections?: { used: string[]; skipped: string[] };
+    /** 人物：附带了截至上一章的状态 / 关系 / 经历 */
+    tracking?: boolean;
   }[];
   /** 风格卡（写作、节拍时注入） */
   style?: StyleGuide | null;
@@ -219,13 +221,13 @@ export function assembleContext(input: ContextInput): AssembledContext {
         Number(b.match.by === 'constant') - Number(a.match.by === 'constant') ||
         b.entry.priority - a.entry.priority,
     );
-    for (const { entry, match, sections } of sorted) {
+    for (const { entry, match, sections, tracking } of sorted) {
       const typeLabel = BIBLE_TYPE_LABEL[entry.type] ?? '设定';
       const why = match.by === 'constant' ? '常驻' : `命中「${match.key}」`;
       const secNote = sections?.used.length
         ? ` · 分段：${sections.used.join('、')}${sections.skipped.length ? `（未注入：${sections.skipped.join('、')}）` : ''}`
         : '';
-      const label = `设定 · ${entry.name}（${typeLabel}）· ${why}${secNote}`;
+      const label = `设定 · ${entry.name}（${typeLabel}）· ${why}${secNote}${tracking ? ' · 含当前状态' : ''}`;
       const text = `${entry.name}（${typeLabel}）：${entry.content.trim()}`;
       const t = estimateTokens(text);
       if (t > left) {

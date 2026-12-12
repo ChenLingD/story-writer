@@ -160,14 +160,29 @@ export async function runTurn(
     prevChapterText ? tailText(prevChapterText, 1500) : '',
     chapterText ? tailText(chapterText, 2000) : '',
   ].join('\n');
+  const aliases = repos.characters.aliasMap(projectId);
   const matchedBible = bible.list(projectId).flatMap((entry) => {
-    const match = matchEntry(entry, scanText);
+    // 人物的别名也参与关键词匹配（FR-19）
+    const extra = aliases.get(entry.id);
+    const match = matchEntry(
+      extra ? { ...entry, keys: [...entry.keys, ...extra] } : entry,
+      scanText,
+    );
     if (!match) return [];
     // 有分段的条目按分段注入（FR-18），遵守每段的"写作时注入"设置
     const composed = repos.portrait.compose(projectId, entry, scanText);
+    // 人物：附上截至上一章的状态、关系和近期经历（FR-19）
+    const tracking =
+      entry.type === 'character' && idx > 0
+        ? repos.characters.contextFor(projectId, entry.id, idx + 1)
+        : '';
     return [
       {
-        entry: { ...entry, content: composed.text },
+        entry: {
+          ...entry,
+          content: tracking ? `${composed.text}\n【跟踪记录】\n${tracking}` : composed.text,
+        },
+        tracking: !!tracking,
         match,
         sections: { used: composed.used, skipped: composed.skipped },
       },
