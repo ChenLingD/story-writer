@@ -28,12 +28,13 @@ import { HELP } from '../../help.ts';
 import { qk, useBible, useChapters, useProject } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { BranchMenu } from '../workspace/BranchMenu.tsx';
-import { DetailPanel, EDGE_KINDS, type Selection } from './DetailPanel.tsx';
+import { DetailPanel, type Selection } from './DetailPanel.tsx';
 import {
   NODE_W,
   HEADER_H,
   LANE_LABEL_X,
   autoLayout,
+  edgeLabel,
   chapterAtX,
   type LaneMode,
   type MapViewKind,
@@ -283,12 +284,7 @@ function MapInner({ projectId }: { projectId: string }) {
         ...(below(e.from_node_id, e.to_node_id)
           ? { sourceHandle: 'bottom', targetHandle: 'top' }
           : {}),
-        label:
-          e.status === 'proposed'
-            ? `建议：${EDGE_KINDS[e.kind]}${e.label ? ` · ${e.label}` : ''}`
-            : e.status === 'remove'
-              ? '建议删除'
-              : e.label || (e.kind === 'sequence' ? undefined : EDGE_KINDS[e.kind]),
+        label: edgeLabel(e),
         hidden: compact && view === 'narrative',
         selected: sel,
         style: {

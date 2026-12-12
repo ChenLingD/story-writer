@@ -13,12 +13,8 @@ import { Button, Field, Input, Select, Textarea, cx } from '../../components/ui.
 import { HelpTip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
 
-export const EDGE_KINDS: Record<StoryEdgeDTO['kind'], string> = {
-  sequence: '先后',
-  cause: '因果',
-  foreshadow: '伏笔 → 回收',
-  conflict: '冲突',
-};
+export { EDGE_KIND_LABEL as EDGE_KINDS } from './layout.ts';
+import { EDGE_KIND_LABEL as EDGE_KINDS } from './layout.ts';
 
 const FIELD_LABEL: Record<string, string> = {
   title: '标题',

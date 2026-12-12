@@ -13,6 +13,39 @@ export const HEADER_H = 84;
 export const LANE_GAP = 36;
 export const LANE_LABEL_X = -170;
 
+export const EDGE_KIND_LABEL: Record<StoryEdgeDTO['kind'], string> = {
+  sequence: '先后',
+  cause: '因果',
+  foreshadow: '伏笔 → 回收',
+  conflict: '冲突',
+};
+
+/** 线上显示的说明最多这么多字，完整内容点线在详情里看 */
+const LABEL_MAX = 14;
+const clip = (t: string) => (t.length > LABEL_MAX ? `${t.slice(0, LABEL_MAX - 1)}…` : t);
+
+/** 连线上显示的文字（排版和显示共用，保证间距按实际文字留） */
+export function edgeLabel(e: StoryEdgeDTO): string | undefined {
+  if (e.status === 'proposed')
+    return clip(`建议：${EDGE_KIND_LABEL[e.kind]}${e.label ? ` · ${e.label}` : ''}`);
+  if (e.status === 'remove') return '建议删除';
+  if (e.label) return clip(e.label);
+  return e.kind === 'sequence' ? undefined : EDGE_KIND_LABEL[e.kind];
+}
+
+/** 估算标签宽度（11px 字号：中文约 11.5px，英文数字约 6.5px，加上底色内边距） */
+export function labelWidth(text: string | undefined): number {
+  if (!text) return 0;
+  let w = 0;
+  for (const ch of text) w += ch.charCodeAt(0) < 256 ? 6.5 : 11.5;
+  return w + 14;
+}
+
+/** 两张卡片之间最小的空隙 */
+const MIN_GAP = 50;
+/** 标签两侧还要留出箭头和连接点的位置 */
+const LABEL_PAD = 30;
+
 export interface Lane {
   key: string;
   label: string;
@@ -89,8 +122,45 @@ export function autoLayout(
         chapterSlots[c] = Math.max(chapterSlots[c]!, events.length, next);
       }
   }
+  // 每个卡片位的横坐标：相邻两张卡片之间有连线时，按线上文字的宽度拉开
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const gapBefore = new Map<string, number>(); // "章:位" → 这个位前面的空隙
+  const chapterGap = new Array<number>(chapterCount).fill(MIN_GAP + 40); // 这一章前面的空隙
+  if (view === 'narrative')
+    for (const e of edges) {
+      const from = narrative.get(e.from_node_id),
+        to = narrative.get(e.to_node_id);
+      const fa = byId.get(e.from_node_id),
+        tb = byId.get(e.to_node_id);
+      if (!from || !to || !fa || !tb || from.row !== to.row) continue;
+      if (laneKey(fa, lanes) !== laneKey(tb, lanes)) continue;
+      const need = labelWidth(edgeLabel(e)) + LABEL_PAD;
+      const ca = colOf(fa),
+        cb = colOf(tb);
+      if (ca === cb && to.slot === from.slot + 1) {
+        const k = `${cb}:${to.slot}`;
+        gapBefore.set(k, Math.max(gapBefore.get(k) ?? MIN_GAP, need));
+      } else if (cb === ca + 1 && to.slot === 0 && from.slot === chapterSlots[ca]! - 1) {
+        chapterGap[cb] = Math.max(chapterGap[cb]!, need);
+      }
+    }
+  const slotX: number[][] = [];
   const chapterX: number[] = [];
-  chapterSlots.reduce((x, w, i) => ((chapterX[i] = x), x + w * SLOT_W + 40), 0);
+  const chapterW: number[] = [];
+  let cursor = 0;
+  for (let c = 0; c < chapterCount; c++) {
+    if (c > 0) cursor += chapterGap[c]!;
+    chapterX[c] = cursor;
+    const xs: number[] = [];
+    let x = 0;
+    for (let i = 0; i < chapterSlots[c]!; i++) {
+      if (i > 0) x += NODE_W + (gapBefore.get(`${c}:${i}`) ?? MIN_GAP);
+      xs.push(x);
+    }
+    slotX[c] = xs;
+    chapterW[c] = x + NODE_W;
+    cursor += chapterW[c]!;
+  }
 
   if (view === 'narrative') {
     for (const k of laneKeys) {
@@ -98,7 +168,8 @@ export function autoLayout(
       const twoRows = inLane.some((n) => narrative.get(n.id)?.row === 1);
       for (const n of inLane) {
         const p = narrative.get(n.id)!;
-        pos.set(n.id, { x: chapterX[colOf(n)]! + p.slot * SLOT_W, y: top + p.row * ROW_H });
+        const c = colOf(n);
+        pos.set(n.id, { x: chapterX[c]! + slotX[c]![p.slot]!, y: top + p.row * ROW_H });
       }
       const rows = twoRows ? 2 : 1;
       result.push({ key: k, label: laneLabel(k), top, height: rows * ROW_H });
@@ -110,7 +181,7 @@ export function autoLayout(
     const rank = new Map(sorted.map((n, i) => [n.id, i]));
     for (const k of laneKeys) {
       for (const n of nodes)
-        if (laneKey(n, lanes) === k) pos.set(n.id, { x: rank.get(n.id)! * (NODE_W + 40), y: top });
+        if (laneKey(n, lanes) === k) pos.set(n.id, { x: rank.get(n.id)! * (NODE_W + 90), y: top });
       result.push({ key: k, label: laneLabel(k), top, height: ROW_H });
       top += ROW_H + LANE_GAP;
     }
@@ -123,7 +194,7 @@ export function autoLayout(
             chapterId: c.id as string | null,
             label: `第${i + 1}章 ${c.title}`,
             x: chapterX[i]!,
-            width: chapterSlots[i]! * SLOT_W - (SLOT_W - NODE_W),
+            width: chapterW[i]!,
           })),
           ...(chapterCount > chapters.length
             ? [
@@ -131,7 +202,7 @@ export function autoLayout(
                   chapterId: null,
                   label: '未定章节',
                   x: chapterX[chapters.length]!,
-                  width: chapterSlots[chapters.length]! * SLOT_W - (SLOT_W - NODE_W),
+                  width: chapterW[chapters.length]!,
                 },
               ]
             : []),
