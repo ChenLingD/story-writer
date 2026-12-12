@@ -41,6 +41,8 @@ export function ProposalList({
       {proposals.map((p) =>
         p.kind === 'chapter_edit' ? (
           <ChapterEditCard key={p.id} p={p} projectId={projectId} />
+        ) : p.kind === 'impact_check' ? (
+          <ImpactCheckCard key={p.id} p={p} projectId={projectId} />
         ) : p.kind === 'chapter_final' ? (
           <FinalizeCard key={p.id} p={p} projectId={projectId} />
         ) : p.kind === 'bible' ? (
@@ -456,6 +458,71 @@ function FinalizeCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
       }
     >
       <p>{label}还没有定稿。定稿后会生成本章摘要，供后面的章节参考；之后仍可以继续修改。</p>
+    </Shell>
+  );
+}
+
+/** "改好了"：前文有还没检查的修改，确认后检查对后文的影响（FR-9a） */
+function ImpactCheckCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
+  const resolve = useResolve(projectId, p.id);
+  const label = String(p.payload.chapter_label ?? '前面的章节');
+  const goTimeline = () => useUI.getState().setTab('timeline');
+  return (
+    <Shell
+      title="🔍 检查修改对后文的影响"
+      footer={
+        p.status === 'accepted' ? (
+          <>
+            {done('已检查')}
+            <Button size="sm" variant="ghost" onClick={goTimeline}>
+              去时间线看结果
+            </Button>
+          </>
+        ) : p.status === 'rejected' ? (
+          ignored
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={resolve.isPending}
+              onClick={() =>
+                resolve.mutate(
+                  { action: 'accept' },
+                  {
+                    onSuccess: (r) => {
+                      const im = (r as { impact?: { changes: unknown[]; conflicts: unknown[] } })
+                        .impact;
+                      if (!im) return;
+                      useUI.getState().setNotice({
+                        text: !im.changes.length
+                          ? `${label}的修改没有改变故事事实，不影响后文。`
+                          : im.conflicts.length
+                            ? `${label}的修改改变了 ${im.changes.length} 处事实，后文有 ${im.conflicts.length} 处可能对不上。`
+                            : `${label}的修改改变了 ${im.changes.length} 处事实，后文没发现对不上的地方。`,
+                        actions: im.conflicts.length ? ['timeline'] : [],
+                      });
+                    },
+                  },
+                )
+              }
+              tip={HELP.impact_card}
+            >
+              {resolve.isPending ? 'AI 正在检查…' : '检查影响'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={resolve.isPending}
+              onClick={() => resolve.mutate({ action: 'reject' })}
+            >
+              暂不
+            </Button>
+          </>
+        )
+      }
+    >
+      <p>{label}改过，而后面已经写了别的章节。要检查这次修改和后面的内容有没有对不上的地方吗？</p>
     </Shell>
   );
 }

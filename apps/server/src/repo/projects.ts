@@ -45,7 +45,14 @@ export type StepInfo = Pick<
   'id' | 'source' | 'note' | 'word_count' | 'created_at' | 'updated_at'
 >;
 
+/** 正文变化的钩子（修改影响分析用，见 ImpactRepo） */
+export interface ContentHooks {
+  allowMerge?(projectId: string, branchId: string, chapterId: string): boolean;
+  changed?(projectId: string, branchId: string, chapterId: string, prevHeadId: string | null): void;
+}
+
 export class ProjectRepo {
+  hooks: ContentHooks = {};
   constructor(private db: DatabaseSync) {}
 
   // ---------- 项目 ----------
@@ -481,13 +488,15 @@ export class ProjectRepo {
       head?.source === 'manual' &&
       Date.now() - Date.parse(head.created_at) < MANUAL_MERGE_WINDOW_MS &&
       !this.versionSharedWithOtherBranch(projectId, b.id, head.id) &&
-      !this.hasChildren(head.id)
+      !this.hasChildren(head.id) &&
+      (this.hooks.allowMerge?.(projectId, b.id, chapterId) ?? true)
     ) {
       this.setRedo(b, chapterId, []);
       this.db
         .prepare('UPDATE chapter_versions SET content=?, word_count=?, updated_at=? WHERE id=?')
         .run(content, wc, t, head.id);
       this.touch(projectId);
+      this.hooks.changed?.(projectId, b.id, chapterId, head.id);
       return this.version(head.id);
     }
 
@@ -506,6 +515,7 @@ export class ProjectRepo {
         this.setStatus(projectId, chapterId, 'draft');
     });
     this.touch(projectId);
+    this.hooks.changed?.(projectId, b.id, chapterId, headId);
     return this.version(id);
   }
 
@@ -562,6 +572,7 @@ export class ProjectRepo {
       this.setRedo(b, chapterId, [...this.redoStack(b, chapterId), head.id]);
     });
     this.touch(projectId);
+    this.hooks.changed?.(projectId, b.id, chapterId, head.id);
     return { step: this.stepInfo(head.id)!, head: this.version(head.parent_version_id) };
   }
 
@@ -582,6 +593,7 @@ export class ProjectRepo {
       this.setRedo(b, chapterId, stack.slice(0, -1));
     });
     this.touch(projectId);
+    this.hooks.changed?.(projectId, b.id, chapterId, heads[chapterId] ?? null);
     return { step: this.stepInfo(id)!, head: v };
   }
 

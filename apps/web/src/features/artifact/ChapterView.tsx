@@ -11,6 +11,8 @@ import { useUI } from '../../store.ts';
 import { BeatsPanel } from './BeatsPanel.tsx';
 import { ChapterEditor, type EditorHandle } from './ChapterEditor.tsx';
 import { CommentsPanel, useComments } from './editing/CommentsPanel.tsx';
+import { ChapterHints } from '../impact/ChapterHints.tsx';
+import { useConsistency } from '../impact/useImpact.ts';
 import {
   describeStep,
   StepBanner,
@@ -37,6 +39,16 @@ export function ChapterView({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const { data: comments = NO_COMMENTS } = useComments(projectId, chapterId ?? '');
   const openComments = comments.filter((c) => !c.resolved).length;
+  const consistency = useConsistency(projectId, (r) => {
+    if (r.comments) setCommentsOpen(true);
+    useUI.getState().setNotice({
+      text: r.comments
+        ? `一致性检查发现 ${r.comments} 处可能对不上的地方，已作为批注标在正文里（黄色高亮）。可以逐条看，或者点"按批注修订"。`
+        : r.issues.length
+          ? `一致性检查提出了 ${r.issues.length} 个疑点，但在正文里没找到对应的原文：${r.issues.map((x) => x.problem).join('；')}`
+          : '一致性检查没发现和设定、前文对不上的地方。',
+    });
+  });
 
   // 撤销 / 重做（版本级，像 Word 的 Ctrl+Z）
   const { data: steps } = useSteps(projectId, chapterId ?? '');
@@ -187,6 +199,15 @@ export function ChapterView({ projectId }: { projectId: string }) {
           <Button
             size="sm"
             variant="ghost"
+            disabled={!existing || consistency.isPending || !!streaming}
+            onClick={() => consistency.mutate(chapter.id)}
+            tip={HELP.consistency_check}
+          >
+            {consistency.isPending ? '检查中…' : '🔍 一致性'}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             aria-pressed={commentsOpen}
             onClick={() => setCommentsOpen(!commentsOpen)}
             tip={HELP.comments_open}
@@ -226,6 +247,7 @@ export function ChapterView({ projectId }: { projectId: string }) {
         chapterNo={idx + 1}
         hasContent={!!existing}
       />
+      <ChapterHints projectId={projectId} chapter={chapter} chapters={chapters} />
 
       {last && (
         <StepBanner

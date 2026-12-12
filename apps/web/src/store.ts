@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { WorkMode } from '@sw/shared';
 
-export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style' | 'agenda';
+export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style' | 'agenda' | 'timeline';
 
 export interface StreamingState {
   assistantId: string | null;
@@ -55,7 +55,7 @@ interface UIState {
 
 export type View = 'write' | 'map' | 'characters';
 /** 提示条；actions 是提示里可以直接跳过去的页面 */
-export type Notice = { text: string; actions?: ('map' | 'characters')[] };
+export type Notice = { text: string; actions?: ('map' | 'characters' | 'timeline')[] };
 
 const savedProject = localStorage.getItem('sw.projectId');
 

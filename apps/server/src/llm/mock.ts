@@ -301,6 +301,63 @@ function mockEditing(system: string, user: string): string | null {
   return null;
 }
 
+/** 修改影响 / 一致性检查：以"哥哥"和"蓝眼睛"为线索的固定输出 */
+function mockImpact(system: string): string | null {
+  const fence = (kind: string, v: unknown) => `\`\`\`sw:${kind}\n${JSON.stringify(v)}\n\`\`\``;
+  if (system.includes('[任务:修改影响·找变化]')) {
+    const diff = system.slice(
+      system.indexOf('【修改前后有变化的段落】'),
+      system.indexOf('【后面各章】'),
+    );
+    const later = system.slice(system.indexOf('【后面各章】'));
+    const after = [...diff.matchAll(/修改后：(.*)/g)].map((m) => m[1]).join('\n');
+    if (after.includes('只改措辞')) return fence('impact', { changes: [], suspects: [] });
+    const suspects = [...later.matchAll(/第(\d+)章/g)].map((m) => ({
+      chapter: Number(m[1]),
+      why: '可能提到相关内容',
+    }));
+    const what =
+      after.includes('哥哥') && after.includes('死')
+        ? '林夏的哥哥从活着改成了已经死了'
+        : `改动：${(/修改后：(.*)/.exec(diff)?.[1] ?? '').slice(0, 30)}`;
+    return `我对比了修改前后。\n\n${fence('impact', { changes: [{ what }], suspects })}`;
+  }
+  if (system.includes('[任务:修改影响·定位冲突]')) {
+    const body = system.slice(system.lastIndexOf('正文】'));
+    const line = body.split('\n').find((l) => l.includes('哥哥'));
+    if (!line) return fence('conflicts', { conflicts: [] });
+    const quote = line.replace(/^\[第\d+段\]\s*/, '').trim();
+    return fence('conflicts', {
+      conflicts: [
+        {
+          change: '林夏的哥哥从活着改成了已经死了',
+          quote,
+          problem: '哥哥已经死了，这里却还在出场说话',
+          severity: 'hard',
+          rewrite: quote.replace('哥哥', '哥哥的遗像'),
+          bridge: '在下一章交代：那天出现的其实是哥哥的双胞胎弟弟',
+        },
+      ],
+    });
+  }
+  if (system.includes('[任务:一致性检查]')) {
+    const body = system.slice(system.indexOf('【本章正文】'));
+    const sentence = /[^。\n]*蓝眼睛[^。\n]*。/.exec(body)?.[0];
+    return fence('consistency', {
+      issues: sentence
+        ? [
+            {
+              quote: sentence,
+              problem: '设定里林夏是琥珀色的眼睛，这里写成了蓝眼睛',
+              suggestion: '改成琥珀色',
+            },
+          ]
+        : [],
+    });
+  }
+  return null;
+}
+
 /** 导入草稿整理：说明理解 + 草稿里出现的人物 / 地点提议 */
 function mockDraft(system: string): string | null {
   if (!system.includes('[任务:草稿整理]')) return null;
@@ -333,6 +390,8 @@ function mockReply(system: string, user: string): string {
   const edit = mockEditing(system, user);
   const draft = mockDraft(system);
   if (draft) return draft;
+  const impact = mockImpact(system);
+  if (impact) return impact;
   if (edit) return edit;
   const chars = mockCharacters(system);
   if (chars) return chars;

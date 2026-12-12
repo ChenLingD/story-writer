@@ -126,10 +126,13 @@ export function ChatPanel({ projectId }: { projectId: string }) {
                 className="shrink-0 underline"
                 onClick={() => {
                   setNotice(null);
-                  setView(a);
+                  if (a === 'timeline') {
+                    setView('write');
+                    useUI.getState().setTab('timeline');
+                  } else setView(a);
                 }}
               >
-                {a === 'map' ? '去故事图看看' : '去人物页看看'}
+                {a === 'map' ? '去故事图看看' : a === 'characters' ? '去人物页看看' : '去看冲突'}
               </button>
             ))}
             <button onClick={() => setNotice(null)} aria-label="关闭提示">

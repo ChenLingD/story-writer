@@ -491,6 +491,9 @@ const PROMPT_LABELS: Record<string, string> = {
   'characters.track': '人物 · 定稿后跟踪经历和状态',
   'characters.classify': '人物 · 分类建议',
   'import.extract': '导入草稿 · 整理人物和设定',
+  'impact.analyze': '修改影响 · 找出改了什么、哪些章可能受影响',
+  'impact.locate': '修改影响 · 在受影响的章节里定位冲突',
+  'check.consistency': '一致性检查',
 };
 
 function PromptsSection() {

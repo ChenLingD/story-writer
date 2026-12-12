@@ -16,6 +16,8 @@ import { registerStoryMapRoutes } from './storymap-routes.ts';
 import { registerCharacterRoutes } from './characters-routes.ts';
 import { registerEditingRoutes } from './editing-routes.ts';
 import { registerIoRoutes } from './io-routes.ts';
+import { registerImpactRoutes } from './impact-routes.ts';
+import { checkImpact } from './harness/impact.ts';
 import { trackChapter } from './harness/characters.ts';
 import { extractChapterEvents } from './harness/storymap.ts';
 import { ensureSummary } from './harness/summarize.ts';
@@ -185,13 +187,17 @@ export function createApp(db: Db) {
   app.get('/api/projects/:id/chapters', (c) => {
     const id = c.req.param('id');
     const branchId = projects.branch(id).id;
+    const flags = repos.impact.chapterFlags(id);
     return c.json(
       projects.chapters(id).map((ch) => {
+        const f = flags.get(ch.id);
+        const impact = { impact_state: f?.state ?? null, conflicts: f?.conflicts ?? 0 };
         const row = summaries.row(ch.id, branchId);
-        if (!row) return { ...ch, summary_state: 'none' as const };
+        if (!row) return { ...ch, ...impact, summary_state: 'none' as const };
         const content = projects.headVersion(id, ch.id)?.content ?? '';
         return {
           ...ch,
+          ...impact,
           summary_state:
             row.content_hash === contentHash(content) ? ('fresh' as const) : ('stale' as const),
         };
@@ -267,6 +273,7 @@ export function createApp(db: Db) {
     repos.storymap.copyBranch(fromBranch, branchId);
     repos.characters.copyBranch(fromBranch, branchId);
     repos.comments.copyBranch(fromBranch, branchId);
+    repos.impact.copyBranch(fromBranch, branchId);
     return c.json(projects.branches(id), 201);
   });
   app.post('/api/projects/:id/branches/:bid/switch', (c) => {
@@ -359,6 +366,7 @@ export function createApp(db: Db) {
   registerCharacterRoutes(app, repos);
   const editing = registerEditingRoutes(app, repos);
   registerIoRoutes(app, db, repos);
+  registerImpactRoutes(app, repos);
 
   app.get('/api/projects/:id/style', (c) => {
     projects.get(c.req.param('id'));
@@ -406,12 +414,23 @@ export function createApp(db: Db) {
           error: errorMessage(e),
         };
       }
+      // 修改影响：这一章改过、后面还有已写的章节时，顺带检查对后文的影响（FR-9a）
+      let impact: FinalizeResultDTO['impact'];
+      if (repos.impact.openChange(projectId, chapterId)) {
+        try {
+          const ir = await checkImpact(repos, projectId, chapterId);
+          impact = { changes: ir.changes.length, conflicts: ir.conflicts.length };
+        } catch (e) {
+          impact = { changes: 0, conflicts: 0, error: errorMessage(e) };
+        }
+      }
       return {
         chapter: projects.chapter(projectId, chapterId),
         summary: r.summary,
         summary_status: r.status,
         characters: tracked,
         map,
+        impact,
       };
     } catch (e) {
       return {
@@ -466,6 +485,15 @@ export function createApp(db: Db) {
       if (p.status !== 'pending') throw new HttpError(409, '这条提议已经处理过了');
       const result = await finalize(projectId, p.target_id ?? '');
       return c.json({ proposal: proposals.get(projectId, pid), finalize: result });
+    }
+    if (p.kind === 'impact_check') {
+      if (p.status !== 'pending') throw new HttpError(409, '这条提议已经处理过了');
+      proposals.setStatus(pid, 'accepted');
+      const cid = p.target_id ?? '';
+      const impact = repos.impact.openChange(projectId, cid)
+        ? await checkImpact(repos, projectId, cid)
+        : { changes: [], conflicts: [] };
+      return c.json({ proposal: proposals.get(projectId, pid), impact });
     }
     if (p.kind === 'chapter_edit') {
       if (p.status !== 'pending') throw new HttpError(409, '这条修改已经处理过了');

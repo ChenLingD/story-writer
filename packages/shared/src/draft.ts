@@ -29,7 +29,10 @@ const MD_HEADING = /^\s{0,3}(#{1,2})\s+(.+?)\s*#*\s*$/;
 
 /** 统一换行、去掉 BOM */
 function normalize(text: string): string {
-  return text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\u00A0/g, ' ');
+  return text
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00A0/g, ' ');
 }
 
 /**

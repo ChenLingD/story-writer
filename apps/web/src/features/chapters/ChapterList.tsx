@@ -93,6 +93,39 @@ export function ChapterList({ projectId }: { projectId: string }) {
                   {c.title || <span className="text-stone-400">未命名</span>}
                 </span>
               )}
+              {c.impact_state && (
+                <Tip
+                  content={
+                    c.impact_state === 'checking'
+                      ? '正在检查这次修改对后文的影响'
+                      : HELP.chapter_unchecked
+                  }
+                >
+                  <span
+                    className={cx(
+                      'text-xs text-amber-600',
+                      c.impact_state === 'checking' && 'animate-pulse',
+                    )}
+                    aria-label="有修改未检查"
+                  >
+                    ◷
+                  </span>
+                </Tip>
+              )}
+              {!!c.conflicts && (
+                <Tip content={`这一章有 ${c.conflicts} 处和前文的修改对不上，在"时间线"里处理`}>
+                  <button
+                    className="text-xs text-red-600"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setChapter(c.id);
+                      setTab('timeline');
+                    }}
+                  >
+                    ⚠{c.conflicts}
+                  </button>
+                </Tip>
+              )}
               {c.summary_state === 'stale' && (
                 <Tip content={HELP.summaryStale}>
                   <span className="text-[10px] text-amber-600">摘要过期</span>

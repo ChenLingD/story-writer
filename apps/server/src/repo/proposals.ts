@@ -218,6 +218,24 @@ export class ProposalRepo {
     });
   }
 
+  /** "改好了"：前文有还没检查的修改时，提议检查对后文的影响（FR-9a） */
+  createImpactSuggestion(
+    projectId: string,
+    messageId: string,
+    chapterId: string,
+    chapterLabel: string,
+  ) {
+    this.insert({
+      project_id: projectId,
+      message_id: messageId,
+      op: 'update',
+      kind: 'impact_check',
+      target_id: chapterId,
+      payload: { chapter_label: chapterLabel },
+      reason: '',
+    });
+  }
+
   /**
    * 模型认为某个待定问题已经有结论：作者确认后才关闭。
    * 同一问题已有待确认的结论提议时不再重复创建。

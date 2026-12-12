@@ -9,14 +9,14 @@ const DRAFT = `雨夜旧宅
 作者：某人
 
 第一章 归来
-　　雨还没有停。
-　　林夏站在旧宅门口。
+\u3000\u3000雨还没有停。
+\u3000\u3000林夏站在旧宅门口。
 
 第二章 门
-　　门开了。
+\u3000\u3000门开了。
 
 第三章：灯
-　　屋里有一盏灯。`;
+\u3000\u3000屋里有一盏灯。`;
 
 test('M5：从草稿新建 → 预览切章 → AI 整理人物 → 导出 TXT → 备份 → 从备份恢复', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 900 });
@@ -61,7 +61,7 @@ test('M5：从草稿新建 → 预览切章 → AI 整理人物 → 导出 TXT �
   ]);
   expect(txt.suggestedFilename()).toBe(`${book}.txt`);
   const text = fs.readFileSync((await txt.path())!, 'utf8');
-  expect(text).toContain('第1章 归来\n\n　　雨还没有停。\n　　林夏站在旧宅门口。');
+  expect(text).toContain('第1章 归来\n\n\u3000\u3000雨还没有停。\n\u3000\u3000林夏站在旧宅门口。');
   expect(text).toContain('第2章 门');
 
   // 4. 备份 → 回到项目列表 → 从备份恢复（同名时加后缀）

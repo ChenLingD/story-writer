@@ -46,6 +46,9 @@ const READY_PATTERNS = [
   /(这|本)章.{0,4}(就这样|可以了|没问题|完成|写完|OK|ok)/,
 ];
 export const looksReadyToMoveOn = (text: string) => READY_PATTERNS.some((r) => r.test(text));
+/** "改好了"：修改告一段落（FR-9a 触发之二） */
+export const looksDoneEditing = (text: string) =>
+  /(改|修改|修订|调整)(好|完)了|改得差不多/.test(text) || looksReadyToMoveOn(text);
 
 /** 定稿建议的目标：当前章（含）之前最后一个有正文但未定稿的章节 */
 function finalizeCandidate(chapters: ChapterDTO[], current: ChapterDTO | null) {
@@ -223,6 +226,7 @@ export async function runTurn(
   });
 
   const ctx = assembleContext({
+    bridges: chapter ? repos.impact.openBridgesFor(projectId, chapter.id).map((b) => b.text) : [],
     systemBase: render(prompts.get('system.base'), vars),
     customSystemPrompt: project.custom_system_prompt,
     taskInstruction,
@@ -362,6 +366,19 @@ export async function runTurn(
         `第${cand.no}章《${cand.chapter.title || '未命名'}》`,
       );
     }
+  }
+
+  // 前文有还没检查的修改：提议检查对后文的影响（FR-9a，作者确认后才分析）
+  if (req.mode !== 'write' && status === 'done' && looksDoneEditing(userText)) {
+    chapters.forEach((c, i) => {
+      if (repos.impact.openChange(projectId, c.id)?.status === 'unchecked')
+        proposals.createImpactSuggestion(
+          projectId,
+          assistantId,
+          c.id,
+          `第${i + 1}章《${c.title || '未命名'}》`,
+        );
+    });
   }
 
   if (errorMsg) {

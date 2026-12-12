@@ -37,16 +37,15 @@
 **chapter_facts**：id, summary_id, chapter_id, kind(`character_state|relation|location|item|event|knowledge|foreshadow`), subject, fact, story_time
 > 关键事实清单，随摘要一起生成。
 
-## 修改影响
-**change_records**：id, project_id, branch_id, target_kind(`chapter|bible|section|node|edge|relation|tag|state`), target_id, from_version_id, to_version_id, status(`unchecked|checking|checked`), analysis_id, created_at
-> 同一目标未检查的多条记录在分析时合并。
+## 修改影响（迁移 012）
+**change_records**：id, project_id, branch_id, chapter_id, base_version_id（修改前的版本）, checked_version_id, status(`unchecked|checking|checked|reverted`), changes JSON（`[{what}]`，AI 找出的事实变化）, error, created_at, updated_at, checked_at
+> 改了某章、且后面还有已写章节时记一条；同一章检查前的多次修改合并为一条（第一次修改不并入旧版本，保证修改前的内容留在历史里）。处理冲突本身写入的正文（改后文、撤回）不记录。
+> 目前只追踪正文修改；设定、故事图节点等其他目标的修改影响以后再加。
 
-**impact_analyses**：id, project_id, change_record_ids JSON, changed_facts JSON, model, created_at
+**conflicts**：id, project_id, branch_id, change_id, source_chapter_id, chapter_id, change, quote, problem, severity(`hard|maybe|note`), rewrite, bridge, status(`open|rewritten|bridged|kept|reverted`), resolution, created_at, resolved_at
 
-**conflicts**：id, analysis_id, chapter_id, quote, anchor JSON, changed_fact, severity(`hard|soft|note`), suggestions JSON（A 改后文 / B 圆回来 / C 保留 / D 撤回）, status(`open|revised|bridged|accepted|reverted`), resolved_at
-
-**bridges**（待圆事项）：id, project_id, conflict_id, content, target_chapter_id（可空，表示"之后某章"）, status(`open|done|dropped`)
-> status=open 的待圆事项在规划/写作后续章节时加入上下文。
+**bridges**（待圆事项）：id, project_id, branch_id, conflict_id（可空，手动添加时为空）, after_chapter_id（这一章之后的章节需要圆）, text, status(`open|done`), created_at, resolved_at
+> status=open 的待圆事项在规划节拍、写作、修订 after_chapter 之后的章节时加入上下文。分出故事线时复制未处理的冲突和待圆事项。
 
 **beat_plans**：id, chapter_id, branch_id, beats JSON（`[{id, text, notes}]`）, confirmed BOOL, progress INT（逐节拍已写到第几个，迁移 010）, created_at
 

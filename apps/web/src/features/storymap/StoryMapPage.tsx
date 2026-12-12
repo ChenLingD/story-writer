@@ -172,6 +172,8 @@ function MapInner({ projectId }: { projectId: string }) {
           titles: inCol.map((n) => n.title),
           compact,
           width: col.width,
+          unchecked: !!chapters.find((c) => c.id === col.chapterId)?.impact_state,
+          conflicts: chapters.find((c) => c.id === col.chapterId)?.conflicts ?? 0,
         },
         draggable: false,
         selectable: false,

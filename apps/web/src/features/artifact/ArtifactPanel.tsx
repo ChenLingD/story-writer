@@ -4,6 +4,8 @@ import { HELP } from '../../help.ts';
 import { useUI, type ArtifactTab } from '../../store.ts';
 import { useAgenda } from '../../queries.ts';
 import { AgendaTab } from '../agenda/AgendaTab.tsx';
+import { TimelineTab } from '../impact/TimelineTab.tsx';
+import { useImpact } from '../impact/useImpact.ts';
 import { BibleTab } from '../bible/BibleTab.tsx';
 import { StyleTab } from '../style/StyleTab.tsx';
 import { ChapterView } from './ChapterView.tsx';
@@ -16,6 +18,7 @@ const TABS: { key: ArtifactTab; label: string; tip: string; group: 'work' | 'ref
   { key: 'bible', label: '设定集', tip: HELP.tab_bible, group: 'ref' },
   { key: 'style', label: '风格卡', tip: HELP.tab_style, group: 'ref' },
   { key: 'agenda', label: '待办', tip: HELP.tab_agenda, group: 'todo' },
+  { key: 'timeline', label: '时间线', tip: HELP.tab_timeline, group: 'todo' },
 ];
 
 export function ArtifactPanel({ projectId }: { projectId: string }) {
@@ -25,6 +28,10 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
   const todo =
     (agenda?.items.filter((i) => i.status === 'open').length ?? 0) +
     (agenda?.pending_proposals.length ?? 0);
+  const { data: impact } = useImpact(projectId);
+  const issues =
+    (impact?.conflicts.filter((c) => c.status === 'open').length ?? 0) +
+    (impact?.changes.filter((c) => c.status === 'unchecked').length ?? 0);
 
   return (
     <section className="flex min-h-0 min-w-0 flex-col">
@@ -53,6 +60,11 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
                 )}
               >
                 {t.label}
+                {t.key === 'timeline' && issues > 0 && (
+                  <span className="ml-1 rounded-full bg-red-100 px-1.5 text-[10px] text-red-800 dark:bg-red-900 dark:text-red-200">
+                    {issues}
+                  </span>
+                )}
                 {t.key === 'agenda' && todo > 0 && (
                   <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-800 dark:bg-amber-900 dark:text-amber-200">
                     {todo}
@@ -71,6 +83,7 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
         {tab === 'bible' && <BibleTab projectId={projectId} />}
         {tab === 'style' && <StyleTab projectId={projectId} />}
         {tab === 'agenda' && <AgendaTab projectId={projectId} />}
+        {tab === 'timeline' && <TimelineTab projectId={projectId} />}
       </div>
     </section>
   );

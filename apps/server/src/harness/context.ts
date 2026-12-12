@@ -49,6 +49,8 @@ export interface ContextInput {
   agenda?: { items: AgendaItemDTO[]; brainstormReady: { done: number; total: number } };
   /** 故事图：本章事件与未回收的伏笔（规划节拍时注入） */
   storyMap?: string;
+  /** 待圆事项（FR-9a）：前文改过后，作者决定在后续章节交代的事 */
+  bridges?: string[];
   /** 前文章节摘要（按章节顺序） */
   summaries?: { no: number; title: string; summary: string }[];
   budgetTokens?: number;
@@ -211,6 +213,18 @@ export function assembleContext(input: ContextInput): AssembledContext {
   }
   if (ch && input.storyMap && input.mode === 'beats')
     segments.push(seg('storymap', '故事图：本章事件与待回收伏笔', input.storyMap));
+  if (
+    ch &&
+    input.bridges?.length &&
+    (input.mode === 'write' || input.mode === 'beats' || input.mode === 'revise')
+  )
+    segments.push(
+      seg(
+        'bridges',
+        '待圆事项（前文改过，作者决定在后面交代；找合适的地方自然地圆回来）',
+        input.bridges.map((b, i) => `${i + 1}. ${b}`).join('\n'),
+      ),
+    );
 
   if (
     input.style &&

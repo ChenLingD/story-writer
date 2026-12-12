@@ -53,5 +53,16 @@ export function finalizeNotice(r: FinalizeResultDTO): Notice | null {
     parts.push(t);
     actions.push('characters');
   }
+  const im = r.impact;
+  if (im?.error) parts.push(`检查这次修改对后文的影响没成功：${im.error}`);
+  else if (im)
+    parts.push(
+      !im.changes
+        ? '这次修改没有改变故事事实，不影响后文'
+        : im.conflicts
+          ? `这次修改改变了 ${im.changes} 处事实，后文有 ${im.conflicts} 处可能对不上`
+          : `这次修改改变了 ${im.changes} 处事实，后文没发现对不上的地方`,
+    );
+  if (im?.conflicts) actions.push('timeline');
   return parts.length ? { text: `已定稿。${parts.join('。')}。`, actions } : null;
 }

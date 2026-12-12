@@ -132,6 +132,9 @@ export type ChapterData = {
   titles: string[];
   compact: boolean;
   width: number;
+  /** 修改影响：有修改未检查 / 和前文修改对不上的处数 */
+  unchecked?: boolean;
+  conflicts?: number;
 };
 export type ChapterNodeType = Node<ChapterData, 'chapter'>;
 
@@ -146,7 +149,25 @@ export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
         data.compact && 'min-h-40 border-2 bg-white text-base dark:bg-stone-900',
       )}
     >
-      <div className={cx('font-semibold', data.compact ? 'text-lg' : 'text-sm')}>{data.label}</div>
+      <div className={cx('font-semibold', data.compact ? 'text-lg' : 'text-sm')}>
+        {data.label}
+        {data.unchecked && (
+          <span
+            className="ml-1 text-amber-600"
+            title="这一章改过，还没检查对后文的影响（在正文页的时间线里检查）"
+          >
+            ◷
+          </span>
+        )}
+        {!!data.conflicts && (
+          <span
+            className="ml-1 text-red-600"
+            title={`有 ${data.conflicts} 处和前文的修改对不上（在正文页的时间线里处理）`}
+          >
+            ⚠{data.conflicts}
+          </span>
+        )}
+      </div>
       <div className="text-xs text-stone-500">{data.count} 个节点</div>
       {data.compact && (
         <ul className="mt-2 space-y-0.5 text-sm text-stone-600 dark:text-stone-300">

@@ -13,6 +13,7 @@ import { CharacterRepo } from './characters.ts';
 import { CommentRepo } from './comments.ts';
 import { ProviderRepo } from './providers.ts';
 import { SummaryRepo } from './summaries.ts';
+import { ImpactRepo } from './impact.ts';
 
 export interface Repos {
   projects: ProjectRepo;
@@ -27,12 +28,19 @@ export interface Repos {
   storymap: StoryMapRepo;
   characters: CharacterRepo;
   comments: CommentRepo;
+  impact: ImpactRepo;
 }
 
 export function createRepos(db: Db): Repos {
   const bible = new BibleRepo(db.sqlite);
   const projects = new ProjectRepo(db.sqlite);
+  const impact = new ImpactRepo(db.sqlite, projects);
+  projects.hooks = {
+    allowMerge: (p, b, c) => impact.allowMerge(p, b, c),
+    changed: (p, b, c, prev) => impact.noteChange(p, b, c, prev),
+  };
   return {
+    impact,
     projects,
     conversations: new ConversationRepo(db.sqlite),
     providers: new ProviderRepo(db.sqlite),

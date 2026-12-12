@@ -43,6 +43,10 @@ export interface ChapterDTO {
   beats_confirmed: boolean;
   /** 摘要状态（章节列表接口返回）：没有 / 最新 / 正文改过后已过期 */
   summary_state?: 'none' | 'fresh' | 'stale';
+  /** 修改影响（章节列表接口返回）：改过、后面还有已写章节、还没检查；checking=分析中 */
+  impact_state?: 'unchecked' | 'checking' | null;
+  /** 这一章里未处理的冲突数 */
+  conflicts?: number;
 }
 
 export interface ChapterVersionDTO {
@@ -160,6 +164,8 @@ export interface FinalizeResultDTO {
   map?: { nodes: number; edges: number; error?: string };
   /** 人物跟踪：这次定稿更新了哪些人物 */
   characters?: TrackResultDTO;
+  /** 修改影响：这一章改过且有未检查的修改时，定稿顺带检查对后文的影响 */
+  impact?: { changes: number; conflicts: number; error?: string };
 }
 
 export interface ProposalDTO {
@@ -641,4 +647,56 @@ export interface StepResultDTO {
 /** 导入草稿的结果：新建的章节 */
 export interface DraftImportDTO {
   chapters: ChapterDTO[];
+}
+
+/** 修改影响分析（FR-9a） */
+export interface ChangeRecordDTO {
+  id: string;
+  chapter_id: string;
+  base_version_id: string | null;
+  checked_version_id: string | null;
+  status: 'unchecked' | 'checking' | 'checked' | 'reverted';
+  /** 分析出改了什么 */
+  changes: { what: string }[];
+  error: string;
+  created_at: string;
+  updated_at: string;
+  checked_at: string | null;
+}
+export interface ConflictDTO {
+  id: string;
+  change_id: string;
+  source_chapter_id: string;
+  chapter_id: string;
+  change: string;
+  quote: string;
+  problem: string;
+  severity: 'hard' | 'maybe' | 'note';
+  /** A 改后文：把 quote 换成这段 */
+  rewrite: string;
+  /** B 圆回来：在后续章节怎么交代 */
+  bridge: string;
+  status: 'open' | 'rewritten' | 'bridged' | 'kept' | 'reverted';
+  resolution: string;
+  created_at: string;
+}
+/** 待圆事项：写 after_chapter_id 之后的章节时加入上下文 */
+export interface BridgeDTO {
+  id: string;
+  conflict_id: string | null;
+  after_chapter_id: string | null;
+  text: string;
+  status: 'open' | 'done';
+  created_at: string;
+}
+export interface ImpactDTO {
+  changes: ChangeRecordDTO[];
+  conflicts: ConflictDTO[];
+  bridges: BridgeDTO[];
+}
+/** 一致性检查：发现的问题作为批注标在正文里 */
+export interface ConsistencyResultDTO {
+  issues: { quote: string; problem: string; suggestion: string }[];
+  comments: number;
+  model: string;
 }
