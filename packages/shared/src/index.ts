@@ -8,3 +8,4 @@ export * from './sillytavern.ts';
 export * from './bible-match.ts';
 export * from './chat-prose.ts';
 export * from './edits.ts';
+export * from './draft.ts';

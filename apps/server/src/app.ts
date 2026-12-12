@@ -15,6 +15,7 @@ import { registerPortraitRoutes } from './portrait-routes.ts';
 import { registerStoryMapRoutes } from './storymap-routes.ts';
 import { registerCharacterRoutes } from './characters-routes.ts';
 import { registerEditingRoutes } from './editing-routes.ts';
+import { registerIoRoutes } from './io-routes.ts';
 import { trackChapter } from './harness/characters.ts';
 import { extractChapterEvents } from './harness/storymap.ts';
 import { ensureSummary } from './harness/summarize.ts';
@@ -357,6 +358,7 @@ export function createApp(db: Db) {
   registerStoryMapRoutes(app, repos);
   registerCharacterRoutes(app, repos);
   const editing = registerEditingRoutes(app, repos);
+  registerIoRoutes(app, db, repos);
 
   app.get('/api/projects/:id/style', (c) => {
     projects.get(c.req.param('id'));

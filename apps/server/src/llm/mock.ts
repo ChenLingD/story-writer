@@ -301,8 +301,38 @@ function mockEditing(system: string, user: string): string | null {
   return null;
 }
 
+/** 导入草稿整理：说明理解 + 草稿里出现的人物 / 地点提议 */
+function mockDraft(system: string): string | null {
+  if (!system.includes('[任务:草稿整理]')) return null;
+  const draft = system.slice(system.indexOf('【草稿】'));
+  const n = /共 (\d+) 章/.exec(system)?.[1] ?? '?';
+  const items: object[] = [];
+  if (draft.includes('林夏'))
+    items.push({
+      op: 'add',
+      kind: 'bible',
+      data: {
+        type: 'character',
+        name: '林夏',
+        keys: ['林夏'],
+        content: '主角，回到旧宅的年轻女人。',
+      },
+      reason: '首次出现在第1章',
+    });
+  if (draft.includes('旧宅'))
+    items.push({
+      op: 'add',
+      kind: 'bible',
+      data: { type: 'location', name: '旧宅', keys: ['旧宅'], content: '雨夜里林夏回到的老房子。' },
+      reason: '主要场景',
+    });
+  return `我读完了这份草稿（共 ${n} 章）。我的理解：这是一个雨夜归来的故事，林夏回到旧宅，故事停在门被推开的那一刻。\n\n\`\`\`sw:proposals\n${JSON.stringify(items, null, 2)}\n\`\`\``;
+}
+
 function mockReply(system: string, user: string): string {
   const edit = mockEditing(system, user);
+  const draft = mockDraft(system);
+  if (draft) return draft;
   if (edit) return edit;
   const chars = mockCharacters(system);
   if (chars) return chars;

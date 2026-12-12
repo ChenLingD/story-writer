@@ -637,3 +637,8 @@ export interface StepResultDTO {
   head: ChapterVersionDTO;
   steps: ChapterStepsDTO;
 }
+
+/** 导入草稿的结果：新建的章节 */
+export interface DraftImportDTO {
+  chapters: ChapterDTO[];
+}

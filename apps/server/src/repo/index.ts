@@ -49,7 +49,7 @@ export function createRepos(db: Db): Repos {
 }
 
 /** 参考照片目录：数据库旁边的 images/；内存数据库（测试）用临时目录 */
-function imagesDir(db: Db): string {
+export function imagesDir(db: Db): string {
   if (db.path === ':memory:') return path.join(os.tmpdir(), 'sw-images', String(process.pid));
   return path.join(path.dirname(db.path), 'images');
 }

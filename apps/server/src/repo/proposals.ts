@@ -40,11 +40,17 @@ const asList = (v: unknown): string[] | undefined =>
       : undefined;
 
 /** 把模型给的 data 整理成设定条目字段（只保留认识的字段） */
+/** 代词和泛称做关键词会让条目在几乎每段正文里都命中，直接去掉 */
+const GENERIC_KEYS = new Set(
+  '她 他 它 我 你 您 他们 她们 它们 我们 你们 自己 人 公司 部门 房间 家 这里 那里'.split(' '),
+);
+
 function bibleData(data: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const f of BIBLE_FIELDS) if (data[f] !== undefined) out[f] = data[f];
   if (out.type !== undefined) out.type = normalizeBibleType(out.type);
-  if (out.keys !== undefined) out.keys = asList(out.keys) ?? [];
+  if (out.keys !== undefined)
+    out.keys = (asList(out.keys) ?? []).filter((k) => !GENERIC_KEYS.has(k.trim()));
   if (out.secondary_keys !== undefined) out.secondary_keys = asList(out.secondary_keys) ?? [];
   if (typeof out.content !== 'string' && out.content !== undefined)
     out.content = JSON.stringify(out.content);

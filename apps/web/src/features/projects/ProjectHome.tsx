@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ProjectDTO, WritingPace } from '@sw/shared';
 import { del, post } from '../../api.ts';
@@ -6,6 +6,9 @@ import { Button, Dialog, Field, Input, Textarea, cx } from '../../components/ui.
 import { PACES } from '../../labels.ts';
 import { qk, useProjects, useProviders } from '../../queries.ts';
 import { useUI } from '../../store.ts';
+import { HELP } from '../../help.ts';
+import { DraftImportDialog } from '../io/DraftImportDialog.tsx';
+import { restoreFromFile } from '../io/IoMenu.tsx';
 
 export function ProjectHome() {
   const { data: projects = [], isLoading } = useProjects();
@@ -13,6 +16,26 @@ export function ProjectHome() {
   const setProject = useUI((s) => s.setProject);
   const setSettingsOpen = useUI((s) => s.setSettingsOpen);
   const [creating, setCreating] = useState(false);
+  const [fromDraft, setFromDraft] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
+  const zipInput = useRef<HTMLInputElement>(null);
+  const restore = async (file: File | undefined) => {
+    if (!file) return;
+    setRestoreError('');
+    setRestoring(true);
+    try {
+      const r = await restoreFromFile(file);
+      await qc.invalidateQueries({ queryKey: qk.projects });
+      setProject(r.project_id);
+      useUI.getState().setNotice({ text: `已从备份恢复《${r.title}》。` });
+    } catch (e) {
+      setRestoreError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRestoring(false);
+      if (zipInput.current) zipInput.current.value = '';
+    }
+  };
   const qc = useQueryClient();
   const remove = useMutation({
     mutationFn: (id: string) => del(`/projects/${id}`),
@@ -26,10 +49,35 @@ export function ProjectHome() {
         <Button variant="ghost" className="ml-auto" onClick={() => setSettingsOpen(true)}>
           ⚙ 设置
         </Button>
+        <Button
+          variant="ghost"
+          onClick={() => zipInput.current?.click()}
+          disabled={restoring}
+          tip={HELP.restore}
+        >
+          {restoring ? '恢复中…' : '🗄 从备份恢复'}
+        </Button>
+        <input
+          ref={zipInput}
+          type="file"
+          accept=".zip,application/zip"
+          className="hidden"
+          aria-label="选择备份文件"
+          onChange={(e) => void restore(e.target.files?.[0])}
+        />
+        <Button onClick={() => setFromDraft(true)} tip={HELP.draft_new}>
+          📄 从草稿新建
+        </Button>
         <Button variant="primary" onClick={() => setCreating(true)}>
           + 新建项目
         </Button>
       </header>
+      {restoreError && (
+        <p className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
+          {restoreError}
+        </p>
+      )}
+      <DraftImportDialog open={fromDraft} onClose={() => setFromDraft(false)} projectId={null} />
 
       {providers.length === 0 && (
         <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">

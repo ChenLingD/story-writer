@@ -58,9 +58,22 @@ export function repairJson(input: string, opts: { fixQuotes?: boolean } = {}): s
       continue;
     }
     if (ch === '"') inString = true;
-    else if (ch === '{') stack.push('}');
-    else if (ch === '[') stack.push(']');
-    else if (ch === '}' || ch === ']') {
+    else if (ch === '{' || ch === '[') {
+      // 对象里该写键名的地方出现了 ", {"：前面的对象漏了右括号（常见于
+      // [{"data": {...,"reason": "..."}, {...}] 这种 data 没闭合就写了 reason），
+      // 在逗号前把对象补到外层数组为止
+      if (stack.at(-1) === '}' && stack.includes(']')) {
+        let j = i - 1;
+        while (j >= 0 && /\s/.test(text[j]!)) j--;
+        if (text[j] === ',') {
+          let fix = '';
+          while (stack.at(-1) === '}') fix += stack.pop()!;
+          text = text.slice(0, j) + fix + text.slice(j);
+          i += fix.length;
+        }
+      }
+      stack.push(ch === '{' ? '}' : ']');
+    } else if (ch === '}' || ch === ']') {
       if (stack.at(-1) !== ch) {
         if (stack.includes(ch)) {
           // 漏写了内层的右括号（如 [{"data": {...}] 少一个 }）：先补上缺的

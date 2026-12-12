@@ -51,6 +51,23 @@ describe('parseLenientJson', () => {
     });
   });
 
+  it('closes an object that was left open before the next array item', () => {
+    // data 没闭合就写了 reason：下一个元素开头的 ", {" 处才暴露出来
+    const text = `[
+  {"op": "add", "data": {"name": "甲", "content": "说“好”"}, "reason": "一"},
+  {"op": "add", "data": {"name": "乙", "content": "二",
+    "reason": "二"
+  },
+  {"op": "add", "data": {"name": "丙"}, "reason": "三"}
+]`;
+    const r =
+      parseLenientJson<{ data: { name: string; reason?: string }; reason?: string }[]>(text);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.map((x) => x.data.name)).toEqual(['甲', '乙', '丙']);
+    expect(r.value[1]!.data.reason).toBe('二');
+    expect(r.value[0]!.data).toEqual({ name: '甲', content: '说“好”' });
+  });
   it('drops a stray closing bracket in the middle', () => {
     const r = parseLenientJson('{"a": [1, 2]], "b": 3}');
     expect(r).toMatchObject({ ok: true, value: { a: [1, 2], b: 3 } });

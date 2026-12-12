@@ -9,6 +9,7 @@ import { ChatPanel } from '../chat/ChatPanel.tsx';
 import { ArtifactPanel } from '../artifact/ArtifactPanel.tsx';
 import { ContextDrawer } from '../chat/ContextDrawer.tsx';
 import { BranchMenu } from './BranchMenu.tsx';
+import { IoMenu } from '../io/IoMenu.tsx';
 import { StoryMapPage } from '../storymap/StoryMapPage.tsx';
 import { CharactersPage } from '../characters/CharactersPage.tsx';
 
@@ -194,6 +195,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             👥 人物
           </button>
         </Tip>
+        <IoMenu projectId={projectId} />
         <span className="ml-auto" />
         <Tip content={HELP.modelBadge}>
           <button

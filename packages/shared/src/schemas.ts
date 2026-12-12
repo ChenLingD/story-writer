@@ -353,3 +353,12 @@ export const selectionEditSchema = z.object({
   /** 上一次的结果，用于"再调整" */
   previous: z.string().default(''),
 });
+
+/** 导入草稿（M5）：切好的章节 */
+export const draftImportSchema = z.object({
+  chapters: z
+    .array(z.object({ title: z.string().default(''), content: z.string().default('') }))
+    .min(1, '没有可导入的章节')
+    .max(3000, '章节太多了（超过 3000 章），请分几次导入'),
+  file_name: z.string().max(200).optional(),
+});

@@ -490,6 +490,7 @@ const PROMPT_LABELS: Record<string, string> = {
   'map.revise': '故事图 · 按批注修订',
   'characters.track': '人物 · 定稿后跟踪经历和状态',
   'characters.classify': '人物 · 分类建议',
+  'import.extract': '导入草稿 · 整理人物和设定',
 };
 
 function PromptsSection() {

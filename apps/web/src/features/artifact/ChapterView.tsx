@@ -101,6 +101,9 @@ export function ChapterView({ projectId }: { projectId: string }) {
           <li>回到这里，一章一章规划节拍、写正文。</li>
         </ol>
         <p className="text-xs text-stone-500">也可以打开顶部的"📑 目录"，点"+ 新章节"手动添加。</p>
+        <p className="text-xs text-stone-500">
+          已经有写好的草稿？点顶部"📦 导入 / 导出"→"导入草稿"，按章节标题自动切分。
+        </p>
       </div>
     );
   }
