@@ -161,6 +161,8 @@ function MapInner({ projectId }: { projectId: string }) {
         data: { label: col.label, count: inCol.length, titles: inCol.map((n) => n.title), compact },
         draggable: false,
         selectable: false,
+        // 章节列不能拖；加 nopan 让按住它拖动时也不会带着整张图移动
+        className: 'nopan',
       });
     }
     if (map.fork && view === 'narrative') {

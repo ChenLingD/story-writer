@@ -119,8 +119,9 @@ export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
   return (
     <div
       style={{ width: NODE_W }}
+      title="章节标题块：位置跟着章节顺序，不能拖动。拖动事件卡片可以调整位置，拖动空白处移动整张图。"
       className={cx(
-        'rounded-lg border border-stone-300 bg-stone-100 px-3 py-2 dark:border-stone-700 dark:bg-stone-800',
+        'cursor-default rounded-lg border border-stone-300 bg-stone-100 px-3 py-2 dark:border-stone-700 dark:bg-stone-800',
         data.compact && 'min-h-40 border-2 bg-white text-base dark:bg-stone-900',
       )}
     >
