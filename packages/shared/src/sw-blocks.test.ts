@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { extractProse, mentionedChapterNo } from './chat-prose.ts';
 import { splitSwBlocks } from './sw-blocks.ts';
 import { parseLenientJson } from './lenient-json.ts';
 
@@ -99,5 +100,54 @@ describe('splitSwBlocks', () => {
     const { blocks } = splitSwBlocks('```sw:beats\n完全不是JSON\n```');
     expect(blocks[0]?.error).toBeTruthy();
     expect(blocks[0]?.raw).toBe('完全不是JSON');
+  });
+});
+
+describe('extractProse', () => {
+  const reply = [
+    '可以。我按这一版把第1集定死了。',
+    '',
+    '---',
+    '',
+    '# 第1集《守塔人》定稿',
+    '',
+    '**时长**：2分30秒。',
+    '',
+    '**第一场｜码头 · 白天**',
+    '',
+    '船长："今晚有雾。"',
+    '',
+    '**【这一场的关键】**她在等那盏灯亮。',
+    '',
+    '---',
+    '',
+    '**第二场｜灯塔 · 夜**',
+    '',
+    '她往上走。',
+    '',
+    '**【本集结束】**画面停住。',
+    '',
+    '## 两个留白',
+    '',
+    '1. 塔顶的灯是谁点的。',
+  ].join('\n');
+
+  it('keeps the scenes, drops the preface, inline notes and trailing remarks', () => {
+    expect(extractProse(reply)).toEqual({
+      text: '第一场｜码头 · 白天\n\n船长："今晚有雾。"\n\n第二场｜灯塔 · 夜\n\n她往上走。\n\n【本集结束】画面停住。',
+      trimmed: true,
+    });
+  });
+
+  it('falls back to everything after the title, stopping at a notes heading', () => {
+    const r = extractProse('好的。\n\n# 第3章\n\n他推开门。\n\n## 说明\n\n这里留白。');
+    expect(r.text).toBe('他推开门。');
+  });
+
+  it('finds which chapter the reply is about', () => {
+    expect(mentionedChapterNo(reply)).toBe(1);
+    expect(mentionedChapterNo('第十二集的结尾')).toBe(12);
+    expect(mentionedChapterNo('第二十三章')).toBe(23);
+    expect(mentionedChapterNo('随便聊聊')).toBeNull();
   });
 });

@@ -6,3 +6,4 @@ export * from './dto.ts';
 export * from './text.ts';
 export * from './sillytavern.ts';
 export * from './bible-match.ts';
+export * from './chat-prose.ts';

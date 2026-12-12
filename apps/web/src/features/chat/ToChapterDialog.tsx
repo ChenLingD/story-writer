@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ChapterDTO, ChapterVersionDTO } from '@sw/shared';
+import { countWords, extractProse, markdownToProse, mentionedChapterNo } from '@sw/shared';
+import { get, put } from '../../api.ts';
+import { Button, Dialog, Field, Select, Textarea } from '../../components/ui.tsx';
+import { HELP } from '../../help.ts';
+import { qk } from '../../queries.ts';
+import { useUI } from '../../store.ts';
+
+/**
+ * 把对话里的一段稿子放进某一章正文。
+ * 默认自动挑出正文（去掉开场白和给作者的说明），作者可以在框里再改。
+ */
+export function ToChapterDialog({
+  projectId,
+  reply,
+  chapters,
+  onClose,
+}: {
+  projectId: string;
+  reply: string;
+  chapters: ChapterDTO[];
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const current = useUI((s) => s.chapterId);
+  const [initial] = useState(() => {
+    const sel = window.getSelection()?.toString().trim() ?? '';
+    // 先在消息里选中了一段：只放选中的部分
+    if (sel.length >= 20 && reply.includes(sel.slice(0, 20)))
+      return { text: markdownToProse(sel), how: 'selection' as const };
+    const ex = extractProse(reply);
+    return { text: ex.text, how: ex.trimmed ? ('auto' as const) : ('all' as const) };
+  });
+  const [text, setText] = useState(initial.text);
+  const [chapterId, setChapterId] = useState(() => {
+    const no = mentionedChapterNo(reply);
+    return (no && chapters[no - 1]?.id) || current || chapters[0]?.id || '';
+  });
+  const [mode, setMode] = useState<'replace' | 'append'>('replace');
+  const target = chapters.find((c) => c.id === chapterId);
+  const hasContent = (target?.word_count ?? 0) > 0;
+
+  const save = useMutation({
+    mutationFn: async () => {
+      let content = text.trim();
+      if (hasContent && mode === 'append') {
+        const cur = await get<ChapterVersionDTO | { content: string }>(
+          `/projects/${projectId}/chapters/${chapterId}/content`,
+        );
+        content = `${cur.content.trim()}\n\n${content}`;
+      }
+      return put<ChapterVersionDTO>(`/projects/${projectId}/chapters/${chapterId}/content`, {
+        content,
+      });
+    },
+    onSuccess: async (v) => {
+      qc.setQueryData(qk.content(projectId, chapterId), v);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
+        qc.invalidateQueries({ queryKey: qk.versions(projectId, chapterId) }),
+      ]);
+      const ui = useUI.getState();
+      ui.setChapter(chapterId);
+      ui.setTab('text');
+      ui.setNotice({
+        text: `已放进「${target?.title ?? ''}」正文（${countWords(text)} 字）。在右边检查、修改，满意后点"✔ 标记定稿"。`,
+      });
+      onClose();
+    },
+  });
+
+  return (
+    <Dialog open onClose={onClose} title="放进章节正文" wide>
+      <div className="space-y-3 text-sm">
+        <p className="text-xs text-stone-500">
+          {initial.how === 'selection'
+            ? '只放你在消息里选中的部分。'
+            : initial.how === 'auto'
+              ? '已自动去掉开场白、夹在中间的【这一场的关键】之类的说明，以及结尾给你的备注。请检查一下，可以直接在框里改。'
+              : '没找到明显的开场白或备注，下面是整条回复，请删掉不属于正文的部分。'}
+          加粗、标题符号已去掉。
+        </p>
+        <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+          <Field label="放进哪一章">
+            <Select
+              aria-label="放进哪一章"
+              value={chapterId}
+              onChange={(e) => setChapterId(e.target.value)}
+            >
+              {chapters.map((c, i) => (
+                <option key={c.id} value={c.id}>
+                  第{i + 1}章 {c.title}
+                  {c.word_count ? `（已有 ${c.word_count} 字）` : '（空）'}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {hasContent && (
+            <div className="flex gap-3 pb-2 text-xs" role="radiogroup" aria-label="已有正文时">
+              <label className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  checked={mode === 'replace'}
+                  onChange={() => setMode('replace')}
+                />
+                替换（旧的留在历史里）
+              </label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  checked={mode === 'append'}
+                  onChange={() => setMode('append')}
+                />
+                接在后面
+              </label>
+            </div>
+          )}
+        </div>
+        <Textarea
+          aria-label="要放进正文的内容"
+          rows={16}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-stone-500">约 {countWords(text)} 字</span>
+          {save.error && <span className="text-xs text-red-600">{save.error.message}</span>}
+          <Button className="ml-auto" variant="ghost" onClick={onClose}>
+            取消
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!text.trim() || !chapterId || save.isPending}
+            onClick={() => save.mutate()}
+            tip={HELP.to_chapter}
+          >
+            {save.isPending ? '保存中…' : '放进正文'}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

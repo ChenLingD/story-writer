@@ -14,6 +14,7 @@ import { useFinalize } from '../artifact/useFinalize.ts';
 import { useStoryFlow, type NextAction, type StoryFlow } from '../workspace/flow.ts';
 import { BlockCard } from './BlockCards.tsx';
 import { ProposalList } from './ProposalCards.tsx';
+import { ToChapterDialog } from './ToChapterDialog.tsx';
 
 export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: conv } = useConversation(projectId);
@@ -381,6 +382,7 @@ function Message({
   const setTab = useUI((s) => s.setTab);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.content);
+  const [toChapter, setToChapter] = useState(false);
 
   const sibIdx = m.sibling_ids.indexOf(m.id);
   const switchTo = async (id: string) => {
@@ -552,6 +554,25 @@ function Message({
             ↻ 重新生成
           </button>
         </Tip>
+        {m.mode !== 'write' && chapters.length > 0 && countWords(text) >= 200 && (
+          <Tip content={HELP.to_chapter}>
+            <button
+              className="hover:text-stone-700"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setToChapter(true)}
+            >
+              📄 放进正文
+            </button>
+          </Tip>
+        )}
+        {toChapter && (
+          <ToChapterDialog
+            projectId={projectId}
+            reply={text}
+            chapters={chapters}
+            onClose={() => setToChapter(false)}
+          />
+        )}
         <Tip content={HELP.contextView}>
           <button className="hover:text-stone-700" onClick={() => showContext(m.id)}>
             📋 本次发送内容
