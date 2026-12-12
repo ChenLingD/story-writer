@@ -70,3 +70,7 @@ export function setCommentHighlights(editor: Editor, items: HighlightItem[]) {
   if (editor.isDestroyed) return;
   editor.view.dispatch(editor.state.tr.setMeta(key, items).setMeta('addToHistory', false));
 }
+
+export function getCommentHighlights(editor: Editor): HighlightItem[] {
+  return key.getState(editor.state) ?? [];
+}

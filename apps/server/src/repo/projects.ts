@@ -35,8 +35,15 @@ interface BranchRow {
   outline_version_id: string | null;
   fork_point: string | null;
   chapter_status: string;
+  redo: string;
   created_at: string;
 }
+
+/** 撤销 / 重做时显示的一步 */
+export type StepInfo = Pick<
+  ChapterVersionDTO,
+  'id' | 'source' | 'note' | 'word_count' | 'created_at' | 'updated_at'
+>;
 
 export class ProjectRepo {
   constructor(private db: DatabaseSync) {}
@@ -473,8 +480,10 @@ export class ProjectRepo {
       source === 'manual' &&
       head?.source === 'manual' &&
       Date.now() - Date.parse(head.created_at) < MANUAL_MERGE_WINDOW_MS &&
-      !this.versionSharedWithOtherBranch(projectId, b.id, head.id)
+      !this.versionSharedWithOtherBranch(projectId, b.id, head.id) &&
+      !this.hasChildren(head.id)
     ) {
+      this.setRedo(b, chapterId, []);
       this.db
         .prepare('UPDATE chapter_versions SET content=?, word_count=?, updated_at=? WHERE id=?')
         .run(content, wc, t, head.id);
@@ -491,12 +500,89 @@ export class ProjectRepo {
         )
         .run(id, chapterId, headId, content, wc, source, note, t, t);
       this.setHeads(b.id, { ...heads, [chapterId]: id });
+      this.setRedo(b, chapterId, []);
       const status = this.chapter(projectId, chapterId).status;
       if (status === 'empty' || status === 'planning')
         this.setStatus(projectId, chapterId, 'draft');
     });
     this.touch(projectId);
     return this.version(id);
+  }
+
+  // ---------- 撤销 / 重做（像 Word 的 Ctrl+Z / Ctrl+Y） ----------
+  private hasChildren(versionId: string): boolean {
+    return !!this.db
+      .prepare('SELECT 1 FROM chapter_versions WHERE parent_version_id = ? LIMIT 1')
+      .get(versionId);
+  }
+
+  private redoStack(b: BranchRow, chapterId: string): string[] {
+    return parseJson<Record<string, string[]>>(b.redo, {})[chapterId] ?? [];
+  }
+
+  private setRedo(b: BranchRow, chapterId: string, stack: string[]) {
+    const all = parseJson<Record<string, string[]>>(b.redo, {});
+    if (!stack.length && !all[chapterId]) return;
+    if (stack.length) all[chapterId] = stack;
+    else delete all[chapterId];
+    this.db.prepare('UPDATE story_branches SET redo=? WHERE id=?').run(JSON.stringify(all), b.id);
+  }
+
+  private stepInfo(id: string | null | undefined): StepInfo | null {
+    if (!id) return null;
+    return this.db
+      .prepare(
+        'SELECT id, source, note, word_count, created_at, updated_at FROM chapter_versions WHERE id = ?',
+      )
+      .get(id) as unknown as StepInfo | null;
+  }
+
+  /** 撤销会撤掉哪一步（当前版本）、重做会回到哪一步 */
+  steps(projectId: string, chapterId: string): { undo: StepInfo | null; redo: StepInfo | null } {
+    const b = this.branch(projectId);
+    const headId = this.heads(b)[chapterId] ?? null;
+    const head = headId ? this.version(headId) : null;
+    const stack = this.redoStack(b, chapterId);
+    return {
+      undo: head && head.parent_version_id ? this.stepInfo(head.id) : null,
+      redo: this.stepInfo(stack[stack.length - 1]),
+    };
+  }
+
+  /** 撤销：head 退回上一版本，当前版本进重做栈。返回被撤掉的那一步 */
+  undoStep(projectId: string, chapterId: string): { step: StepInfo; head: ChapterVersionDTO } {
+    const b = this.branch(projectId);
+    const heads = this.heads(b);
+    const headId = heads[chapterId];
+    const head = headId ? this.version(headId) : null;
+    if (!head || !head.parent_version_id)
+      throw new HttpError(409, '已经是最早的一步，没有可撤销的了');
+    this.tx(() => {
+      this.setHeads(b.id, { ...heads, [chapterId]: head.parent_version_id });
+      this.setRedo(b, chapterId, [...this.redoStack(b, chapterId), head.id]);
+    });
+    this.touch(projectId);
+    return { step: this.stepInfo(head.id)!, head: this.version(head.parent_version_id) };
+  }
+
+  /** 重做：回到最近撤销掉的那一步 */
+  redoStep(projectId: string, chapterId: string): { step: StepInfo; head: ChapterVersionDTO } {
+    const b = this.branch(projectId);
+    const heads = this.heads(b);
+    const stack = this.redoStack(b, chapterId);
+    const id = stack[stack.length - 1];
+    if (!id) throw new HttpError(409, '没有可重做的了');
+    const v = this.version(id);
+    if (v.parent_version_id !== (heads[chapterId] ?? null)) {
+      this.setRedo(b, chapterId, []);
+      throw new HttpError(409, '正文在撤销之后又改过了，不能重做');
+    }
+    this.tx(() => {
+      this.setHeads(b.id, { ...heads, [chapterId]: id });
+      this.setRedo(b, chapterId, stack.slice(0, -1));
+    });
+    this.touch(projectId);
+    return { step: this.stepInfo(id)!, head: v };
   }
 
   restoreVersion(projectId: string, chapterId: string, versionId: string): ChapterVersionDTO {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterCommentDTO } from '@sw/shared';
 import { post, put } from '../../api.ts';
@@ -11,6 +11,13 @@ import { useUI } from '../../store.ts';
 import { BeatsPanel } from './BeatsPanel.tsx';
 import { ChapterEditor, type EditorHandle } from './ChapterEditor.tsx';
 import { CommentsPanel, useComments } from './editing/CommentsPanel.tsx';
+import {
+  describeStep,
+  StepBanner,
+  useStepAction,
+  useSteps,
+  type LastStep,
+} from './editing/UndoRedo.tsx';
 import { SummaryPanel } from './SummaryPanel.tsx';
 import { useFinalize } from './useFinalize.ts';
 import { VersionHistory } from './VersionHistory.tsx';
@@ -30,6 +37,43 @@ export function ChapterView({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const { data: comments = NO_COMMENTS } = useComments(projectId, chapterId ?? '');
   const openComments = comments.filter((c) => !c.resolved).length;
+
+  // 撤销 / 重做（版本级，像 Word 的 Ctrl+Z）
+  const { data: steps } = useSteps(projectId, chapterId ?? '');
+  const [last, setLast] = useState<LastStep | null>(null);
+  const [lastFor, setLastFor] = useState(chapterId);
+  if (lastFor !== chapterId) {
+    setLastFor(chapterId);
+    setLast(null);
+  }
+  const stepAction = useStepAction(
+    projectId,
+    chapterId ?? '',
+    async () => {
+      await handle?.flush();
+    },
+    setLast,
+  );
+  const busy = stepAction.isPending || !!streaming;
+  const doStep = (kind: 'undo' | 'redo') => {
+    if (busy || !steps?.[kind]) return;
+    stepAction.mutate(kind);
+  };
+  // 焦点不在输入框 / 正文里时（比如刚点过按钮），Ctrl+Z / Ctrl+Y 也按版本撤销 / 重做
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      const kind = k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : k === 'y' ? 'redo' : null;
+      if (!kind) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      e.preventDefault();
+      doStep(kind);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const idx = chapters.findIndex((c) => c.id === chapterId);
   const chapter = idx >= 0 ? chapters[idx]! : null;
@@ -77,6 +121,34 @@ export function ChapterView({ projectId }: { projectId: string }) {
           {chapter.word_count.toLocaleString()} 字
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="撤销"
+            disabled={busy || !steps?.undo}
+            onClick={() => doStep('undo')}
+            tip={
+              steps?.undo
+                ? `撤销（Ctrl+Z）：${describeStep(steps.undo)}\n\n${HELP.undo_step}`
+                : '没有可撤销的修改'
+            }
+          >
+            ↶
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="重做"
+            disabled={busy || !steps?.redo}
+            onClick={() => doStep('redo')}
+            tip={
+              steps?.redo
+                ? `重做（Ctrl+Y）：${describeStep(steps.redo)}`
+                : '没有可重做的（撤销之后才能重做）'
+            }
+          >
+            ↷
+          </Button>
           <Tip content={HELP.pace}>
             <label className="flex items-center gap-1 text-xs text-stone-500">
               节奏
@@ -152,6 +224,17 @@ export function ChapterView({ projectId }: { projectId: string }) {
         hasContent={!!existing}
       />
 
+      {last && (
+        <StepBanner
+          last={last}
+          canUndo={!!steps?.undo}
+          canRedo={!!steps?.redo}
+          busy={busy}
+          onStep={doStep}
+          onClose={() => setLast(null)}
+        />
+      )}
+
       <div className={cx('flex gap-4 px-8 py-6', commentsOpen && 'pr-4')}>
         <div className="min-w-0 flex-1">
           {isWriting ? (
@@ -174,6 +257,7 @@ export function ChapterView({ projectId }: { projectId: string }) {
                 setCommentsOpen(true);
               }}
               onCommentAdded={() => setCommentsOpen(true)}
+              onVersionStep={doStep}
             />
           )}
           {!isWriting && (

@@ -24,6 +24,7 @@
 
 **story_branches**：id, project_id, name, `parent_branch_id`, `heads` JSON（`{chapterId: versionId}`，键也决定这条线有哪些章节）, `outline_version_id`, `chapter_status` JSON（`{chapterId: status}`，章节状态按线区分）, created_at
 > 分出新线时复制 heads、chapter_status、outline_version_id，以及该线的 beat_plans、chapter_summaries 和当前对话路径；版本内容共享，写入时才产生新版本。设定集、风格卡、待办是项目级的，所有线共用。
+> 迁移 011 加 `redo` JSON（`{chapterId: [versionId…]}`）：撤销时 head 退回 parent_version_id，被撤掉的版本进重做栈；任何新写入清空该章的重做栈。手动编辑不再合并进已经有子版本的版本（避免改写撤销前的历史）。
 
 **chapters**：id, project_id, order_index, title, status(`empty|planning|draft|final`), `pace`（为空时使用项目默认）, created_at
 > 章节本身跨分支共享"身份"；内容由分支 heads 指向的版本决定。分支中新增章节只会出现在该分支 heads 中。

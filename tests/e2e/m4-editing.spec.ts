@@ -79,4 +79,35 @@ test('M4：选区精简 → 批注 → 按批注修订 → 对话改正文 → �
   await bar.getByRole('button', { name: '↶ 撤回 AI 这一段' }).click();
   await expect(body).not.toContainText('门后传来一声咳嗽');
   await expect(body).toContainText('门开了。（已按批注修改）');
+
+  // 6. 撤销 / 重做：撤回的那段可以重做回来；再撤销一步看改动；在正文里按 Ctrl+Z
+  const redo = page.getByRole('button', { name: '重做', exact: true });
+  await redo.click();
+  await expect(body).toContainText('门后传来一声咳嗽');
+  const banner = page.getByTestId('step-banner');
+  await expect(banner).toContainText('↷ 已重做：AI 接写');
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(body).not.toContainText('门后传来一声咳嗽');
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(banner).toContainText('↶ 已撤销：对话修改');
+  await expect(body).toContainText('雨还没有停。');
+  await banner.getByRole('button', { name: '看改动' }).click();
+  await expect(banner).toContainText('一刻也没有停');
+  await shot(page, 'm4-04-undo');
+  await body.click();
+  await page.keyboard.press('Control+y');
+  await expect(body).toContainText('雨还没有停，一刻也没有停。');
+  await page.keyboard.press('Control+z');
+  await expect(body).toContainText('雨还没有停。');
+  await expect(body).not.toContainText('一刻也没有停');
+
+  // 打字后 Ctrl+Z 先撤销打的字，不会退回版本
+  await body.getByText('门开了。（已按批注修改）').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('她进去了');
+  await expect(body).toContainText('她进去了');
+  await page.keyboard.press('Control+z');
+  await expect(body).not.toContainText('她进去了');
+  await expect(body).toContainText('门开了。（已按批注修改）');
+  await expect(body).toContainText('雨还没有停。');
 });

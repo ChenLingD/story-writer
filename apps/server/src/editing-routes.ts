@@ -110,17 +110,42 @@ export function registerEditingRoutes(app: Hono, repos: Repos) {
 
   // ---------- 撤回上一段（逐节拍 / 共写接龙 / 续写） ----------
   /** 当前版本是 AI 接写的一段时，回到接写之前的版本；逐节拍写作的进度退回一格 */
+  /** 逐节拍写的一段被撤销 / 重做时，同步节拍进度 */
+  const syncBeat = (
+    pid: string,
+    cid: string,
+    step: { source: string; note: string },
+    d: 1 | -1,
+  ) => {
+    if (step.source !== 'ai' || !/第\d+个节拍/.test(step.note)) return;
+    if (projects.effectivePace(pid, cid) !== 'beat_by_beat') return;
+    const plan = projects.beats(pid, cid);
+    projects.setBeatProgress(pid, cid, Math.max(0, plan.progress + d));
+  };
+
+  // 撤销 / 重做（像 Word 的 Ctrl+Z / Ctrl+Y）：移动当前版本指针，不新建版本
+  app.get(`${ch}/steps`, (c) => c.json(projects.steps(c.req.param('id'), c.req.param('cid'))));
+  app.post(`${ch}/undo`, (c) => {
+    const [pid, cid] = [c.req.param('id'), c.req.param('cid')];
+    const r = projects.undoStep(pid, cid);
+    syncBeat(pid, cid, r.step, -1);
+    return c.json({ ...r, steps: projects.steps(pid, cid) });
+  });
+  app.post(`${ch}/redo`, (c) => {
+    const [pid, cid] = [c.req.param('id'), c.req.param('cid')];
+    const r = projects.redoStep(pid, cid);
+    syncBeat(pid, cid, r.step, 1);
+    return c.json({ ...r, steps: projects.steps(pid, cid) });
+  });
+
   app.post(`${ch}/undo-segment`, (c) => {
     const [pid, cid] = [c.req.param('id'), c.req.param('cid')];
     const head = projects.headVersion(pid, cid);
     if (!head || head.source !== 'ai' || !head.parent_version_id)
       throw new HttpError(409, '当前正文不是 AI 刚接写的一段，没有可撤回的');
-    const parent = projects.version(head.parent_version_id);
-    const v = projects.saveContent(pid, cid, parent.content, 'restore', '撤回 AI 接写的一段');
-    const plan = projects.beats(pid, cid);
-    if (plan.progress > 0 && projects.effectivePace(pid, cid) === 'beat_by_beat')
-      projects.setBeatProgress(pid, cid, plan.progress - 1);
-    return c.json({ version: v, beats: projects.beats(pid, cid) });
+    const r = projects.undoStep(pid, cid);
+    syncBeat(pid, cid, r.step, -1);
+    return c.json({ version: r.head, beats: projects.beats(pid, cid) });
   });
 
   return { applyChapterEdits };

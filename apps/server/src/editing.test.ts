@@ -244,6 +244,53 @@ describe('M4 编辑交互', () => {
     );
   });
 
+  it('撤销 / 重做：移动版本指针，不新建版本；撤销后再写就不能重做；逐节拍进度跟着变', async () => {
+    const url = `${base}/chapters/${ch.id}`;
+    type Steps = { undo: { note: string } | null; redo: { note: string } | null };
+    await call(app, 'PUT', `${url}/content`, { content: 'A' });
+    await call(app, 'PUT', `${url}/content`, { content: 'B', source: 'revise', note: '精简' });
+    await call(app, 'PUT', `${url}/content`, { content: 'C', source: 'revise', note: '扩写' });
+    const versions = async () => (await call<unknown[]>(app, 'GET', `${url}/versions`)).length;
+    const n = await versions();
+
+    let st = await call<Steps>(app, 'GET', `${url}/steps`);
+    expect(st.undo?.note).toBe('扩写');
+    expect(st.redo).toBeNull();
+    const u = await call<{ step: { note: string }; steps: Steps }>(app, 'POST', `${url}/undo`);
+    expect(u.step.note).toBe('扩写');
+    expect(await content()).toBe('B');
+    await call(app, 'POST', `${url}/undo`);
+    expect(await content()).toBe('A');
+    st = await call<Steps>(app, 'GET', `${url}/steps`);
+    expect(st.redo?.note).toBe('精简');
+    await call(app, 'POST', `${url}/redo`);
+    expect(await content()).toBe('B');
+    expect(await versions()).toBe(n);
+
+    // 撤销后手动改：新建版本（不覆盖被撤销前的历史），重做栈清空
+    await call(app, 'POST', `${url}/undo`);
+    await call(app, 'PUT', `${url}/content`, { content: 'A2' });
+    expect(await versions()).toBe(n + 1);
+    st = await call<Steps>(app, 'GET', `${url}/steps`);
+    expect(st.redo).toBeNull();
+    await expect(call(app, 'POST', `${url}/redo`)).rejects.toThrow(/没有可重做/);
+
+    // 逐节拍：撤销一个节拍进度减一，重做加回来
+    await call(app, 'PUT', `${url}/content`, { content: '' });
+    await call(app, 'PUT', url, { pace: 'beat_by_beat' });
+    await call(app, 'PUT', `${url}/beats`, {
+      beats: [{ text: '回到旧宅' }, { text: '推门' }],
+      confirmed: true,
+    });
+    await turn({ mode: 'write' });
+    await turn({ mode: 'write' });
+    await call(app, 'POST', `${url}/undo`);
+    expect((await call<BeatPlanDTO>(app, 'GET', `${url}/beats`)).progress).toBe(1);
+    await call(app, 'POST', `${url}/redo`);
+    expect((await call<BeatPlanDTO>(app, 'GET', `${url}/beats`)).progress).toBe(2);
+    expect(await content()).toMatch(/第2个节拍/);
+  });
+
   it('分出故事线时批注跟着复制，之后各自独立', async () => {
     const url = `${base}/chapters/${ch.id}/comments`;
     const a = await call<ChapterCommentDTO>(app, 'POST', url, {

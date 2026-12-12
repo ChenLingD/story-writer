@@ -617,3 +617,23 @@ export interface ChapterEditPayload {
   rewrite?: string;
   note: string;
 }
+
+/** 撤销 / 重做的一步（M4）：一个章节版本的摘要 */
+export interface StepInfoDTO {
+  id: string;
+  source: ChapterVersionDTO['source'];
+  note: string;
+  word_count: number;
+  created_at: string;
+  updated_at: string;
+}
+/** undo：撤销会撤掉的当前这一步；redo：重做会回到的那一步 */
+export interface ChapterStepsDTO {
+  undo: StepInfoDTO | null;
+  redo: StepInfoDTO | null;
+}
+export interface StepResultDTO {
+  step: StepInfoDTO;
+  head: ChapterVersionDTO;
+  steps: ChapterStepsDTO;
+}

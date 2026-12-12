@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
+import { EditorState } from '@tiptap/pm/state';
+import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ChapterCommentDTO, ChapterVersionDTO, SelectionAction } from '@sw/shared';
 import { applyEdits } from '@sw/shared';
@@ -10,8 +12,13 @@ import { Tip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
-import { CommentHighlight, setCommentHighlights } from './editing/commentHighlight.ts';
+import {
+  CommentHighlight,
+  getCommentHighlights,
+  setCommentHighlights,
+} from './editing/commentHighlight.ts';
 import { SelectionCard, type CardKind, type SelectionInfo } from './editing/SelectionCard.tsx';
+import { stepsKey } from './editing/UndoRedo.tsx';
 
 const SAVE_DELAY_MS = 1500;
 const AROUND = 1000;
@@ -65,6 +72,31 @@ export interface EditorHandle {
     note: string,
     range?: { from: number; to: number },
   ): Promise<boolean>;
+  /** 立即保存还没存的修改（撤销 / 重做版本前调用） */
+  flush(): Promise<void>;
+}
+
+/**
+ * 清空编辑器的打字撤销记录。正文被外部替换（AI 写入、修订、撤销版本）后调用：
+ * 之后 Ctrl+Z 不会去撤销替换之前的打字，而是按版本一步步往回退。
+ */
+function resetHistory(editor: Editor) {
+  if (editor.isDestroyed) return;
+  const keep = getCommentHighlights(editor);
+  const s = editor.state;
+  editor.view.updateState(
+    EditorState.create({ doc: s.doc, plugins: s.plugins, selection: s.selection }),
+  );
+  setCommentHighlights(editor, keep);
+}
+
+type StepKind = 'undo' | 'redo';
+
+/** Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z → 撤销还是重做 */
+function stepKey(e: KeyboardEvent): StepKind | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+  const k = e.key.toLowerCase();
+  return k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : k === 'y' ? 'redo' : null;
 }
 
 export function ChapterEditor({
@@ -76,6 +108,7 @@ export function ChapterEditor({
   onReady,
   onCommentClick,
   onCommentAdded,
+  onVersionStep,
 }: {
   projectId: string;
   chapterId: string;
@@ -85,6 +118,7 @@ export function ChapterEditor({
   onReady?: (h: EditorHandle | null) => void;
   onCommentClick?: (id: string) => void;
   onCommentAdded?: () => void;
+  onVersionStep?: (kind: StepKind) => void;
 }) {
   const qc = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -94,9 +128,11 @@ export function ChapterEditor({
   );
   const [card, setCard] = useState<{ kind: CardKind; sel: SelectionInfo } | null>(null);
   const clickRef = useRef(onCommentClick);
+  const stepRef = useRef(onVersionStep);
   useEffect(() => {
     clickRef.current = onCommentClick;
-  }, [onCommentClick]);
+    stepRef.current = onVersionStep;
+  }, [onCommentClick, onVersionStep]);
 
   const save = async (editor: Editor, meta?: { source: 'revise'; note: string }) => {
     if (!dirty.current) return;
@@ -108,6 +144,7 @@ export function ChapterEditor({
         { content: editorToText(editor), ...meta },
       );
       qc.setQueryData(qk.content(projectId, chapterId), v);
+      void qc.invalidateQueries({ queryKey: stepsKey(projectId, chapterId) });
       void qc.invalidateQueries({ queryKey: qk.chapters(projectId) });
       void qc.invalidateQueries({ queryKey: qk.versions(projectId, chapterId) });
       void qc.invalidateQueries({ queryKey: qk.summary(projectId, chapterId) });
@@ -131,6 +168,16 @@ export function ChapterEditor({
     content: textToHtml(loaded?.content ?? ''),
     editorProps: {
       attributes: { class: 'prose-story min-h-[50vh] outline-none', 'aria-label': '章节正文' },
+      // Ctrl+Z / Ctrl+Y：还有打字记录就交给编辑器撤销打字，没有了就按版本撤销 / 重做
+      handleKeyDown: (view, event) => {
+        const kind = stepKey(event);
+        if (!kind || !stepRef.current) return false;
+        const depth = kind === 'undo' ? undoDepth(view.state) : redoDepth(view.state);
+        if (depth > 0) return false;
+        event.preventDefault();
+        stepRef.current(kind);
+        return true;
+      },
       handleClick: (_view, _pos, event) => {
         const el = (event.target as HTMLElement | null)?.closest?.('[data-comment-id]');
         const id = el?.getAttribute('data-comment-id');
@@ -153,6 +200,7 @@ export function ChapterEditor({
     if (!editor || !loaded || dirty.current) return;
     if (editorToText(editor) !== (loaded.content ?? '').trim()) {
       editor.commands.setContent(textToHtml(loaded.content ?? ''), { emitUpdate: false });
+      resetHistory(editor);
     }
   }, [editor, loaded]);
 
@@ -205,12 +253,17 @@ export function ChapterEditor({
       if (timer.current) clearTimeout(timer.current);
       dirty.current = true;
       await save(editor, { source: 'revise', note });
+      resetHistory(editor);
       return true;
     };
     onReady?.({
       text: () => editorToText(editor),
       select: (q) => selectQuote(editor, q),
       replace,
+      flush: async () => {
+        if (timer.current) clearTimeout(timer.current);
+        await save(editor);
+      },
     });
     return () => onReady?.(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -317,6 +370,7 @@ export function ChapterEditor({
               if (timer.current) clearTimeout(timer.current);
               dirty.current = true;
               await save(editor, { source: 'revise', note });
+              resetHistory(editor);
             }
             return ok;
           }}
