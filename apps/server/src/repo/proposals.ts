@@ -90,7 +90,15 @@ export class ProposalRepo {
     const items = (Array.isArray(value) ? value : [value])
       .map((v) => proposalItemSchema.safeParse(v))
       .filter((r) => r.success)
-      .map((r) => r.data as ProposalItem);
+      .map((r) => r.data as ProposalItem)
+      .map((it) => {
+        // 括号漏写修复后，reason 可能落进了 data 里
+        if (!it.reason && typeof it.data.reason === 'string') {
+          const { reason, ...data } = it.data;
+          return { ...it, reason: reason as string, data };
+        }
+        return it;
+      });
     let n = 0;
     for (const it of items) {
       if (it.kind === 'bible' || it.kind === 'setting' || it.kind === 'character') {

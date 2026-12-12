@@ -3,7 +3,7 @@
  * - 代码围栏、前后多余文字
  * - 尾逗号
  * - 智能引号 / 全角引号（仅当不替换就解析不了时）
- * - 闭合后多余的括号或文字
+ * - 闭合后多余的括号或文字；中间漏写或多写的右括号
  * - 被截断的输出（自动补全未闭合的字符串、括号）
  */
 export type LenientResult<T = unknown> =
@@ -61,6 +61,20 @@ export function repairJson(input: string, opts: { fixQuotes?: boolean } = {}): s
     else if (ch === '{') stack.push('}');
     else if (ch === '[') stack.push(']');
     else if (ch === '}' || ch === ']') {
+      if (stack.at(-1) !== ch) {
+        if (stack.includes(ch)) {
+          // 漏写了内层的右括号（如 [{"data": {...}] 少一个 }）：先补上缺的
+          let fix = '';
+          while (stack.at(-1) !== ch) fix += stack.pop()!;
+          text = text.slice(0, i) + fix + text.slice(i);
+          i += fix.length;
+        } else {
+          // 多余的右括号：删掉
+          text = text.slice(0, i) + text.slice(i + 1);
+          i--;
+          continue;
+        }
+      }
       stack.pop();
       if (stack.length === 0) {
         end = i + 1;

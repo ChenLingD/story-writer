@@ -41,6 +41,20 @@ describe('parseLenientJson', () => {
     expect(r).toMatchObject({ ok: true, value: { a: '第一行\n第二行' } });
   });
 
+  it('adds a missing inner closing brace before the closing bracket', () => {
+    const r = parseLenientJson('[{"op": "add", "data": {"name": "第1集", "reason": "锚点"}]');
+    expect(r).toEqual({
+      ok: true,
+      value: [{ op: 'add', data: { name: '第1集', reason: '锚点' } }],
+      repaired: true,
+    });
+  });
+
+  it('drops a stray closing bracket in the middle', () => {
+    const r = parseLenientJson('{"a": [1, 2]], "b": 3}');
+    expect(r).toMatchObject({ ok: true, value: { a: [1, 2], b: 3 } });
+  });
+
   it('fails cleanly when there is no JSON', () => {
     expect(parseLenientJson('没有内容').ok).toBe(false);
   });
