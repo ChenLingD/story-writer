@@ -23,11 +23,17 @@ const TASK_BY_MODE = {
 /** 关键词扫描范围：最近几条对话 */
 const SCAN_HISTORY_MESSAGES = 4;
 
-function writePromptKey(pace: WritingPace): PromptKey {
+function writePromptKey(pace: WritingPace, cont: boolean): PromptKey {
+  if (cont || pace === 'freeform') return 'mode.write_freeform';
   if (pace === 'quick') return 'mode.write_quick';
-  if (pace === 'freeform') return 'mode.write_freeform';
+  if (pace === 'beat_by_beat') return 'mode.write_beat';
+  if (pace === 'cowrite') return 'mode.write_cowrite';
   return 'mode.write';
 }
+
+/** 写作结果接在已有正文后面（而不是整章替换）的情况 */
+const appends = (pace: WritingPace, cont: boolean) =>
+  cont || pace === 'freeform' || pace === 'beat_by_beat' || pace === 'cowrite';
 
 /**
  * 作者在对话里表示"这章可以了 / 可以写下一章了"（FR-7 触发之一）。
@@ -72,17 +78,33 @@ export async function runTurn(
   const chapter = req.chapter_id ? projects.chapter(projectId, req.chapter_id) : null;
   const pace = projects.effectivePace(projectId, chapter?.id);
 
-  if (req.mode === 'revise') throw new HttpError(422, '修订模式将在 M4 实现');
-  if ((req.mode === 'beats' || req.mode === 'write') && !chapter) {
+  if ((req.mode === 'beats' || req.mode === 'write' || req.mode === 'revise') && !chapter) {
     throw new HttpError(422, '请先选择一个章节');
   }
+  const cont = req.mode === 'write' && req.write_action === 'continue';
   const beatPlan = chapter ? projects.beats(projectId, chapter.id) : null;
-  if (req.mode === 'write' && pace !== 'quick' && pace !== 'freeform' && !beatPlan?.confirmed) {
+  if (
+    req.mode === 'write' &&
+    !cont &&
+    (pace === 'planned' || pace === 'beat_by_beat') &&
+    !beatPlan?.confirmed
+  ) {
     throw new HttpError(
       409,
       '当前写作节奏需要先确认本章节拍。可以先规划节拍，或把本章节奏切换为"快速"/"自由续写"。',
     );
   }
+  const beatNo =
+    req.mode === 'write' && !cont && pace === 'beat_by_beat' ? (beatPlan?.progress ?? 0) + 1 : 0;
+  if (beatNo && beatNo > (beatPlan?.beats.length ?? 0))
+    throw new HttpError(409, '本章的节拍都写完了。可以继续修改，或者标记定稿。');
+  if (cont && !(chapter && projects.headVersion(projectId, chapter.id)?.content.trim()))
+    throw new HttpError(422, '这一章还没有正文，没法续写');
+  if (
+    req.mode === 'revise' &&
+    !(chapter && projects.headVersion(projectId, chapter.id)?.content.trim())
+  )
+    throw new HttpError(422, '这一章还没有正文，没有可修改的内容');
 
   const route = providers.resolve(TASK_BY_MODE[req.mode]);
 
@@ -136,13 +158,18 @@ export async function runTurn(
   const idx = chapter ? chapters.findIndex((c) => c.id === chapter.id) : -1;
   const prev = idx > 0 ? chapters[idx - 1] : undefined;
   const chNo = idx + 1;
+  const beat = beatNo ? beatPlan!.beats[beatNo - 1]! : null;
   const vars = {
     title: project.title,
     chapter_no: chNo,
     chapter_title: chapter?.title || `第${chNo}章`,
+    beat_no: beatNo,
+    beat_total: beatPlan?.beats.length ?? 0,
+    beat_text: beat ? `${beat.text}${beat.notes ? `（${beat.notes}）` : ''}` : '',
   };
+  const append = req.mode === 'write' && appends(pace, cont);
   const instructionKey: PromptKey =
-    req.mode === 'write' ? writePromptKey(pace) : (`mode.${req.mode}` as PromptKey);
+    req.mode === 'write' ? writePromptKey(pace, cont) : (`mode.${req.mode}` as PromptKey);
   const taskInstruction = render(prompts.get(instructionKey), vars);
   const outline = projects.outline(projectId).data;
   const chapterText = chapter ? (projects.headVersion(projectId, chapter.id)?.content ?? '') : '';
@@ -202,6 +229,7 @@ export async function runTurn(
     premise: project.description,
     mode: req.mode,
     pace,
+    append,
     outline,
     chapters,
     chapter,
@@ -287,9 +315,17 @@ export async function runTurn(
     const prose = cleanProse(output);
     if (prose) {
       const existing = projects.headVersion(projectId, chapter.id)?.content ?? '';
-      const content = pace === 'freeform' && existing ? `${existing.trimEnd()}\n\n${prose}` : prose;
-      const note = status === 'done' ? '' : '生成被中断，内容不完整';
+      const content = append && existing ? `${existing.trimEnd()}\n\n${prose}` : prose;
+      const note =
+        status !== 'done'
+          ? '生成被中断，内容不完整'
+          : beatNo
+            ? `第${beatNo}个节拍`
+            : append && existing
+              ? 'AI 接写'
+              : '';
       chapterVersionId = projects.saveContent(projectId, chapter.id, content, 'ai', note).id;
+      if (beatNo && status === 'done') projects.setBeatProgress(projectId, chapter.id, beatNo);
     }
   } else {
     parsed = splitSwBlocks(output);
@@ -308,6 +344,11 @@ export async function runTurn(
     if (b.kind === 'proposals' && b.value !== undefined)
       proposals.createFromBlock(projectId, assistantId, b.value);
   }
+  // 正文修改（sw:revision）：每处修改成为待确认卡片，确认后才改正文
+  if (req.mode === 'revise' && chapter)
+    for (const b of parsed?.blocks ?? [])
+      if (b.kind === 'revision' && b.value !== undefined)
+        proposals.createChapterEdits(projectId, assistantId, chapter.id, b.value);
   // 待办（sw:agenda）：新问题直接登记；结论变成待确认提议
   applyAgendaBlocks(repos, projectId, assistantId, parsed?.blocks ?? []);
   // 定稿建议卡片

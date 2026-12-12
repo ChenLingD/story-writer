@@ -7,6 +7,8 @@ export interface StreamingState {
   assistantId: string | null;
   mode: WorkMode;
   chapterId: string | null;
+  /** 续写：正文流式显示时接在已有正文后面 */
+  append?: boolean;
   text: string;
   /** 准备阶段的进度（例如正在补前文摘要） */
   status?: string;

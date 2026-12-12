@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterDTO, ConversationDTO, MessageDTO, WorkMode } from '@sw/shared';
-import { countWords } from '@sw/shared';
+import { countWords, looksLikeChapterEdit } from '@sw/shared';
 import { post } from '../../api.ts';
 import { Markdown } from '../../components/Markdown.tsx';
 import { Tip } from '../../components/Tooltip.tsx';
@@ -50,17 +50,24 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const busy = !!streaming || finalize.isPending || createChapters.isPending;
 
   /** 发起一次 AI 任务；输入框里的文字作为补充要求 */
-  const runMode = (mode: WorkMode) => {
+  const runMode = (mode: WorkMode, writeAction?: 'continue') => {
     if (busy) return;
     const text = input.trim();
     setInput('');
-    if (mode === 'write' || mode === 'beats') setTab('text');
-    void turn({ mode, input: text, chapter_id: flow.chapter?.id ?? null });
+    if (mode === 'write' || mode === 'beats' || mode === 'revise') setTab('text');
+    void turn({
+      mode,
+      input: text,
+      chapter_id: flow.chapter?.id ?? null,
+      ...(writeAction ? { write_action: writeAction } : {}),
+    });
   };
 
   const sendChat = () => {
     if (busy || !input.trim()) return;
-    runMode('brainstorm');
+    // 当前章有正文、话里是在要求改正文时，按"修改正文"处理（AI 给出可确认的修改卡片）
+    const edit = !!flow.chapter && flow.chapter.word_count > 0 && looksLikeChapterEdit(input);
+    runMode(edit ? 'revise' : 'brainstorm');
   };
 
   const runNext = (a: NextAction) => {
@@ -266,7 +273,7 @@ function ActionsMenu({
 }: {
   flow: StoryFlow;
   disabled: boolean;
-  onRun: (m: WorkMode) => void;
+  onRun: (m: WorkMode, writeAction?: 'continue') => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -287,7 +294,14 @@ function ActionsMenu({
 
   const ch = flow.chapter;
   const chLabel = ch ? `第${flow.chapterNo}章` : '本章';
-  const items: { mode: WorkMode; label: string; desc: string; blocked?: string }[] = [
+  const noText = !ch?.word_count ? '这一章还没有正文。' : undefined;
+  const items: {
+    mode: WorkMode;
+    label: string;
+    desc: string;
+    blocked?: string;
+    action?: 'continue';
+  }[] = [
     { mode: 'outline', label: '📑 整理 / 更新大纲', desc: HELP.act_outline },
     {
       mode: 'beats',
@@ -300,6 +314,19 @@ function ActionsMenu({
       label: `✍ 写${chLabel}`,
       desc: HELP.act_write,
       blocked: !ch ? HELP.act_need_chapter : flow.writeBlocked ? HELP.act_write_blocked : undefined,
+    },
+    {
+      mode: 'write',
+      action: 'continue',
+      label: `➕ 在${chLabel}末尾续写`,
+      desc: HELP.act_continue,
+      blocked: !ch ? HELP.act_need_chapter : noText,
+    },
+    {
+      mode: 'revise',
+      label: `✏️ 按要求修改${chLabel}`,
+      desc: HELP.act_revise,
+      blocked: !ch ? HELP.act_need_chapter : noText,
     },
   ];
 
@@ -325,12 +352,12 @@ function ActionsMenu({
           </p>
           {items.map((it) => (
             <button
-              key={it.mode}
+              key={it.mode + (it.action ?? '')}
               role="menuitem"
               disabled={!!it.blocked}
               onClick={() => {
                 setOpen(false);
-                onRun(it.mode);
+                onRun(it.mode, it.action);
               }}
               className="block w-full px-3 py-2 text-left hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-stone-800"
             >
@@ -509,7 +536,12 @@ function Message({
         // 解析成功的提议 / 待办块由下方的卡片展示
         .filter(
           (b) =>
-            !((b.kind === 'proposals' || b.kind === 'agenda') && !b.error && b.value !== undefined),
+            // 设定提议、待办、正文修改都显示为下方的确认卡片，不再重复显示原始内容
+            !(
+              (b.kind === 'proposals' || b.kind === 'agenda' || b.kind === 'revision') &&
+              !b.error &&
+              b.value !== undefined
+            ),
         )
         .map((b, i) => (
           <BlockCard

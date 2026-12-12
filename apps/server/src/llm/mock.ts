@@ -226,7 +226,84 @@ function mockCharacters(system: string): string | null {
   return null;
 }
 
+/** M4 编辑交互：修改正文、选区改写、按批注修订、逐节拍 / 共写接龙 */
+function mockEditing(system: string, user: string): string | null {
+  const block = (v: object) => ['```sw:revision', JSON.stringify(v, null, 2), '```'].join('\n');
+  if (system.includes('[任务:修改正文]')) {
+    const paras = [...system.matchAll(/^\[第(\d+)段\] (.+)$/gm)].map((m) => m[2]!);
+    if (/人称|整章/.test(user))
+      return [
+        '我理解你想把整章换成第一人称，情节和细节都不动。',
+        '',
+        block({
+          rewrite: paras.map((x) => x.replace(/林夏/g, '我')).join('\n\n'),
+          note: '整章改为第一人称',
+        }),
+      ].join('\n');
+    const n =
+      Number(
+        /第(\d+|[一二三四五])段/
+          .exec(user)?.[1]
+          ?.replace(/[一二三四五]/, (c) => String('一二三四五'.indexOf(c) + 1)),
+      ) || 1;
+    const quote = paras[n - 1] ?? paras[0] ?? '';
+    return [
+      `我理解你想改第${n}段，让它更紧凑一些，其他段落不动。`,
+      '',
+      block({
+        edits: [
+          {
+            quote,
+            replacement: `${quote.replace(/。$/, '')}，一刻也没有停。`,
+            note: `改写第${n}段`,
+          },
+        ],
+      }),
+    ].join('\n');
+  }
+  if (system.includes('[任务:选区改写]')) {
+    const quote = /【选中的文字】\n([\s\S]*?)\n\n后文：/.exec(system)?.[1] ?? '';
+    const request = /作者的要求：(.*)/.exec(system)?.[1] ?? '';
+    const again = system.includes('你上一次给的改法是');
+    const replacement = request.startsWith('精简')
+      ? quote.slice(0, Math.max(2, Math.ceil(quote.length / 2)))
+      : request.startsWith('扩写')
+        ? `${quote}风从门缝里钻进来，带着潮湿的土腥味。`
+        : `${again ? '（再改）' : ''}${quote.replace(/。$/, '')}——她没有回头。`;
+    return block({
+      understanding: `你想${request.slice(0, 12)}，我保留原来的事实，只调整写法。`,
+      replacement,
+    });
+  }
+  if (system.includes('[任务:按批注修订]')) {
+    const items = [...system.matchAll(/^(C\d+) 针对「([^」]*)」：(.*)$/gm)].map((m) =>
+      m[3]!.includes('?') || m[3]!.includes('？')
+        ? {
+            comment: m[1],
+            understanding: '这是个问题，不需要改正文：这里是有意留白。',
+            quote: '',
+            replacement: '',
+          }
+        : {
+            comment: m[1],
+            understanding: `按批注"${m[3]}"修改这句。`,
+            quote: m[2],
+            replacement: `${m[2]}（已按批注修改）`,
+          },
+    );
+    return block({ items });
+  }
+  if (system.includes('逐节拍写作：只写第')) {
+    const n = /第 (\d+) 个节拍/.exec(system)?.[1] ?? '1';
+    return `这是第${n}个节拍的正文。林夏把手按在门上，停了一会儿。`;
+  }
+  if (system.includes('共写接龙')) return '门后传来一声咳嗽，很轻，像是怕吵醒谁。';
+  return null;
+}
+
 function mockReply(system: string, user: string): string {
+  const edit = mockEditing(system, user);
+  if (edit) return edit;
   const chars = mockCharacters(system);
   if (chars) return chars;
   const map = mockStoryMap(system);

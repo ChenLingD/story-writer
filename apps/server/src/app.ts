@@ -14,6 +14,7 @@ import { applyAgendaBlocks } from './harness/agenda.ts';
 import { registerPortraitRoutes } from './portrait-routes.ts';
 import { registerStoryMapRoutes } from './storymap-routes.ts';
 import { registerCharacterRoutes } from './characters-routes.ts';
+import { registerEditingRoutes } from './editing-routes.ts';
 import { trackChapter } from './harness/characters.ts';
 import { extractChapterEvents } from './harness/storymap.ts';
 import { ensureSummary } from './harness/summarize.ts';
@@ -216,9 +217,21 @@ export function createApp(db: Db) {
     return c.json(v ?? { id: null, content: '' });
   });
   app.put('/api/projects/:id/chapters/:cid/content', async (c) => {
-    const { content } = (await c.req.json()) as { content: string };
+    const { content, source, note } = (await c.req.json()) as {
+      content: string;
+      source?: string;
+      note?: string;
+    };
+    // 编辑器里接受的 AI 改写（选区改写、按批注修订）单独存成"修订"版本
+    const revise = source === 'revise';
     return c.json(
-      projects.saveContent(c.req.param('id'), c.req.param('cid'), String(content ?? ''), 'manual'),
+      projects.saveContent(
+        c.req.param('id'),
+        c.req.param('cid'),
+        String(content ?? ''),
+        revise ? 'revise' : 'manual',
+        revise ? String(note ?? '').slice(0, 120) : '',
+      ),
     );
   });
   app.get('/api/projects/:id/chapters/:cid/versions', (c) => {
@@ -252,6 +265,7 @@ export function createApp(db: Db) {
     conversations.copyActivePath(fromConv, id, branchId);
     repos.storymap.copyBranch(fromBranch, branchId);
     repos.characters.copyBranch(fromBranch, branchId);
+    repos.comments.copyBranch(fromBranch, branchId);
     return c.json(projects.branches(id), 201);
   });
   app.post('/api/projects/:id/branches/:bid/switch', (c) => {
@@ -342,6 +356,7 @@ export function createApp(db: Db) {
   registerPortraitRoutes(app, repos);
   registerStoryMapRoutes(app, repos);
   registerCharacterRoutes(app, repos);
+  const editing = registerEditingRoutes(app, repos);
 
   app.get('/api/projects/:id/style', (c) => {
     projects.get(c.req.param('id'));
@@ -449,6 +464,11 @@ export function createApp(db: Db) {
       if (p.status !== 'pending') throw new HttpError(409, '这条提议已经处理过了');
       const result = await finalize(projectId, p.target_id ?? '');
       return c.json({ proposal: proposals.get(projectId, pid), finalize: result });
+    }
+    if (p.kind === 'chapter_edit') {
+      if (p.status !== 'pending') throw new HttpError(409, '这条修改已经处理过了');
+      const r = editing.applyChapterEdits(projectId, [p]);
+      return c.json({ proposal: r.proposals[0], version: r.version });
     }
     const body = (await c.req.json().catch(() => ({}))) as { payload?: Record<string, unknown> };
     if (p.kind === 'agenda') {

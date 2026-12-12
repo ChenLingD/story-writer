@@ -68,6 +68,8 @@ export interface BeatPlanDTO {
   chapter_id: string;
   beats: Beat[];
   confirmed: boolean;
+  /** 逐节拍写作：已经写完的节拍数（M4） */
+  progress: number;
 }
 
 export interface MessageDTO {
@@ -569,4 +571,49 @@ export interface ClassifyResultDTO {
   state_fields: number;
   merges: number;
   model: string;
+}
+
+// ---------- M4 编辑交互 ----------
+export type SelectionAction = 'rewrite' | 'expand' | 'condense' | 'restyle' | 'custom';
+
+/** 选区改写的结果：AI 先说它理解的意图，再给替换文字 */
+export interface SelectionEditDTO {
+  understanding: string;
+  replacement: string;
+  model: string;
+}
+
+/** 正文批注（按故事线保存，用引文定位） */
+export interface ChapterCommentDTO {
+  id: string;
+  chapter_id: string;
+  quote: string;
+  text: string;
+  resolved: boolean;
+  /** 解决方式说明（如"已按批注修改"） */
+  resolution: string;
+  created_at: string;
+}
+
+/** 按批注修订：每条批注的理解和修改 */
+export interface CommentRevisionDTO {
+  items: {
+    comment_id: string;
+    understanding: string;
+    /** 要替换的原文；空 = 这条批注不需要改正文（只回复） */
+    quote: string;
+    replacement: string;
+  }[];
+  model: string;
+}
+
+/** 对话中提议的正文修改（proposal kind=chapter_edit 的 payload） */
+export interface ChapterEditPayload {
+  chapter_id: string;
+  /** 局部修改 */
+  quote?: string;
+  replacement?: string;
+  /** 整章改写 */
+  rewrite?: string;
+  note: string;
 }

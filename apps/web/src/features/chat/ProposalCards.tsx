@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { BibleEntryDTO, BibleType, FinalizeResultDTO, ProposalDTO } from '@sw/shared';
-import { normalizeBibleType } from '@sw/shared';
+import type {
+  BibleEntryDTO,
+  BibleType,
+  ChapterEditPayload,
+  FinalizeResultDTO,
+  ProposalDTO,
+} from '@sw/shared';
+import { locateQuote, normalizeBibleType } from '@sw/shared';
+import { ChapterDiff } from '../../components/ChapterDiff.tsx';
+import { HELP } from '../../help.ts';
 import { post } from '../../api.ts';
 import { Button, Field, Input, Select, Textarea } from '../../components/ui.tsx';
 import { TextDiff } from '../../components/TextDiff.tsx';
 import { BIBLE_TYPES } from '../../labels.ts';
-import { qk } from '../../queries.ts';
+import { qk, useContent } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
 type Payload = Partial<
@@ -23,10 +31,17 @@ export function ProposalList({
   proposals: ProposalDTO[];
   projectId: string;
 }) {
+  const edits = proposals.filter((p) => p.kind === 'chapter_edit' && p.status === 'pending');
+  const messageId = edits[0]?.message_id;
   return (
     <div className="space-y-2">
+      {edits.length > 1 && messageId && (
+        <ApplyAllEdits projectId={projectId} messageId={messageId} count={edits.length} />
+      )}
       {proposals.map((p) =>
-        p.kind === 'chapter_final' ? (
+        p.kind === 'chapter_edit' ? (
+          <ChapterEditCard key={p.id} p={p} projectId={projectId} />
+        ) : p.kind === 'chapter_final' ? (
           <FinalizeCard key={p.id} p={p} projectId={projectId} />
         ) : p.kind === 'bible' ? (
           <BibleProposalCard key={p.id} p={p} projectId={projectId} />
@@ -64,10 +79,140 @@ function useResolve(projectId: string, id: string) {
         qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
         qc.invalidateQueries({ queryKey: ['summary', projectId] }),
         qc.invalidateQueries({ queryKey: qk.agenda(projectId) }),
+        qc.invalidateQueries({ queryKey: ['content', projectId] }),
+        qc.invalidateQueries({ queryKey: ['versions', projectId] }),
       ]);
     },
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
+}
+
+/** 应用之后打开那一章，让作者看到改动 */
+function useShowChapter() {
+  const setChapter = useUI((s) => s.setChapter);
+  const setTab = useUI((s) => s.setTab);
+  return (chapterId: string) => {
+    setChapter(chapterId);
+    setTab('text');
+  };
+}
+
+/** 一次应用这条回复里的全部修改（合成一个版本） */
+function ApplyAllEdits({
+  projectId,
+  messageId,
+  count,
+}: {
+  projectId: string;
+  messageId: string;
+  count: number;
+}) {
+  const qc = useQueryClient();
+  const setError = useUI((s) => s.setError);
+  const setNotice = useUI((s) => s.setNotice);
+  const show = useShowChapter();
+  const apply = useMutation({
+    mutationFn: () =>
+      post<{ applied: string[]; failed: string[]; proposals: ProposalDTO[] }>(
+        `/projects/${projectId}/messages/${messageId}/apply-edits`,
+      ),
+    onSuccess: (r) => {
+      const cid = String(r.proposals[0]?.payload.chapter_id ?? '');
+      if (cid) show(cid);
+      if (r.failed.length)
+        setNotice({
+          text: `应用了 ${r.applied.length} 处修改；${r.failed.length} 处在正文里找不到原文（可能已经改过），没有应用。`,
+        });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
+        qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
+        qc.invalidateQueries({ queryKey: ['content', projectId] }),
+        qc.invalidateQueries({ queryKey: ['versions', projectId] }),
+      ]);
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+  });
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={apply.isPending}
+        onClick={() => apply.mutate()}
+        tip={HELP.edit_apply_all}
+      >
+        全部应用到正文（{count} 处）
+      </Button>
+    </div>
+  );
+}
+
+/** 对话中提议的正文修改：局部修改显示前后对比；整章改写显示全章对比 */
+function ChapterEditCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
+  const resolve = useResolve(projectId, p.id);
+  const show = useShowChapter();
+  const e = p.payload as unknown as ChapterEditPayload;
+  const { data: current } = useContent(projectId, e.chapter_id);
+  const [open, setOpen] = useState(false);
+  const missing = !!e.quote && !!current && !locateQuote(current.content, e.quote);
+  return (
+    <Shell
+      title={e.rewrite ? '✏️ 整章改写' : '✏️ 修改正文'}
+      footer={
+        p.status === 'accepted' ? (
+          <>
+            {done('已应用到正文')}
+            <Button size="sm" variant="ghost" onClick={() => show(e.chapter_id)}>
+              查看
+            </Button>
+          </>
+        ) : p.status === 'rejected' ? (
+          ignored
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={resolve.isPending}
+              onClick={() =>
+                resolve.mutate({ action: 'accept' }, { onSuccess: () => show(e.chapter_id) })
+              }
+              tip={HELP.edit_apply}
+            >
+              应用到正文
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={resolve.isPending}
+              onClick={() => resolve.mutate({ action: 'reject' })}
+            >
+              不要
+            </Button>
+            {missing && (
+              <span className="text-xs text-amber-700">正文里找不到这段原文了，可能已经改过</span>
+            )}
+          </>
+        )
+      }
+    >
+      {e.note && <p className="text-xs text-stone-500">{e.note}</p>}
+      {e.rewrite ? (
+        <>
+          <Button size="sm" variant="ghost" onClick={() => setOpen(!open)}>
+            {open ? '收起对比' : '展开和现在正文的对比'}
+          </Button>
+          {open && current && (
+            <div className="max-h-96 overflow-y-auto">
+              <ChapterDiff before={current.content} after={e.rewrite} />
+            </div>
+          )}
+        </>
+      ) : (
+        <TextDiff before={e.quote ?? ''} after={e.replacement ?? ''} />
+      )}
+    </Shell>
+  );
 }
 
 function Shell({

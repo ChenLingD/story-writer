@@ -87,6 +87,8 @@ export const turnRequestSchema = z.object({
   /** 重新生成：对 parent_id 指向的用户消息重新回复 */
   regenerate: z.boolean().default(false),
   chapter_id: z.string().nullable().optional(),
+  /** 写作模式的变体（M4）：continue = 在章末接着写，不受写作节奏限制 */
+  write_action: z.enum(['continue']).optional(),
 });
 export type TurnRequest = z.input<typeof turnRequestSchema>;
 
@@ -338,4 +340,16 @@ export const characterStateInputSchema = z.object({
   field_key: z.string().min(1),
   value: z.string().default(''),
   chapter_id: z.string().nullable().default(null),
+});
+
+// ---------- M4 编辑交互 ----------
+export const selectionEditSchema = z.object({
+  quote: z.string().min(1, '请先选中要改的文字'),
+  /** 选区前后的文字，帮助 AI 衔接 */
+  before: z.string().default(''),
+  after: z.string().default(''),
+  action: z.enum(['rewrite', 'expand', 'condense', 'restyle', 'custom']),
+  instruction: z.string().default(''),
+  /** 上一次的结果，用于"再调整" */
+  previous: z.string().default(''),
 });

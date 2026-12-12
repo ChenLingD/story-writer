@@ -105,6 +105,7 @@ export function useTurn(projectId: string) {
       assistantId: null,
       mode: req.mode,
       chapterId: req.chapter_id ?? null,
+      append: req.write_action === 'continue',
       text: '',
       abort,
     });
@@ -167,6 +168,7 @@ export function useTurn(projectId: string) {
         qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['content', projectId] }) : null,
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['versions', projectId] }) : null,
+        req.chapter_id ? qc.invalidateQueries({ queryKey: ['beats', projectId] }) : null,
         qc.invalidateQueries({ queryKey: ['summary', projectId] }),
         qc.invalidateQueries({ queryKey: qk.agenda(projectId) }),
       ]);

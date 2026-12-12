@@ -1,13 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ChapterVersionDTO } from '@sw/shared';
+import type { ChapterCommentDTO, ChapterVersionDTO, SelectionAction } from '@sw/shared';
+import { applyEdits } from '@sw/shared';
 import { put } from '../../api.ts';
+import { Tip } from '../../components/Tooltip.tsx';
+import { HELP } from '../../help.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
+import { CommentHighlight, setCommentHighlights } from './editing/commentHighlight.ts';
+import { SelectionCard, type CardKind, type SelectionInfo } from './editing/SelectionCard.tsx';
 
 const SAVE_DELAY_MS = 1500;
+const AROUND = 1000;
 
 /** 在编辑器里找一段原文，返回 ProseMirror 位置（先找全文，找不到再找开头一小段） */
 export function findQuote(editor: Editor, quote: string): { from: number; to: number } | null {
@@ -15,16 +22,22 @@ export function findQuote(editor: Editor, quote: string): { from: number; to: nu
     (q) => q.length >= 2,
   );
   for (const q of tries) {
-    let hit: { from: number; to: number } | null = null;
-    editor.state.doc.descendants((node, pos) => {
-      if (hit || !node.isTextblock) return !hit;
-      const i = node.textContent.indexOf(q);
-      if (i >= 0) hit = { from: pos + 1 + i, to: pos + 1 + i + q.length };
-      return false;
-    });
+    const hit = findExact(editor, q);
     if (hit) return hit;
   }
   return null;
+}
+
+/** 在单个段落里逐字找（替换正文时用，不能只匹配一部分） */
+function findExact(editor: Editor, q: string): { from: number; to: number } | null {
+  let hit: { from: number; to: number } | null = null;
+  editor.state.doc.descendants((node, pos) => {
+    if (hit || !node.isTextblock) return !hit;
+    const i = node.textContent.indexOf(q);
+    if (i >= 0) hit = { from: pos + 1 + i, to: pos + 1 + i + q.length };
+    return false;
+  });
+  return hit;
 }
 
 /** 正文存储格式：段落之间空一行的纯文本 */
@@ -41,14 +54,37 @@ export function editorToText(editor: Editor): string {
     .trim();
 }
 
+/** 给批注面板等外部组件用：读正文、定位、用 AI 的修改替换一段 */
+export interface EditorHandle {
+  text(): string;
+  select(quote: string): boolean;
+  /** 替换一段原文并立即存成"修订"版本；range 里的文字仍等于 quote 时优先用 range */
+  replace(
+    quote: string,
+    replacement: string,
+    note: string,
+    range?: { from: number; to: number },
+  ): Promise<boolean>;
+}
+
 export function ChapterEditor({
   projectId,
   chapterId,
   loaded,
+  comments = [],
+  activeCommentId = null,
+  onReady,
+  onCommentClick,
+  onCommentAdded,
 }: {
   projectId: string;
   chapterId: string;
   loaded: ChapterVersionDTO | { id: null; content: string } | undefined;
+  comments?: ChapterCommentDTO[];
+  activeCommentId?: string | null;
+  onReady?: (h: EditorHandle | null) => void;
+  onCommentClick?: (id: string) => void;
+  onCommentAdded?: () => void;
 }) {
   const qc = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,17 +92,20 @@ export function ChapterEditor({
   const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>(
     'idle',
   );
+  const [card, setCard] = useState<{ kind: CardKind; sel: SelectionInfo } | null>(null);
+  const clickRef = useRef(onCommentClick);
+  useEffect(() => {
+    clickRef.current = onCommentClick;
+  }, [onCommentClick]);
 
-  const save = async (editor: Editor) => {
+  const save = async (editor: Editor, meta?: { source: 'revise'; note: string }) => {
     if (!dirty.current) return;
     dirty.current = false;
     setSaveState('saving');
     try {
       const v = await put<ChapterVersionDTO>(
         `/projects/${projectId}/chapters/${chapterId}/content`,
-        {
-          content: editorToText(editor),
-        },
+        { content: editorToText(editor), ...meta },
       );
       qc.setQueryData(qk.content(projectId, chapterId), v);
       void qc.invalidateQueries({ queryKey: qk.chapters(projectId) });
@@ -87,10 +126,17 @@ export function ChapterEditor({
         blockquote: false,
         horizontalRule: false,
       }),
+      CommentHighlight,
     ],
     content: textToHtml(loaded?.content ?? ''),
     editorProps: {
       attributes: { class: 'prose-story min-h-[50vh] outline-none', 'aria-label': '章节正文' },
+      handleClick: (_view, _pos, event) => {
+        const el = (event.target as HTMLElement | null)?.closest?.('[data-comment-id]');
+        const id = el?.getAttribute('data-comment-id');
+        if (id) clickRef.current?.(id);
+        return false;
+      },
     },
     onUpdate: ({ editor }) => {
       dirty.current = true;
@@ -102,7 +148,7 @@ export function ChapterEditor({
 
   const isEmpty = useEditorState({ editor, selector: (ctx) => ctx.editor?.isEmpty ?? true });
 
-  // 外部内容变化（AI 写入、恢复版本）且本地没有未保存修改时，刷新编辑器
+  // 外部内容变化（AI 写入、恢复版本、对话修改）且本地没有未保存修改时，刷新编辑器
   useEffect(() => {
     if (!editor || !loaded || dirty.current) return;
     if (editorToText(editor) !== (loaded.content ?? '').trim()) {
@@ -110,20 +156,65 @@ export function ChapterEditor({
     }
   }, [editor, loaded]);
 
-  // 从故事图"跳到原文"：内容加载好后选中那段并滚动过去
+  // 批注高亮
+  const highlights = useMemo(
+    () =>
+      comments
+        .filter((c) => !c.resolved)
+        .map((c) => ({ id: c.id, quote: c.quote, active: c.id === activeCommentId })),
+    [comments, activeCommentId],
+  );
+  useEffect(() => {
+    if (editor) setCommentHighlights(editor, highlights);
+  }, [editor, highlights, loaded]);
+
+  // 从故事图 / 人物页"跳到原文"：内容加载好后选中那段并滚动过去
   const textFocus = useUI((s) => s.textFocus);
   useEffect(() => {
     if (!editor || !loaded || !textFocus || textFocus.chapterId !== chapterId) return;
     const t = setTimeout(() => {
       useUI.getState().setTextFocus(null);
-      const r = findQuote(editor, textFocus.quote);
-      if (!r) return;
-      editor.chain().focus().setTextSelection(r).run();
-      const dom = editor.view.domAtPos(r.from).node;
-      (dom instanceof Element ? dom : dom.parentElement)?.scrollIntoView({ block: 'center' });
+      selectQuote(editor, textFocus.quote);
     }, 30);
     return () => clearTimeout(t);
   }, [editor, loaded, textFocus, chapterId]);
+
+  // 对外的操作句柄
+  useEffect(() => {
+    if (!editor) return;
+    const replace: EditorHandle['replace'] = async (quote, replacement, note, range) => {
+      const doc = editor.state.doc;
+      const r =
+        range &&
+        range.to <= doc.content.size &&
+        doc.textBetween(range.from, range.to, '\n\n') === quote
+          ? range
+          : findExact(editor, quote.trim());
+      if (r) {
+        const chain = editor.chain().focus();
+        if (!replacement) chain.deleteRange(r).run();
+        else if (!replacement.includes('\n'))
+          chain.insertContentAt(r, { type: 'text', text: replacement }).run();
+        else chain.insertContentAt(r, textToHtml(replacement)).run();
+      } else {
+        // 跨段落或原文被轻微改动：按纯文本定位替换
+        const res = applyEdits(editorToText(editor), [{ quote, replacement }]);
+        if (!res.applied[0]) return false;
+        editor.commands.setContent(textToHtml(res.text), { emitUpdate: false });
+      }
+      if (timer.current) clearTimeout(timer.current);
+      dirty.current = true;
+      await save(editor, { source: 'revise', note });
+      return true;
+    };
+    onReady?.({
+      text: () => editorToText(editor),
+      select: (q) => selectQuote(editor, q),
+      replace,
+    });
+    return () => onReady?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
 
   // 切换章节或卸载时立即保存
   useEffect(() => {
@@ -134,6 +225,32 @@ export function ChapterEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
+  const openCard = (kind: CardKind) => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    const doc = editor.state.doc;
+    const quote = doc.textBetween(from, to, '\n\n').trim();
+    if (!quote) return;
+    setCard({
+      kind,
+      sel: {
+        from,
+        to,
+        quote,
+        before: doc.textBetween(Math.max(0, from - AROUND), from, '\n\n'),
+        after: doc.textBetween(to, Math.min(doc.content.size, to + AROUND), '\n\n'),
+      },
+    });
+  };
+
+  const ACTIONS: { kind: SelectionAction; label: string; tip: string }[] = [
+    { kind: 'rewrite', label: '✨ 改写', tip: HELP.sel_rewrite },
+    { kind: 'expand', label: '➕ 扩写', tip: HELP.sel_expand },
+    { kind: 'condense', label: '➖ 精简', tip: HELP.sel_condense },
+    { kind: 'restyle', label: '🎨 换风格', tip: HELP.sel_restyle },
+    { kind: 'custom', label: '✏️ 自定义', tip: HELP.sel_custom },
+  ];
+
   return (
     <div className="relative">
       <span className="absolute -top-4 right-0 text-xs text-stone-400" aria-live="polite">
@@ -142,12 +259,99 @@ export function ChapterEditor({
         {saveState === 'saved' && '已保存'}
         {saveState === 'error' && <span className="text-red-600">保存失败，继续编辑时会重试</span>}
       </span>
+      {editor && (
+        <BubbleMenu
+          editor={editor}
+          shouldShow={({ state }) => !card && !state.selection.empty && editor.isEditable}
+          options={{ placement: 'top' }}
+        >
+          <div
+            role="toolbar"
+            aria-label="选中文字的操作"
+            className="flex overflow-hidden rounded-lg border border-stone-200 bg-white text-xs shadow-lg dark:border-stone-700 dark:bg-stone-900"
+          >
+            {ACTIONS.map((a) => (
+              <Tip key={a.kind} content={a.tip}>
+                <button
+                  className="px-2 py-1.5 whitespace-nowrap hover:bg-stone-100 dark:hover:bg-stone-800"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => openCard(a.kind)}
+                >
+                  {a.label}
+                </button>
+              </Tip>
+            ))}
+            <Tip content={HELP.sel_comment}>
+              <button
+                className="border-l border-stone-200 px-2 py-1.5 whitespace-nowrap hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => openCard('comment')}
+              >
+                💬 批注
+              </button>
+            </Tip>
+          </div>
+        </BubbleMenu>
+      )}
       <EditorContent editor={editor} />
       {isEmpty && (
         <p className="pointer-events-none absolute top-0 left-0 text-stone-400 prose-story">
           在这里直接写，或在左侧对话中让 AI 规划节拍并写作。
         </p>
       )}
+      {card && editor && (
+        <SelectionCard
+          key={`${card.kind}:${card.sel.from}`}
+          projectId={projectId}
+          chapterId={chapterId}
+          kind={card.kind}
+          sel={card.sel}
+          onClose={() => {
+            setCard(null);
+            // 收起选区，浮出菜单随之消失
+            if (!editor.isDestroyed) editor.commands.setTextSelection(editor.state.selection.to);
+          }}
+          onAccept={async (replacement, note) => {
+            const ok = await replaceIn(editor, card.sel, replacement);
+            if (ok) {
+              if (timer.current) clearTimeout(timer.current);
+              dirty.current = true;
+              await save(editor, { source: 'revise', note });
+            }
+            return ok;
+          }}
+          onCommentAdded={onCommentAdded}
+        />
+      )}
     </div>
   );
+}
+
+function selectQuote(editor: Editor, quote: string) {
+  const r = findQuote(editor, quote);
+  if (!r) return false;
+  editor.chain().focus().setTextSelection(r).run();
+  const dom = editor.view.domAtPos(r.from).node;
+  (dom instanceof Element ? dom : dom.parentElement)?.scrollIntoView({ block: 'center' });
+  return true;
+}
+
+/** 替换选区：选区内的文字没变就直接替换，否则按原文重新定位 */
+async function replaceIn(editor: Editor, sel: SelectionInfo, replacement: string) {
+  const doc = editor.state.doc;
+  const r: { from: number; to: number } | null =
+    sel.to <= doc.content.size && doc.textBetween(sel.from, sel.to, '\n\n').trim() === sel.quote
+      ? { from: sel.from, to: sel.to }
+      : findExact(editor, sel.quote);
+  if (!r) {
+    const res = applyEdits(editorToText(editor), [{ quote: sel.quote, replacement }]);
+    if (!res.applied[0]) return false;
+    editor.commands.setContent(textToHtml(res.text), { emitUpdate: false });
+    return true;
+  }
+  const chain = editor.chain().focus();
+  if (!replacement.includes('\n')) chain.insertContentAt(r, { type: 'text', text: replacement });
+  else chain.insertContentAt(r, textToHtml(replacement));
+  chain.run();
+  return true;
 }

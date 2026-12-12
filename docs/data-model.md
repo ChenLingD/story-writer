@@ -47,7 +47,7 @@
 **bridges**（待圆事项）：id, project_id, conflict_id, content, target_chapter_id（可空，表示"之后某章"）, status(`open|done|dropped`)
 > status=open 的待圆事项在规划/写作后续章节时加入上下文。
 
-**beat_plans**：id, chapter_id, branch_id, beats JSON（`[{id, text, notes}]`）, confirmed BOOL, created_at
+**beat_plans**：id, chapter_id, branch_id, beats JSON（`[{id, text, notes}]`）, confirmed BOOL, progress INT（逐节拍已写到第几个，迁移 010）, created_at
 
 **outline_versions**：id, project_id, parent_id, data JSON（`{logline, synopsis, arcs[], chapters:[{title, gist}]}`）, created_at
 
@@ -130,8 +130,12 @@
 
 **agenda_events**：id, item_id, action(`created|decided|dropped|reopened|edited`), note, message_id, created_at — 每项的完整历史。
 
-**proposals**：id, project_id, message_id, op(`add|update|delete|merge`), kind(`bible|chapter_final|agenda|outline|node|edge|foreshadow|section_template|tag_dimension|tag|relation|state_field`), target_id, payload JSON, reason, status(`pending|accepted|rejected`), created_at, resolved_at
-> M2 实现：`bible`（新增/修改/删除设定，按名称或关键词对齐已有条目；新增被接受后 target_id 指向新条目）和 `chapter_final`（定稿建议卡片，target_id = 章节）。其他种类先保存展示，后续里程碑支持自动应用。
+**proposals**：id, project_id, message_id, op(`add|update|delete|merge`), kind(`bible|chapter_final|chapter_edit|agenda|outline|node|edge|foreshadow|section_template|tag_dimension|tag|relation|state_field`), target_id, payload JSON, reason, status(`pending|accepted|rejected`), created_at, resolved_at
+> M2 实现：`bible`（新增/修改/删除设定，按名称或关键词对齐已有条目；新增被接受后 target_id 指向新条目）和 `chapter_final`（定稿建议卡片，target_id = 章节）。M4 加 `chapter_edit`（对话修改正文：payload `{chapter_id, quote, replacement, note}` 或 `{chapter_id, rewrite, note}`，接受时按原文定位应用到当前版本，存为 revise 版本）。其他种类先保存展示，后续里程碑支持自动应用。
+
+**chapter_comments**（M4 实现，迁移 010）：id, project_id, branch_id, chapter_id, quote（批注针对的原文，用来高亮和重定位）, text, resolved BOOL, resolution（处理结果）, created_at — 分出新线时复制。高亮用编辑器装饰显示，不写进正文。
+
+> 下面的 comments 是更完整的远期设计（故事图批注、讨论回复），目前只实现了上面的正文批注。
 
 **comments**：id, project_id, target_kind(`chapter|node|edge`), target_id, chapter_version_id（仅正文批注）, anchor JSON（正文：ProseMirror from/to + 引用文本用于重定位）, parent_comment_id（讨论回复）, text, resolved BOOL, created_at
 

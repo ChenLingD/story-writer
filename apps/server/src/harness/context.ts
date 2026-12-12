@@ -11,7 +11,7 @@ import type {
   WorkMode,
   WritingPace,
 } from '@sw/shared';
-import { estimateTokens, tailText } from '@sw/shared';
+import { estimateTokens, numberParagraphs, tailText } from '@sw/shared';
 import type { ChatMessage } from '../llm/types.ts';
 
 export interface ContextInput {
@@ -22,6 +22,8 @@ export interface ContextInput {
   premise?: string;
   mode: WorkMode;
   pace: WritingPace;
+  /** 写作结果接在已有正文后（自由续写 / 逐节拍 / 共写接龙 / 续写） */
+  append?: boolean;
   outline: Outline;
   chapters: ChapterDTO[];
   /** 当前章节（可空） */
@@ -62,6 +64,7 @@ export interface AssembledContext {
 
 const PREV_TAIL_CHARS = 1500;
 const CURRENT_TAIL_CHARS = 4000;
+const REVISE_MAX_CHARS = 30_000;
 const HISTORY_MSG_MAX_CHARS = 2000;
 const STYLE_SAMPLE_MAX_CHARS = 1500;
 
@@ -196,7 +199,11 @@ export function assembleContext(input: ContextInput): AssembledContext {
   const ch = input.chapter;
   const chNo = ch ? input.chapters.findIndex((c) => c.id === ch.id) + 1 : 0;
 
-  if (ch && input.beats.length && (input.mode === 'write' || input.mode === 'beats')) {
+  if (
+    ch &&
+    input.beats.length &&
+    (input.mode === 'write' || input.mode === 'beats' || input.mode === 'revise')
+  ) {
     const text = input.beats
       .map((b, i) => `${i + 1}. ${b.text}${b.notes ? `（${b.notes}）` : ''}`)
       .join('\n');
@@ -289,13 +296,20 @@ export function assembleContext(input: ContextInput): AssembledContext {
     );
   }
 
-  if (ch && input.chapterText && input.mode !== 'write') {
+  if (ch && input.chapterText && input.mode === 'revise') {
+    // 修改正文：给完整正文并编号段落，模型才能照抄原文、理解"第二段"
+    const full = numberParagraphs(input.chapterText);
+    const text = full.length > REVISE_MAX_CHARS ? full.slice(0, REVISE_MAX_CHARS) : full;
+    segments.push(
+      seg('chapter_text', `第${chNo}章正文（段落已编号）`, text, text.length < full.length),
+    );
+  } else if (ch && input.chapterText && input.mode !== 'write') {
     const tail = tailText(input.chapterText, CURRENT_TAIL_CHARS);
     segments.push(
       seg('chapter_text', `第${chNo}章现有正文`, tail, tail.length < input.chapterText.length),
     );
   }
-  if (ch && input.chapterText && input.mode === 'write' && input.pace === 'freeform') {
+  if (ch && input.chapterText && input.mode === 'write' && input.append) {
     const tail = tailText(input.chapterText, CURRENT_TAIL_CHARS);
     segments.push(
       seg(

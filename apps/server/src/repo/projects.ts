@@ -209,12 +209,13 @@ export class ProjectRepo {
         chapter_id: string;
         beats: string;
         confirmed: number;
+        progress: number;
       }[])
         this.db
           .prepare(
-            `INSERT INTO beat_plans (id, chapter_id, branch_id, beats, confirmed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO beat_plans (id, chapter_id, branch_id, beats, confirmed, progress, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           )
-          .run(newId(), r.chapter_id, id, r.beats, r.confirmed, t, t);
+          .run(newId(), r.chapter_id, id, r.beats, r.confirmed, r.progress, t, t);
       for (const r of this.db
         .prepare('SELECT * FROM chapter_summaries WHERE branch_id = ?')
         .all(b.id) as {
@@ -551,13 +552,25 @@ export class ProjectRepo {
   beats(projectId: string, chapterId: string): BeatPlanDTO {
     const b = this.branch(projectId);
     const r = this.db
-      .prepare('SELECT beats, confirmed FROM beat_plans WHERE chapter_id = ? AND branch_id = ?')
-      .get(chapterId, b.id) as { beats: string; confirmed: number } | undefined;
+      .prepare(
+        'SELECT beats, confirmed, progress FROM beat_plans WHERE chapter_id = ? AND branch_id = ?',
+      )
+      .get(chapterId, b.id) as { beats: string; confirmed: number; progress: number } | undefined;
+    const beats = beatsSchema.parse(parseJson(r?.beats, []));
     return {
       chapter_id: chapterId,
-      beats: beatsSchema.parse(parseJson(r?.beats, [])),
+      beats,
       confirmed: r?.confirmed === 1,
+      progress: Math.min(r?.progress ?? 0, beats.length),
     };
+  }
+
+  /** 逐节拍写作：记录写到第几个节拍 */
+  setBeatProgress(projectId: string, chapterId: string, progress: number) {
+    const b = this.branch(projectId);
+    this.db
+      .prepare('UPDATE beat_plans SET progress = ? WHERE chapter_id = ? AND branch_id = ?')
+      .run(Math.max(0, progress), chapterId, b.id);
   }
 
   saveBeats(projectId: string, chapterId: string, input: unknown): BeatPlanDTO {

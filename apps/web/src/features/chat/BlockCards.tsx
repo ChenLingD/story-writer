@@ -46,6 +46,7 @@ const BLOCK_LABEL: Record<string, string> = {
   outline: '大纲',
   beats: '节拍',
   proposals: '设定提议',
+  revision: '正文修改',
 };
 
 /** 结构化块解析失败：先试"重新解析"（不调用模型，解析器改进后可恢复），不行再重新生成 */

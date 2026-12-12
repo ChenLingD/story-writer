@@ -1,3 +1,4 @@
+import type { TaskKind } from '@sw/shared';
 import type { BibleEntryDTO } from '@sw/shared';
 import { splitSwBlocks } from '@sw/shared';
 import { HttpError } from '../db/util.ts';
@@ -15,8 +16,9 @@ export async function callModel(
   signal?: AbortSignal,
   kind = 'storymap',
   label = '故事图内容',
+  task: TaskKind = 'extract',
 ): Promise<{ value: Obj; model: string }> {
-  const route = repos.providers.resolve('extract');
+  const route = repos.providers.resolve(task);
   let out = '';
   const gen = route.client.stream(
     [

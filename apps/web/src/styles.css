@@ -31,3 +31,16 @@ body {
 .prose-story p + p {
   margin-top: 0.5em;
 }
+
+/* 正文批注高亮（M4） */
+.sw-comment {
+  background: rgb(254 240 138 / 0.6);
+  border-bottom: 2px solid rgb(234 179 8);
+  cursor: pointer;
+}
+.sw-comment-active {
+  background: rgb(253 224 71 / 0.9);
+}
+.dark .sw-comment {
+  background: rgb(113 63 18 / 0.6);
+}

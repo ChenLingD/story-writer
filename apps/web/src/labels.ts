@@ -10,10 +10,15 @@ export const PACES: { value: WritingPace; label: string; desc: string; available
   {
     value: 'beat_by_beat',
     label: '逐节拍',
-    desc: '每个节拍单独生成一段，逐段确认（M4 推出）',
-    available: false,
+    desc: '确认节拍后，一次只写一个节拍，满意了再写下一个',
+    available: true,
   },
-  { value: 'cowrite', label: '共写接龙', desc: '你写一段，AI 接一段（M4 推出）', available: false },
+  {
+    value: 'cowrite',
+    label: '共写接龙',
+    desc: '你在正文里写一段，点"AI 接一段"让 AI 接着写一段，轮流来',
+    available: true,
+  },
   {
     value: 'freeform',
     label: '自由续写',

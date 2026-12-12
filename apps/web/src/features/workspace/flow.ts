@@ -39,7 +39,8 @@ export function useStoryFlow(projectId: string): StoryFlow {
   const chapter = idx >= 0 ? chapters[idx]! : null;
   const no = idx + 1;
   const pace = chapter?.pace ?? project?.default_pace ?? 'planned';
-  const writeBlocked = !!chapter && pace === 'planned' && !chapter.beats_confirmed;
+  const needsBeats = pace === 'planned' || pace === 'beat_by_beat';
+  const writeBlocked = !!chapter && needsBeats && !chapter.beats_confirmed;
 
   const o = outline?.data;
   const hasOutline = !!o && (!!o.logline || !!o.synopsis || o.chapters.length > 0);
@@ -93,11 +94,39 @@ export function useStoryFlow(projectId: string): StoryFlow {
     };
   }
 
+  // 逐节拍：还有没写的节拍就写下一个
+  if (
+    pace === 'beat_by_beat' &&
+    chapter.beats_confirmed &&
+    plan &&
+    plan.progress < plan.beats.length
+  ) {
+    const k = plan.progress + 1;
+    return {
+      ...base,
+      next: {
+        kind: 'turn',
+        mode: 'write',
+        label: `写第${k}个节拍`,
+        tip: `第${k}/${plan.beats.length}个节拍：${plan.beats[k - 1]!.text}\n${HELP.act_write_beat}`,
+      },
+    };
+  }
+  // 共写接龙：作者写了一段之后，AI 接一段
+  if (pace === 'cowrite' && chapter.word_count > 0) {
+    return {
+      ...base,
+      next: { kind: 'turn', mode: 'write', label: 'AI 接一段', tip: HELP.act_cowrite },
+    };
+  }
+
   if (chapter.word_count > 0) {
     return { ...base, next: { kind: 'finalize', label: `第${no}章定稿`, tip: HELP.act_finalize } };
   }
 
-  if (pace === 'planned' && !chapter.beats_confirmed) {
+  if (pace === 'cowrite') return { ...base, next: null };
+
+  if (needsBeats && !chapter.beats_confirmed) {
     if (plan?.beats.length) {
       return {
         ...base,

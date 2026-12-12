@@ -140,6 +140,60 @@ export class ProposalRepo {
     return n;
   }
 
+  /**
+   * 对话中提议的正文修改（M4，sw:revision 块）：每处局部修改一张卡片；整章改写一张卡片。
+   * 返回创建的数量。原文找不到的修改仍然创建（卡片上会提示），由作者决定。
+   */
+  createChapterEdits(
+    projectId: string,
+    messageId: string,
+    chapterId: string,
+    value: unknown,
+  ): number {
+    if (!value || typeof value !== 'object') return 0;
+    const v = value as Record<string, unknown>;
+    const s = (x: unknown) => (typeof x === 'string' ? x : '');
+    if (s(v.rewrite).trim()) {
+      this.insert({
+        project_id: projectId,
+        message_id: messageId,
+        op: 'update',
+        kind: 'chapter_edit',
+        target_id: chapterId,
+        payload: { chapter_id: chapterId, rewrite: s(v.rewrite).trim(), note: s(v.note) },
+        reason: s(v.note),
+      });
+      return 1;
+    }
+    let n = 0;
+    for (const e of Array.isArray(v.edits) ? v.edits : []) {
+      if (!e || typeof e !== 'object') continue;
+      const ed = e as Record<string, unknown>;
+      const quote = s(ed.quote)
+        .trim()
+        .replace(/^\[第\d+段\]\s*/, '');
+      if (!quote || s(ed.replacement) === quote) continue;
+      this.insert({
+        project_id: projectId,
+        message_id: messageId,
+        op: 'update',
+        kind: 'chapter_edit',
+        target_id: chapterId,
+        payload: { chapter_id: chapterId, quote, replacement: s(ed.replacement), note: s(ed.note) },
+        reason: s(ed.note),
+      });
+      n++;
+    }
+    return n;
+  }
+
+  /** 某条消息里还没处理的正文修改 */
+  pendingEdits(projectId: string, messageId: string): ProposalDTO[] {
+    return this.listPending(projectId).filter(
+      (p) => p.kind === 'chapter_edit' && p.message_id === messageId,
+    );
+  }
+
   /** 定稿建议卡片（FR-7：chat 中表达"可以写下一章了"） */
   createFinalizeSuggestion(
     projectId: string,

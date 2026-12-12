@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { put } from '../../api.ts';
+import type { ChapterCommentDTO } from '@sw/shared';
+import { post, put } from '../../api.ts';
 import { Tip } from '../../components/Tooltip.tsx';
-import { Button, Select } from '../../components/ui.tsx';
+import { Button, Input, Select, cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { PACES, STATUS } from '../../labels.ts';
-import { qk, useChapters, useContent, useProject } from '../../queries.ts';
+import { qk, useBeats, useChapters, useContent, useProject, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { BeatsPanel } from './BeatsPanel.tsx';
-import { ChapterEditor } from './ChapterEditor.tsx';
+import { ChapterEditor, type EditorHandle } from './ChapterEditor.tsx';
+import { CommentsPanel, useComments } from './editing/CommentsPanel.tsx';
 import { SummaryPanel } from './SummaryPanel.tsx';
 import { useFinalize } from './useFinalize.ts';
 import { VersionHistory } from './VersionHistory.tsx';
+
+/** 稳定的空数组：默认值每次渲染都新建会让批注高亮反复刷新 */
+const NO_COMMENTS: ChapterCommentDTO[] = [];
 
 export function ChapterView({ projectId }: { projectId: string }) {
   const chapterId = useUI((s) => s.chapterId);
@@ -19,7 +24,12 @@ export function ChapterView({ projectId }: { projectId: string }) {
   const { data: chapters = [] } = useChapters(projectId);
   const { data: content } = useContent(projectId, chapterId);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [activeComment, setActiveComment] = useState<string | null>(null);
+  const [handle, setHandle] = useState<EditorHandle | null>(null);
   const qc = useQueryClient();
+  const { data: comments = NO_COMMENTS } = useComments(projectId, chapterId ?? '');
+  const openComments = comments.filter((c) => !c.resolved).length;
 
   const idx = chapters.findIndex((c) => c.id === chapterId);
   const chapter = idx >= 0 ? chapters[idx]! : null;
@@ -52,6 +62,8 @@ export function ChapterView({ projectId }: { projectId: string }) {
   }
 
   const isWriting = streaming?.mode === 'write' && streaming.chapterId === chapter.id;
+  const pace = chapter.pace ?? project?.default_pace ?? 'planned';
+  const appendPace = pace === 'freeform' || pace === 'beat_by_beat' || pace === 'cowrite';
   const existing = content?.content ?? '';
 
   return (
@@ -97,6 +109,15 @@ export function ChapterView({ projectId }: { projectId: string }) {
           >
             🗺 在故事图中
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={commentsOpen}
+            onClick={() => setCommentsOpen(!commentsOpen)}
+            tip={HELP.comments_open}
+          >
+            💬 批注{openComments ? `（${openComments}）` : ''}
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)} tip={HELP.history}>
             🕘 历史
           </Button>
@@ -131,20 +152,49 @@ export function ChapterView({ projectId }: { projectId: string }) {
         hasContent={!!existing}
       />
 
-      <div className="px-8 py-6">
-        {isWriting ? (
-          <div className="prose-story whitespace-pre-wrap" aria-live="polite">
-            {chapter.pace === 'freeform' && existing ? existing + '\n\n' : ''}
-            {streaming.text}
-            <span className="animate-pulse">▍</span>
-          </div>
-        ) : (
-          <ChapterEditor
-            key={chapter.id}
-            projectId={projectId}
-            chapterId={chapter.id}
-            loaded={content}
-          />
+      <div className={cx('flex gap-4 px-8 py-6', commentsOpen && 'pr-4')}>
+        <div className="min-w-0 flex-1">
+          {isWriting ? (
+            <div className="prose-story whitespace-pre-wrap" aria-live="polite">
+              {appendPace || streaming.append ? (existing ? existing + '\n\n' : '') : ''}
+              {streaming.text}
+              <span className="animate-pulse">▍</span>
+            </div>
+          ) : (
+            <ChapterEditor
+              key={chapter.id}
+              projectId={projectId}
+              chapterId={chapter.id}
+              loaded={content}
+              comments={comments}
+              activeCommentId={activeComment}
+              onReady={setHandle}
+              onCommentClick={(id) => {
+                setActiveComment(id);
+                setCommentsOpen(true);
+              }}
+              onCommentAdded={() => setCommentsOpen(true)}
+            />
+          )}
+          {!isWriting && (
+            <SegmentBar
+              projectId={projectId}
+              chapterId={chapter.id}
+              pace={pace}
+              content={content}
+            />
+          )}
+        </div>
+        {commentsOpen && (
+          <aside className="w-72 shrink-0 self-start lg:sticky lg:top-14">
+            <CommentsPanel
+              projectId={projectId}
+              chapterId={chapter.id}
+              handle={handle}
+              activeId={activeComment}
+              onActivate={setActiveComment}
+            />
+          </aside>
         )}
       </div>
 
@@ -154,6 +204,104 @@ export function ChapterView({ projectId }: { projectId: string }) {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
       />
+    </div>
+  );
+}
+
+/**
+ * 正文下方的接写操作（M4）：
+ * - 逐节拍：写下一个节拍；
+ * - 共写接龙：AI 接一段；
+ * - 当前版本是 AI 接写的一段时：撤回这一段。
+ */
+function SegmentBar({
+  projectId,
+  chapterId,
+  pace,
+  content,
+}: {
+  projectId: string;
+  chapterId: string;
+  pace: string;
+  content: ReturnType<typeof useContent>['data'];
+}) {
+  const qc = useQueryClient();
+  const turn = useTurn(projectId);
+  const streaming = useUI((s) => s.streaming);
+  const setError = useUI((s) => s.setError);
+  const { data: plan } = useBeats(projectId, chapterId);
+  const [ask, setAsk] = useState('');
+  const head = content && content.id ? content : null;
+  const canUndo =
+    !!head && head.source === 'ai' && !!head.parent_version_id && /节拍|接写/.test(head.note);
+  const undo = useMutation({
+    mutationFn: () => post(`/projects/${projectId}/chapters/${chapterId}/undo-segment`),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['content', projectId] }),
+        qc.invalidateQueries({ queryKey: ['versions', projectId] }),
+        qc.invalidateQueries({ queryKey: ['beats', projectId] }),
+        qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
+      ]),
+    onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+  });
+
+  const beatMode = pace === 'beat_by_beat' && !!plan?.confirmed && plan.beats.length > 0;
+  const next =
+    beatMode && plan!.progress < plan!.beats.length ? plan!.beats[plan!.progress]! : null;
+  const cowrite = pace === 'cowrite' && !!head?.content.trim();
+  if (!beatMode && !cowrite && !canUndo) return null;
+
+  const write = () => {
+    const input = ask.trim();
+    setAsk('');
+    void turn({ mode: 'write', input, chapter_id: chapterId });
+  };
+
+  return (
+    <div
+      className="mt-6 space-y-2 rounded-lg border border-dashed border-stone-300 p-3 text-sm dark:border-stone-700"
+      data-testid="segment-bar"
+    >
+      {beatMode && (
+        <div className="text-xs text-stone-500">
+          逐节拍：已写 {plan!.progress}/{plan!.beats.length} 个节拍
+          {next ? `，下一个：${next.text}` : '，全部写完了。可以修改，或者标记定稿。'}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {(next || cowrite) && (
+          <>
+            <Input
+              className="!w-64 py-1 text-xs"
+              placeholder="补充要求（可选）"
+              value={ask}
+              onChange={(e) => setAsk(e.target.value)}
+              aria-label="接写要求"
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!!streaming}
+              onClick={write}
+              tip={next ? HELP.write_next_beat : HELP.cowrite_next}
+            >
+              {next ? `▶ 写第${plan!.progress + 1}个节拍` : '🤝 AI 接一段'}
+            </Button>
+          </>
+        )}
+        {canUndo && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={undo.isPending || !!streaming}
+            onClick={() => undo.mutate()}
+            tip={HELP.undo_segment}
+          >
+            ↶ 撤回 AI 这一段
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
