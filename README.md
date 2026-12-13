@@ -8,6 +8,8 @@
 
 需要 Node ≥ 24（使用内置 `node:sqlite`）。
 
+**Windows 最简单的方式**：双击根目录的 `start.cmd` 启动（第一次会自动安装依赖，准备好后自动打开浏览器），双击 `stop.cmd` 停止。上次没关干净导致启动失败时，start.cmd 会先自动清理。
+
 ```bash
 npm install
 npm run dev        # 后端 http://127.0.0.1:8787 + 前端 http://127.0.0.1:5173
