@@ -348,19 +348,24 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
 
 // ---------------- 任务路由 ----------------
 
-const TASKS: { kind: TaskKind; label: string; desc: string; ready: boolean }[] = [
-  { kind: 'chat', label: '对话 / 构思', desc: '也是其他任务未单独设置时的默认', ready: true },
-  { kind: 'outline', label: '大纲', desc: '', ready: true },
-  { kind: 'beats', label: '节拍', desc: '', ready: true },
-  { kind: 'write', label: '正文写作', desc: '建议用最强的模型', ready: true },
-  { kind: 'summarize', label: '摘要与跟踪', desc: '建议用便宜的模型（M2）', ready: false },
+const TASKS: { kind: TaskKind; label: string; desc: string }[] = [
+  { kind: 'chat', label: '对话 / 构思', desc: '也是其他任务未单独设置时的默认' },
+  { kind: 'outline', label: '大纲', desc: '' },
+  { kind: 'beats', label: '节拍', desc: '' },
+  { kind: 'write', label: '正文写作', desc: '建议用最强的模型' },
+  { kind: 'revise', label: '改写与修订', desc: '选中文字让 AI 改、按批注修订' },
+  { kind: 'summarize', label: '章节摘要', desc: '定稿时生成，建议用便宜的模型' },
+  {
+    kind: 'extract',
+    label: '整理与提取',
+    desc: '定稿后提取故事图事件、跟踪人物，导入草稿时整理人物设定',
+  },
+  { kind: 'consistency', label: '一致性检查', desc: '一致性检查、修改影响分析' },
   {
     kind: 'vision_describe',
     label: '人物画像描述',
-    desc: '需要支持图片的模型，如 deepseek-flash（M2.5）',
-    ready: false,
+    desc: '需要支持图片的模型，如 deepseek-flash',
   },
-  { kind: 'polish', label: 'Polish 润色', desc: '（M2.5）', ready: false },
 ];
 
 function RoutesSection() {
@@ -426,9 +431,7 @@ function RouteRow({
 }) {
   const [model, setModel] = useState(route?.model ?? '');
   return (
-    <tr
-      className={cx('border-b border-stone-200 dark:border-stone-800', !task.ready && 'opacity-60')}
-    >
+    <tr className="border-b border-stone-200 dark:border-stone-800">
       <td className="py-2 pr-3">
         <div className="font-medium">{task.label}</div>
         {task.desc && <div className="text-xs text-stone-500">{task.desc}</div>}
