@@ -5,6 +5,7 @@ import { HELP } from '../../help.ts';
 import { useUI } from '../../store.ts';
 import { DraftImportDialog } from './DraftImportDialog.tsx';
 
+import { tr } from '../../i18n';
 /** 让浏览器下载一个接口返回的文件（文件名由服务端给） */
 export function download(url: string) {
   const a = document.createElement('a');
@@ -53,33 +54,37 @@ export function IoMenu({ projectId }: { projectId: string }) {
   const base = `/projects/${projectId}`;
   const items: { label: string; tip: string; run: () => void; hidden?: boolean; sep?: boolean }[] =
     [
-      { label: '📄 导入草稿（TXT / MD）…', tip: HELP.draft_import, run: () => setImporting(true) },
       {
-        label: '⬇ 导出本章 · Markdown',
+        label: tr('📄 导入草稿（TXT / MD）…'),
+        tip: HELP.draft_import,
+        run: () => setImporting(true),
+      },
+      {
+        label: tr('⬇ 导出本章 · Markdown'),
         tip: HELP.export_chapter,
         run: () => download(`${base}/export?format=md&chapter_id=${chapterId}`),
         hidden: !chapterId,
         sep: true,
       },
       {
-        label: '⬇ 导出本章 · TXT',
+        label: tr('⬇ 导出本章 · TXT'),
         tip: HELP.export_chapter,
         run: () => download(`${base}/export?format=txt&chapter_id=${chapterId}`),
         hidden: !chapterId,
       },
       {
-        label: '⬇ 导出全书 · Markdown',
+        label: tr('⬇ 导出全书 · Markdown'),
         tip: HELP.export_book,
         run: () => download(`${base}/export?format=md`),
         sep: !chapterId,
       },
       {
-        label: '⬇ 导出全书 · TXT',
+        label: tr('⬇ 导出全书 · TXT'),
         tip: HELP.export_book,
         run: () => download(`${base}/export?format=txt`),
       },
       {
-        label: '🗄 备份整个项目（zip）',
+        label: tr('🗄 备份整个项目（zip）'),
         tip: HELP.backup,
         run: () => download(`${base}/backup`),
         sep: true,
@@ -95,7 +100,7 @@ export function IoMenu({ projectId }: { projectId: string }) {
           aria-haspopup="menu"
           aria-expanded={open}
         >
-          📦 导入 / 导出
+          {tr('📦 导入 / 导出')}
         </button>
       </Tip>
       {open && (

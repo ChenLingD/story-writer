@@ -8,6 +8,7 @@ import { HELP } from '../../help.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 /**
  * 把对话里的一段稿子放进某一章正文。
  * 默认自动挑出正文（去掉开场白和给作者的说明），作者可以在框里再改。
@@ -65,47 +66,59 @@ export function ToChapterDialog({
       ui.setChapter(chapterId);
       ui.setTab('text');
       ui.setNotice({
-        text: `已放进「${target?.title ?? ''}」正文（${countWords(text)} 字）。在右边检查、修改，满意后点"✔ 标记定稿"。`,
+        text: tr(
+          '已放进「{0}」正文（{1} 字）。在右边检查、修改，满意后点"✔ 标记定稿"。',
+          target?.title ?? '',
+          countWords(text),
+        ),
       });
       onClose();
     },
   });
 
   return (
-    <Dialog open onClose={onClose} title="放进章节正文" wide>
+    <Dialog open onClose={onClose} title={tr('放进章节正文')} wide>
       <div className="space-y-3 text-sm">
         <p className="text-xs text-stone-500">
           {initial.how === 'selection'
-            ? '只放你在消息里选中的部分。'
+            ? tr('只放你在消息里选中的部分。')
             : initial.how === 'auto'
-              ? '已自动去掉开场白、夹在中间的【这一场的关键】之类的说明，以及结尾给你的备注。请检查一下，可以直接在框里改。'
-              : '没找到明显的开场白或备注，下面是整条回复，请删掉不属于正文的部分。'}
-          加粗、标题符号已去掉。
+              ? tr(
+                  '已自动去掉开场白、夹在中间的【这一场的关键】之类的说明，以及结尾给你的备注。请检查一下，可以直接在框里改。',
+                )
+              : tr('没找到明显的开场白或备注，下面是整条回复，请删掉不属于正文的部分。')}
+          {tr('加粗、标题符号已去掉。')}
         </p>
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-          <Field label="放进哪一章">
+          <Field label={tr('放进哪一章')}>
             <Select
-              aria-label="放进哪一章"
+              aria-label={tr('放进哪一章')}
               value={chapterId}
               onChange={(e) => setChapterId(e.target.value)}
             >
               {chapters.map((c, i) => (
                 <option key={c.id} value={c.id}>
-                  第{i + 1}章 {c.title}
-                  {c.word_count ? `（已有 ${c.word_count} 字）` : '（空）'}
+                  {tr('第')}
+                  {i + 1}
+                  {tr('章')} {c.title}
+                  {c.word_count ? tr('（已有 {0} 字）', c.word_count) : tr('（空）')}
                 </option>
               ))}
             </Select>
           </Field>
           {hasContent && (
-            <div className="flex gap-3 pb-2 text-xs" role="radiogroup" aria-label="已有正文时">
+            <div
+              className="flex gap-3 pb-2 text-xs"
+              role="radiogroup"
+              aria-label={tr('已有正文时')}
+            >
               <label className="flex items-center gap-1">
                 <input
                   type="radio"
                   checked={mode === 'replace'}
                   onChange={() => setMode('replace')}
                 />
-                替换（旧的留在历史里）
+                {tr('替换（旧的留在历史里）')}
               </label>
               <label className="flex items-center gap-1">
                 <input
@@ -113,22 +126,24 @@ export function ToChapterDialog({
                   checked={mode === 'append'}
                   onChange={() => setMode('append')}
                 />
-                接在后面
+                {tr('接在后面')}
               </label>
             </div>
           )}
         </div>
         <Textarea
-          aria-label="要放进正文的内容"
+          aria-label={tr('要放进正文的内容')}
           rows={16}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <div className="flex items-center gap-2">
-          <span className="text-xs text-stone-500">约 {countWords(text)} 字</span>
+          <span className="text-xs text-stone-500">
+            {tr('约')} {countWords(text)} {tr('字')}
+          </span>
           {save.error && <span className="text-xs text-red-600">{save.error.message}</span>}
           <Button className="ml-auto" variant="ghost" onClick={onClose}>
-            取消
+            {tr('取消')}
           </Button>
           <Button
             variant="primary"
@@ -136,7 +151,7 @@ export function ToChapterDialog({
             onClick={() => save.mutate()}
             tip={HELP.to_chapter}
           >
-            {save.isPending ? '保存中…' : '放进正文'}
+            {save.isPending ? tr('保存中…') : tr('放进正文')}
           </Button>
         </div>
       </div>

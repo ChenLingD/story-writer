@@ -9,6 +9,7 @@ import { HELP } from '../../../help.ts';
 import { useUI } from '../../../store.ts';
 import type { EditorHandle } from '../ChapterEditor.tsx';
 
+import { tr } from '../../../i18n';
 const NONE: ChapterCommentDTO[] = [];
 
 export const commentsKey = (pid: string, cid: string) => ['comments', pid, cid] as const;
@@ -89,7 +90,7 @@ export function CommentsPanel({
       id: it.comment_id,
       patch: {
         resolved: true,
-        resolution: it.quote ? `已按批注修改：${it.understanding}` : it.understanding,
+        resolution: it.quote ? tr('已按批注修改：{0}', it.understanding) : it.understanding,
       },
     });
     setItem(i, 'done');
@@ -114,7 +115,11 @@ export function CommentsPanel({
       }}
       data-testid="comment-item"
     >
-      <div className="truncate text-stone-500">「{c.quote}」</div>
+      <div className="truncate text-stone-500">
+        {tr('「')}
+        {c.quote}
+        {tr('」')}
+      </div>
       <div className="mt-0.5 whitespace-pre-wrap">{c.text}</div>
       {c.resolved && c.resolution && (
         <div className="mt-0.5 text-emerald-700 dark:text-emerald-400">✓ {c.resolution}</div>
@@ -126,11 +131,11 @@ export function CommentsPanel({
             e.stopPropagation();
             update.mutate({
               id: c.id,
-              patch: { resolved: !c.resolved, resolution: c.resolved ? '' : '手动标为已解决' },
+              patch: { resolved: !c.resolved, resolution: c.resolved ? '' : tr('手动标为已解决') },
             });
           }}
         >
-          {c.resolved ? '重新打开' : '✓ 已解决'}
+          {c.resolved ? tr('重新打开') : tr('✓ 已解决')}
         </button>
         <button
           className="hover:text-red-600 hover:underline"
@@ -139,7 +144,7 @@ export function CommentsPanel({
             remove.mutate(c.id);
           }}
         >
-          删除
+          {tr('删除')}
         </button>
       </div>
     </li>
@@ -149,7 +154,7 @@ export function CommentsPanel({
     <div className="space-y-2" data-testid="comments-panel">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-semibold">
-          批注
+          {tr('批注')}
           <HelpTip content={HELP.comments_open} />
         </h3>
         <span className="ml-auto" />
@@ -161,7 +166,7 @@ export function CommentsPanel({
             onClick={() => revise.mutate()}
             tip={HELP.comments_revise}
           >
-            {revise.isPending ? 'AI 正在逐条处理…' : `✨ 按批注修订（${open.length}）`}
+            {revise.isPending ? tr('AI 正在逐条处理…') : tr('✨ 按批注修订（{0}）', open.length)}
           </Button>
         )}
       </div>
@@ -169,15 +174,15 @@ export function CommentsPanel({
       {items && (
         <div className="space-y-2 rounded-lg border border-sky-300 bg-sky-50/50 p-2 dark:border-sky-800 dark:bg-sky-950/30">
           <div className="flex items-center gap-2 text-xs">
-            <span className="font-medium">按批注修订的结果</span>
+            <span className="font-medium">{tr('按批注修订的结果')}</span>
             <span className="ml-auto" />
             {items.some((x) => !x.state) && (
               <Button size="sm" variant="primary" onClick={() => void acceptAll()}>
-                全部接受
+                {tr('全部接受')}
               </Button>
             )}
             <Button size="sm" variant="ghost" onClick={() => setItems(null)}>
-              {items.every((x) => x.state) ? '完成' : '收起'}
+              {items.every((x) => x.state) ? tr('完成') : tr('收起')}
             </Button>
           </div>
           {items.map((it, i) => {
@@ -187,7 +192,7 @@ export function CommentsPanel({
                 key={i}
                 className="space-y-1 rounded border border-stone-200 bg-white p-2 text-xs dark:border-stone-800 dark:bg-stone-900"
               >
-                <div className="text-stone-500">💬 {c?.text ?? '（批注已删除）'}</div>
+                <div className="text-stone-500">💬 {c?.text ?? tr('（批注已删除）')}</div>
                 {it.understanding && (
                   <div className="text-sky-900 dark:text-sky-200">🤔 {it.understanding}</div>
                 )}
@@ -196,25 +201,27 @@ export function CommentsPanel({
                     <TextDiff before={it.quote} after={it.replacement} />
                   </div>
                 ) : (
-                  <div className="text-stone-500">（不需要改正文）</div>
+                  <div className="text-stone-500">{tr('（不需要改正文）')}</div>
                 )}
                 <div className="flex gap-2">
                   {it.state === 'done' ? (
                     <span className="text-emerald-600">
-                      ✓ {it.quote ? '已改，批注已解决' : '批注已解决'}
+                      ✓ {it.quote ? tr('已改，批注已解决') : tr('批注已解决')}
                     </span>
                   ) : it.state === 'skipped' ? (
-                    <span className="text-stone-400">已跳过</span>
+                    <span className="text-stone-400">{tr('已跳过')}</span>
                   ) : (
                     <>
                       <Button size="sm" variant="primary" onClick={() => void acceptItem(i)}>
-                        {it.quote ? '接受修改' : '标为已解决'}
+                        {it.quote ? tr('接受修改') : tr('标为已解决')}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setItem(i, 'skipped')}>
-                        不要
+                        {tr('不要')}
                       </Button>
                       {it.state === 'failed' && (
-                        <span className="text-red-600">正文里找不到这段原文了（可能已经改过）</span>
+                        <span className="text-red-600">
+                          {tr('正文里找不到这段原文了（可能已经改过）')}
+                        </span>
                       )}
                     </>
                   )}
@@ -227,7 +234,7 @@ export function CommentsPanel({
 
       {open.length === 0 && !items && (
         <p className="text-xs text-stone-500">
-          还没有未解决的批注。在正文里选中文字，点浮出菜单里的"💬 批注"添加。
+          {tr('还没有未解决的批注。在正文里选中文字，点浮出菜单里的"💬 批注"添加。')}
         </p>
       )}
       <ul className="space-y-1.5">{open.map(renderComment)}</ul>
@@ -237,7 +244,9 @@ export function CommentsPanel({
             className="text-xs text-stone-500 hover:underline"
             onClick={() => setShowResolved(!showResolved)}
           >
-            {showResolved ? '▾' : '▸'} 已解决（{resolved.length}）
+            {showResolved ? '▾' : '▸'} {tr('已解决（')}
+            {resolved.length}
+            {tr('）')}
           </button>
           {showResolved && <ul className="space-y-1.5">{resolved.map(renderComment)}</ul>}
         </>

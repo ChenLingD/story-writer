@@ -4,6 +4,7 @@ import type { StoryNodeDTO } from '@sw/shared';
 import { cx } from '../../components/ui.tsx';
 import { NODE_W } from './layout.ts';
 
+import { tr } from '../../i18n';
 export interface MapActions {
   acceptNode: (id: string) => void;
   rejectNode: (id: string) => void;
@@ -24,7 +25,7 @@ export type EventData = {
 };
 export type EventNodeType = Node<EventData, 'event'>;
 
-const IMPORTANCE = ['', '次要', '一般', '关键'];
+const IMPORTANCE = ['', tr('次要'), tr('一般'), tr('关键')];
 
 /** 事件 / 伏笔卡片 */
 export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
@@ -46,11 +47,11 @@ export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
         selected && 'ring-2 ring-sky-500 ring-offset-1',
         data.dim && 'opacity-25',
       )}
-      aria-label={`节点 ${n.title}`}
+      aria-label={tr('节点 {0}', n.title)}
     >
       <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !bg-stone-400" />
       <div className="flex items-start gap-1">
-        {foreshadow && <span title="伏笔">🪝</span>}
+        {foreshadow && <span title={tr('伏笔')}>🪝</span>}
         <span
           className={cx(
             'min-w-0 flex-1 font-medium leading-snug',
@@ -59,12 +60,13 @@ export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
         >
           {n.title}
         </span>
-        {data.pinned && <span title="位置已固定">📌</span>}
-        {n.open_comments > 0 && <span title="未解决的批注">💬{n.open_comments}</span>}
+        {data.pinned && <span title={tr('位置已固定')}>📌</span>}
+        {n.open_comments > 0 && <span title={tr('未解决的批注')}>💬{n.open_comments}</span>}
       </div>
       {compare === 'changed' && data.before && (
         <div className="mt-0.5 text-[10px] text-amber-800 dark:text-amber-300">
-          之前：{data.before}
+          {tr('之前：')}
+          {data.before}
         </div>
       )}
       {n.description && (
@@ -80,12 +82,14 @@ export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
       </div>
       {n.pending && (
         <div className="mt-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-          有修改建议，点开查看
+          {tr('有修改建议，点开查看')}
         </div>
       )}
       {proposed && (
         <div className="mt-1.5 flex items-center gap-1 border-t border-sky-200 pt-1 dark:border-sky-800">
-          <span className="mr-auto text-[10px] text-sky-700 dark:text-sky-300">AI 建议</span>
+          <span className="mr-auto text-[10px] text-sky-700 dark:text-sky-300">
+            {tr('AI 建议')}
+          </span>
           <button
             className="nodrag rounded bg-sky-600 px-1.5 text-[11px] text-white hover:bg-sky-700"
             onClick={(e) => {
@@ -93,7 +97,7 @@ export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
               actions.acceptNode(n.id);
             }}
           >
-            ✓ 加入
+            {tr('✓ 加入')}
           </button>
           <button
             className="nodrag rounded px-1.5 text-[11px] text-stone-600 hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-700"
@@ -143,7 +147,9 @@ export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
   return (
     <div
       style={{ width: data.width }}
-      title="章节标题块：位置跟着章节顺序，不能拖动。拖动事件卡片可以调整位置，拖动空白处移动整张图。"
+      title={tr(
+        '章节标题块：位置跟着章节顺序，不能拖动。拖动事件卡片可以调整位置，拖动空白处移动整张图。',
+      )}
       className={cx(
         'cursor-default rounded-lg border border-stone-300 bg-stone-100 px-3 py-2 dark:border-stone-700 dark:bg-stone-800',
         data.compact && 'min-h-40 border-2 bg-white text-base dark:bg-stone-900',
@@ -154,7 +160,7 @@ export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
         {data.unchecked && (
           <span
             className="ml-1 text-amber-600"
-            title="这一章改过，还没检查对后文的影响（在正文页的时间线里检查）"
+            title={tr('这一章改过，还没检查对后文的影响（在正文页的时间线里检查）')}
           >
             ◷
           </span>
@@ -162,13 +168,15 @@ export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
         {!!data.conflicts && (
           <span
             className="ml-1 text-red-600"
-            title={`有 ${data.conflicts} 处和前文的修改对不上（在正文页的时间线里处理）`}
+            title={tr('有 {0} 处和前文的修改对不上（在正文页的时间线里处理）', data.conflicts)}
           >
             ⚠{data.conflicts}
           </span>
         )}
       </div>
-      <div className="text-xs text-stone-500">{data.count} 个节点</div>
+      <div className="text-xs text-stone-500">
+        {data.count} {tr('个节点')}
+      </div>
       {data.compact && (
         <ul className="mt-2 space-y-0.5 text-sm text-stone-600 dark:text-stone-300">
           {data.titles.slice(0, 6).map((t, i) => (
@@ -177,7 +185,9 @@ export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
             </li>
           ))}
           {data.titles.length > 6 && (
-            <li className="text-stone-400">…还有 {data.titles.length - 6} 个</li>
+            <li className="text-stone-400">
+              {tr('…还有')} {data.titles.length - 6} {tr('个')}
+            </li>
           )}
         </ul>
       )}

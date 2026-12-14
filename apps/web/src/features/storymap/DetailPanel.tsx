@@ -16,15 +16,16 @@ import { HELP } from '../../help.ts';
 export { EDGE_KIND_LABEL as EDGE_KINDS } from './layout.ts';
 import { EDGE_KIND_LABEL as EDGE_KINDS } from './layout.ts';
 
+import { tr } from '../../i18n';
 const FIELD_LABEL: Record<string, string> = {
-  title: '标题',
-  description: '简述',
-  story_time: '故事内时间',
-  story_time_sort: '时间顺序',
-  plotline: '剧情线',
-  importance: '重要程度',
-  kind: '类型',
-  character_ids: '人物',
+  title: tr('标题'),
+  description: tr('简述'),
+  story_time: tr('故事内时间'),
+  story_time_sort: tr('时间顺序'),
+  plotline: tr('剧情线'),
+  importance: tr('重要程度'),
+  kind: tr('类型'),
+  character_ids: tr('人物'),
 };
 
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
@@ -55,17 +56,17 @@ export function DetailPanel({
   if (!node && !edge)
     return (
       <aside className="w-80 shrink-0 border-l border-stone-200 p-4 text-sm text-stone-500 dark:border-stone-800">
-        这个节点已经不存在了。
+        {tr('这个节点已经不存在了。')}
       </aside>
     );
   return (
     <aside
       className="flex w-80 shrink-0 flex-col border-l border-stone-200 bg-stone-50 dark:border-stone-800 dark:bg-stone-950"
-      aria-label={node ? '节点详情' : '连线详情'}
+      aria-label={node ? tr('节点详情') : tr('连线详情')}
     >
       <div className="flex items-center border-b border-stone-200 px-3 py-2 text-sm font-semibold dark:border-stone-800">
-        {node ? (node.kind === 'foreshadow' ? '伏笔' : '事件') : '连线'}
-        <button className="ml-auto text-stone-500" onClick={onClose} aria-label="关闭详情">
+        {node ? (node.kind === 'foreshadow' ? tr('伏笔') : tr('事件')) : tr('连线')}
+        <button className="ml-auto text-stone-500" onClick={onClose} aria-label={tr('关闭详情')}>
           ✕
         </button>
       </div>
@@ -142,15 +143,15 @@ function NodeDetail({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
     onSuccess: () => onChanged(),
   });
-  const chName = (id: string) => characters.find((c) => c.id === id)?.name ?? '（已删除）';
+  const chName = (id: string) => characters.find((c) => c.id === id)?.name ?? tr('（已删除）');
   const show = (k: string, v: unknown) =>
     k === 'character_ids'
-      ? (v as string[]).map(chName).join('、') || '无'
+      ? (v as string[]).map(chName).join(tr('、')) || tr('无')
       : k === 'kind'
         ? v === 'foreshadow'
-          ? '伏笔'
-          : '事件'
-        : String(v ?? '') || '（空）';
+          ? tr('伏笔')
+          : tr('事件')
+        : String(v ?? '') || tr('（空）');
   const plotlines = [...new Set([node.plotline].filter(Boolean))];
 
   return (
@@ -158,7 +159,9 @@ function NodeDetail({
       {node.status === 'proposed' && (
         <div className="rounded-md border border-sky-200 bg-sky-50 p-2 text-xs dark:border-sky-900 dark:bg-sky-950/40">
           <p className="mb-1.5 text-sky-800 dark:text-sky-300">
-            AI 建议加入这个节点{node.reason && `（${node.reason}）`}。可以先改一改再加入。
+            {tr('AI 建议加入这个节点')}
+            {node.reason && tr('（{0}）', node.reason)}
+            {tr('。可以先改一改再加入。')}
           </p>
           <div className="flex gap-1">
             <Button
@@ -168,7 +171,7 @@ function NodeDetail({
                 act.mutate(() => post(`${base}/accept`, dirty ? { edited: pick(d, fields) } : {}))
               }
             >
-              ✓ 加入故事图
+              {tr('✓ 加入故事图')}
             </Button>
             <Button
               size="sm"
@@ -180,14 +183,16 @@ function NodeDetail({
                 })
               }
             >
-              不要
+              {tr('不要')}
             </Button>
           </div>
         </div>
       )}
       {node.pending && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs dark:border-amber-800 dark:bg-amber-950/30">
-          <p className="mb-1 font-medium text-amber-900 dark:text-amber-200">按批注修订的建议</p>
+          <p className="mb-1 font-medium text-amber-900 dark:text-amber-200">
+            {tr('按批注修订的建议')}
+          </p>
           {node.pending.note && (
             <p className="mb-1.5 text-stone-700 dark:text-stone-300">💬 {node.pending.note}</p>
           )}
@@ -196,7 +201,10 @@ function NodeDetail({
               .filter(([k]) => k !== 'note')
               .map(([k, v]) => (
                 <li key={k}>
-                  <span className="text-stone-500">{FIELD_LABEL[k] ?? k}：</span>
+                  <span className="text-stone-500">
+                    {FIELD_LABEL[k] ?? k}
+                    {tr('：')}
+                  </span>
                   <del className="text-red-700 dark:text-red-300">
                     {show(k, node[k as keyof StoryNodeDTO])}
                   </del>{' '}
@@ -213,27 +221,27 @@ function NodeDetail({
               variant="primary"
               onClick={() => act.mutate(() => post(`${base}/pending/accept`))}
             >
-              接受修改
+              {tr('接受修改')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => act.mutate(() => post(`${base}/pending/reject`))}
             >
-              不要
+              {tr('不要')}
             </Button>
           </div>
         </div>
       )}
 
-      <Field label="标题">
+      <Field label={tr('标题')}>
         <Input
           value={d.title}
           onChange={(e) => patch({ title: e.target.value })}
-          aria-label="节点标题"
+          aria-label={tr('节点标题')}
         />
       </Field>
-      <Field label="简述">
+      <Field label={tr('简述')}>
         <Textarea
           rows={3}
           value={d.description}
@@ -241,49 +249,51 @@ function NodeDetail({
         />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="类型">
+        <Field label={tr('类型')}>
           <Select
             value={d.kind}
             onChange={(e) => patch({ kind: e.target.value as StoryNodeDTO['kind'] })}
           >
-            <option value="event">事件</option>
-            <option value="foreshadow">伏笔</option>
+            <option value="event">{tr('事件')}</option>
+            <option value="foreshadow">{tr('伏笔')}</option>
           </Select>
         </Field>
-        <Field label="重要程度">
+        <Field label={tr('重要程度')}>
           <Select
             value={d.importance}
             onChange={(e) => patch({ importance: Number(e.target.value) })}
           >
-            <option value={1}>次要</option>
-            <option value={2}>一般</option>
-            <option value={3}>关键</option>
+            <option value={1}>{tr('次要')}</option>
+            <option value={2}>{tr('一般')}</option>
+            <option value={3}>{tr('关键')}</option>
           </Select>
         </Field>
       </div>
-      <Field label="所属章节">
+      <Field label={tr('所属章节')}>
         <Select
           value={d.chapter_id ?? ''}
           onChange={(e) => patch({ chapter_id: e.target.value || null })}
-          aria-label="所属章节"
+          aria-label={tr('所属章节')}
         >
-          <option value="">未定章节</option>
+          <option value="">{tr('未定章节')}</option>
           {chapters.map((c, i) => (
             <option key={c.id} value={c.id}>
-              第{i + 1}章 {c.title}
+              {tr('第')}
+              {i + 1}
+              {tr('章')} {c.title}
             </option>
           ))}
         </Select>
       </Field>
       <div className="grid grid-cols-[1fr_5rem] gap-2">
-        <Field label="故事内时间" tip={HELP.map_story_time}>
+        <Field label={tr('故事内时间')} tip={HELP.map_story_time}>
           <Input
             value={d.story_time}
-            placeholder="例如：十年前"
+            placeholder={tr('例如：十年前')}
             onChange={(e) => patch({ story_time: e.target.value })}
           />
         </Field>
-        <Field label="顺序" tip={HELP.map_story_order}>
+        <Field label={tr('顺序')} tip={HELP.map_story_order}>
           <Input
             type="number"
             value={d.story_time_sort ?? ''}
@@ -293,11 +303,11 @@ function NodeDetail({
           />
         </Field>
       </div>
-      <Field label="剧情线" tip={HELP.map_plotline}>
+      <Field label={tr('剧情线')} tip={HELP.map_plotline}>
         <Input
           value={d.plotline}
           list="sw-plotlines"
-          placeholder="例如：主线"
+          placeholder={tr('例如：主线')}
           onChange={(e) => patch({ plotline: e.target.value })}
         />
         <datalist id="sw-plotlines">
@@ -309,7 +319,7 @@ function NodeDetail({
       {characters.length > 0 && (
         <div>
           <div className="mb-1 text-xs font-medium text-stone-600 dark:text-stone-400">
-            涉及人物
+            {tr('涉及人物')}
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
             {characters.map((c) => (
@@ -338,10 +348,10 @@ function NodeDetail({
             variant="primary"
             onClick={() => act.mutate(() => put(base, pick(d, fields)))}
           >
-            保存
+            {tr('保存')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setD(node)}>
-            放弃修改
+            {tr('放弃修改')}
           </Button>
         </div>
       )}
@@ -350,12 +360,12 @@ function NodeDetail({
       <div className="flex flex-wrap gap-1 border-t border-stone-200 pt-3 dark:border-stone-800">
         {node.chapter_id && (
           <Button size="sm" onClick={() => onJump(node)} tip={HELP.map_jump}>
-            ↗ 跳到原文
+            {tr('↗ 跳到原文')}
           </Button>
         )}
         {node.status === 'active' && (
           <Button size="sm" variant="ghost" onClick={() => onFork(node)} tip={HELP.map_fork_here}>
-            ⑂ 从这里分出新故事线
+            {tr('⑂ 从这里分出新故事线')}
           </Button>
         )}
         {node.status === 'active' && (
@@ -364,19 +374,23 @@ function NodeDetail({
             variant="danger"
             className="ml-auto"
             onClick={() => {
-              if (confirm(`删除「${node.title}」？相关连线会一起删除。`))
+              if (confirm(tr('删除「{0}」？相关连线会一起删除。', node.title)))
                 act.mutate(async () => {
                   await del(base);
                   onClose();
                 });
             }}
           >
-            删除
+            {tr('删除')}
           </Button>
         )}
       </div>
       {node.anchor && (
-        <p className="text-[11px] text-stone-500">原文定位：「{node.anchor.quote}」</p>
+        <p className="text-[11px] text-stone-500">
+          {tr('原文定位：「')}
+          {node.anchor.quote}
+          {tr('」')}
+        </p>
       )}
     </div>
   );
@@ -409,7 +423,11 @@ function EdgeDetail({
   return (
     <div className="space-y-3">
       <p>
-        「{title(edge.from_node_id)}」 → 「{title(edge.to_node_id)}」
+        {tr('「')}
+        {title(edge.from_node_id)}
+        {tr('」 → 「')}
+        {title(edge.to_node_id)}
+        {tr('」')}
       </p>
       {edge.status !== 'active' && (
         <div
@@ -421,8 +439,8 @@ function EdgeDetail({
           )}
         >
           <p className="mb-1.5">
-            {edge.status === 'remove' ? 'AI 建议删除这条连线' : 'AI 建议加上这条连线'}
-            {edge.reason && `：${edge.reason}`}
+            {edge.status === 'remove' ? tr('AI 建议删除这条连线') : tr('AI 建议加上这条连线')}
+            {edge.reason && tr('：{0}', edge.reason)}
           </p>
           <div className="flex gap-1">
             <Button
@@ -435,7 +453,7 @@ function EdgeDetail({
                 })
               }
             >
-              {edge.status === 'remove' ? '删除' : '✓ 加上'}
+              {edge.status === 'remove' ? tr('删除') : tr('✓ 加上')}
             </Button>
             <Button
               size="sm"
@@ -447,14 +465,14 @@ function EdgeDetail({
                 })
               }
             >
-              {edge.status === 'remove' ? '保留' : '不要'}
+              {edge.status === 'remove' ? tr('保留') : tr('不要')}
             </Button>
           </div>
         </div>
       )}
-      <Field label="关系" tip={HELP.map_edge_kind}>
+      <Field label={tr('关系')} tip={HELP.map_edge_kind}>
         <Select
-          aria-label="连线类型"
+          aria-label={tr('连线类型')}
           value={edge.kind}
           onChange={(e) => act.mutate(() => put(base, { kind: e.target.value }))}
         >
@@ -465,7 +483,7 @@ function EdgeDetail({
           ))}
         </Select>
       </Field>
-      <Field label="说明（显示在线上）">
+      <Field label={tr('说明（显示在线上）')}>
         <Input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
@@ -482,7 +500,7 @@ function EdgeDetail({
           })
         }
       >
-        删除连线
+        {tr('删除连线')}
       </Button>
       {act.error && <p className="text-xs text-red-600">{act.error.message}</p>}
     </div>
@@ -514,9 +532,12 @@ function Comments({
     await onChanged();
   };
   return (
-    <section className="border-t border-stone-200 pt-3 dark:border-stone-800" aria-label="批注">
+    <section
+      className="border-t border-stone-200 pt-3 dark:border-stone-800"
+      aria-label={tr('批注')}
+    >
       <div className="mb-1 flex items-center gap-1 text-xs font-medium">
-        💬 批注
+        {tr('💬 批注')}
         <HelpTip content={HELP.map_comments} />
       </div>
       <ul className="space-y-1.5">
@@ -532,7 +553,7 @@ function Comments({
               type="checkbox"
               className="mt-0.5"
               checked={c.resolved}
-              aria-label="已解决"
+              aria-label={tr('已解决')}
               onChange={async (e) =>
                 refresh(
                   await put<MapCommentDTO[]>(`${base}/${c.id}`, { resolved: e.target.checked }),
@@ -542,7 +563,7 @@ function Comments({
             <span className="min-w-0 flex-1 whitespace-pre-wrap">{c.text}</span>
             <button
               className="text-stone-400 hover:text-red-600"
-              aria-label="删除批注"
+              aria-label={tr('删除批注')}
               onClick={async () => {
                 await del(`${base}/${c.id}`);
                 await refresh();
@@ -569,13 +590,13 @@ function Comments({
       >
         <Input
           className="!py-1 text-xs"
-          placeholder="例如：这件事应该发生在十年前"
+          placeholder={tr('例如：这件事应该发生在十年前')}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          aria-label="新批注"
+          aria-label={tr('新批注')}
         />
         <Button size="sm" type="submit" className="shrink-0" disabled={!text.trim()}>
-          添加
+          {tr('添加')}
         </Button>
       </form>
     </section>

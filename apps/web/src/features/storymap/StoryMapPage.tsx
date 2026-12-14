@@ -42,6 +42,7 @@ import {
 import { MapActionsContext, nodeTypes, type EventData } from './MapNodes.tsx';
 import { Legend } from './Legend.tsx';
 
+import { tr, trData } from '../../i18n';
 const EDGE_STYLE: Record<string, { stroke: string; strokeWidth: number; dash?: string }> = {
   sequence: { stroke: '#a8a29e', strokeWidth: 1.5 },
   cause: { stroke: '#44403c', strokeWidth: 3 },
@@ -121,7 +122,7 @@ function MapInner({ projectId }: { projectId: string }) {
         chapters,
         view,
         lanes,
-        (k) => (lanes === 'character' ? (charName.get(k) ?? '无人物') : k || '未分剧情线'),
+        (k) => (lanes === 'character' ? (charName.get(k) ?? tr('无人物')) : k || tr('未分剧情线')),
         map?.edges ?? NONE,
       ),
     [allNodes, chapters, view, lanes, charName, map],
@@ -188,7 +189,7 @@ function MapInner({ projectId }: { projectId: string }) {
           id: 'fork-marker',
           type: 'fork',
           position: { x: col.x - 34, y: -26 },
-          data: { label: `从「${map.fork.parent_name}」分出`, height: layout.height + 30 },
+          data: { label: tr('从「{0}」分出', map.fork.parent_name), height: layout.height + 30 },
           draggable: false,
           selectable: false,
           zIndex: -1,
@@ -203,9 +204,11 @@ function MapInner({ projectId }: { projectId: string }) {
         chars: n.character_ids
           .map((id) => charName.get(id))
           .filter(Boolean)
-          .join('、'),
+          .join(tr('、')),
         chapterLabel:
-          view === 'story_time' && n.chapter_id ? `第${chNo.get(n.chapter_id) ?? '?'}章` : null,
+          view === 'story_time' && n.chapter_id
+            ? tr('第{0}章', chNo.get(n.chapter_id) ?? '?')
+            : null,
         compare: ghost
           ? 'removed'
           : added.has(n.id)
@@ -336,15 +339,17 @@ function MapInner({ projectId }: { projectId: string }) {
       post<MapSuggestResultDTO>(`/projects/${projectId}/storymap/${path}`),
     onSuccess: async (r) => {
       setNotice(
-        `AI 给出了 ${
+        tr(
+          'AI 给出了 {0}建议（{1}），虚线的就是，确认后才会生效。',
           [
-            r.nodes && `${r.nodes} 个新节点`,
-            r.edges && `${r.edges} 条连线`,
-            r.updates && `${r.updates} 处修改`,
+            r.nodes && tr('{0} 个新节点', r.nodes),
+            r.edges && tr('{0} 条连线', r.edges),
+            r.updates && tr('{0} 处修改', r.updates),
           ]
             .filter(Boolean)
-            .join('、') || '0 条'
-        }建议（${r.model}），虚线的就是，确认后才会生效。`,
+            .join(tr('、')) || tr('0 条'),
+          r.model,
+        ),
       );
       await refresh();
     },
@@ -383,7 +388,7 @@ function MapInner({ projectId }: { projectId: string }) {
     act.mutate(async () => {
       const chapterId = pos && view === 'narrative' ? chapterAtX(pos.x, layout.columns) : null;
       const n = await post<StoryNodeDTO>(`/projects/${projectId}/storymap/nodes`, {
-        title: '新事件',
+        title: tr('新事件'),
         chapter_id: chapterId,
       });
       if (pos)
@@ -402,8 +407,8 @@ function MapInner({ projectId }: { projectId: string }) {
   };
   const forkHere = (n: StoryNodeDTO) => {
     const name = prompt(
-      '新故事线的名称',
-      `${branches.find((b) => b.current)?.name ?? '主线'}——${n.title}`,
+      tr('新故事线的名称'),
+      `${branches.find((b) => b.current)?.name ?? tr('主线')}——${n.title}`,
     );
     if (name === null) return;
     act.mutate(async () => {
@@ -435,7 +440,7 @@ function MapInner({ projectId }: { projectId: string }) {
       const p = map.layouts[view][hit.id] ?? layout.pos.get(hit.id);
       if (p)
         setTimeout(() => void rf.setCenter(p.x + 110, p.y + 40, { zoom: 1, duration: 300 }), 50);
-    } else setNotice('这一章在故事图上还没有节点。');
+    } else setNotice(tr('这一章在故事图上还没有节点。'));
   };
   useEffect(() => {
     if (!mapFocus || !map) return;
@@ -459,21 +464,25 @@ function MapInner({ projectId }: { projectId: string }) {
     <div className="flex h-full flex-col">
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 text-sm dark:border-stone-800">
         <Button size="sm" variant="ghost" onClick={() => setView('write')}>
-          ← 返回写作
+          {tr('← 返回写作')}
         </Button>
-        <span className="font-semibold">《{project?.title ?? '…'}》故事图</span>
+        <span className="font-semibold">
+          {tr('《')}
+          {project?.title ?? '…'}
+          {tr('》故事图')}
+        </span>
         <BranchMenu projectId={projectId} />
         <span className="mx-1 h-5 w-px bg-stone-300 dark:bg-stone-700" />
         <Tip content={HELP.map_view}>
           <div
             role="radiogroup"
-            aria-label="横轴"
+            aria-label={tr('横轴')}
             className="flex rounded-md border border-stone-300 p-0.5 text-xs dark:border-stone-700"
           >
             {(
               [
-                ['narrative', '叙述顺序'],
-                ['story_time', '故事内时间'],
+                ['narrative', tr('叙述顺序')],
+                ['story_time', tr('故事内时间')],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -497,7 +506,7 @@ function MapInner({ projectId }: { projectId: string }) {
         <Tip content={HELP.map_lanes}>
           <span>
             <Select
-              aria-label="泳道"
+              aria-label={tr('泳道')}
               className="!w-auto !py-0.5 text-xs"
               value={lanes}
               onChange={(e) => {
@@ -505,9 +514,9 @@ function MapInner({ projectId }: { projectId: string }) {
                 localStorage.setItem('sw.mapLanes', e.target.value);
               }}
             >
-              <option value="none">泳道：不分</option>
-              <option value="plotline">泳道：按剧情线</option>
-              <option value="character">泳道：按人物</option>
+              <option value="none">{tr('泳道：不分')}</option>
+              <option value="plotline">{tr('泳道：按剧情线')}</option>
+              <option value="character">{tr('泳道：按人物')}</option>
             </Select>
           </span>
         </Tip>
@@ -515,15 +524,16 @@ function MapInner({ projectId }: { projectId: string }) {
           <Tip content={HELP.map_compare}>
             <span>
               <Select
-                aria-label="对比故事线"
+                aria-label={tr('对比故事线')}
                 className="!w-auto !py-0.5 text-xs"
                 value={compareWith}
                 onChange={(e) => setCompareWith(e.target.value)}
               >
-                <option value="">不对比</option>
+                <option value="">{tr('不对比')}</option>
                 {otherBranches.map((b) => (
                   <option key={b.id} value={b.id}>
-                    对比：{b.name}
+                    {tr('对比：')}
+                    {trData(b.name)}
                   </option>
                 ))}
               </Select>
@@ -532,28 +542,28 @@ function MapInner({ projectId }: { projectId: string }) {
         )}
         <Input
           className="!w-36 !py-0.5 text-xs"
-          placeholder="🔍 搜索节点"
+          placeholder={tr('🔍 搜索节点')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <Select
-          aria-label="按类型筛选"
+          aria-label={tr('按类型筛选')}
           className="!w-auto !py-0.5 text-xs"
           value={kindFilter}
           onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)}
         >
-          <option value="">全部类型</option>
-          <option value="event">只看事件</option>
-          <option value="foreshadow">只看伏笔</option>
+          <option value="">{tr('全部类型')}</option>
+          <option value="event">{tr('只看事件')}</option>
+          <option value="foreshadow">{tr('只看伏笔')}</option>
         </Select>
         {characters.length > 0 && (
           <Select
-            aria-label="按人物筛选"
+            aria-label={tr('按人物筛选')}
             className="!w-auto !py-0.5 text-xs"
             value={charFilter}
             onChange={(e) => setCharFilter(e.target.value)}
           >
-            <option value="">全部人物</option>
+            <option value="">{tr('全部人物')}</option>
             {characters.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -565,7 +575,7 @@ function MapInner({ projectId }: { projectId: string }) {
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-800 dark:bg-stone-900/40">
         <Button size="sm" onClick={() => addNodeAt(null)} tip={HELP.map_add}>
-          + 事件
+          {tr('+ 事件')}
         </Button>
         <Button
           size="sm"
@@ -580,10 +590,10 @@ function MapInner({ projectId }: { projectId: string }) {
           }
           tip={HELP.map_autolayout}
         >
-          🧹 自动整理
+          {tr('🧹 自动整理')}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => fitEvents(300)}>
-          适应窗口
+          {tr('适应窗口')}
         </Button>
         {unextracted > 0 && (
           <Button
@@ -593,8 +603,8 @@ function MapInner({ projectId }: { projectId: string }) {
             tip={HELP.map_extract}
           >
             {ai.isPending && ai.variables === 'extract'
-              ? 'AI 提取中…'
-              : `✨ 从 ${unextracted} 个定稿章节提取事件`}
+              ? tr('AI 提取中…')
+              : tr('✨ 从 {0} 个定稿章节提取事件', unextracted)}
           </Button>
         )}
         {commentCount > 0 && (
@@ -605,38 +615,48 @@ function MapInner({ projectId }: { projectId: string }) {
             tip={HELP.map_revise}
           >
             {ai.isPending && ai.variables === 'revise'
-              ? 'AI 修订中…'
-              : `✨ 按批注修订（${commentCount}）`}
+              ? tr('AI 修订中…')
+              : tr('✨ 按批注修订（{0}）', commentCount)}
           </Button>
         )}
         {proposedCount > 0 && (
           <span className="flex items-center gap-1 rounded bg-sky-100 px-2 py-0.5 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">
-            {proposedCount} 条 AI 建议
+            {proposedCount} {tr('条 AI 建议')}
             <button
               className="underline"
               onClick={() => act.mutate(() => post(`/projects/${projectId}/storymap/accept-all`))}
             >
-              全部加入
+              {tr('全部加入')}
             </button>
           </span>
         )}
         {pendingCount > 0 && (
           <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-            {pendingCount} 处修改建议待确认（点节点 / 连线查看）
+            {pendingCount} {tr('处修改建议待确认（点节点 / 连线查看）')}
           </span>
         )}
         {compare && (
           <span className="text-stone-600 dark:text-stone-300">
-            和「{compare.with_branch.name}」相比：
-            <span className="text-emerald-700">新增 {compare.added.length}</span> ·{' '}
-            <span className="text-amber-700">改变 {compare.changed.length}</span> ·{' '}
-            <span className="text-stone-500">删除 {compare.removed.length}</span>
+            {tr('和「')}
+            {trData(compare.with_branch.name)}
+            {tr('」相比：')}
+            <span className="text-emerald-700">
+              {tr('新增')} {compare.added.length}
+            </span>{' '}
+            ·{' '}
+            <span className="text-amber-700">
+              {tr('改变')} {compare.changed.length}
+            </span>{' '}
+            ·{' '}
+            <span className="text-stone-500">
+              {tr('删除')} {compare.removed.length}
+            </span>
           </span>
         )}
         {notice && (
           <span className="flex items-center gap-1 text-stone-600 dark:text-stone-300">
             {notice}
-            <button onClick={() => setNotice('')} aria-label="关闭提示">
+            <button onClick={() => setNotice('')} aria-label={tr('关闭提示')}>
               ✕
             </button>
           </span>
@@ -672,25 +692,31 @@ function MapInner({ projectId }: { projectId: string }) {
             >
               <Background gap={24} />
               <Controls showInteractive={false} />
-              <MiniMap pannable zoomable nodeStrokeWidth={2} ariaLabel="小地图" />
+              <MiniMap pannable zoomable nodeStrokeWidth={2} ariaLabel={tr('小地图')} />
               <Legend comparing={!!compare} />
             </ReactFlow>
           </MapActionsContext.Provider>
           {map && map.nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-24 mx-auto max-w-md rounded-lg border border-dashed border-stone-300 bg-white/90 p-4 text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-900/90 dark:text-stone-300">
-              <p className="mb-2 font-medium">故事图还是空的</p>
+              <p className="mb-2 font-medium">{tr('故事图还是空的')}</p>
               <ul className="list-disc space-y-1 pl-5 text-xs">
-                <li>章节定稿时，AI 会提取关键事件和伏笔，作为建议出现在这里，你确认后才加入。</li>
                 <li>
-                  也可以点"+ 事件"或在空白处双击，手动添加；从节点右边的圆点拖到另一个节点就能连线。
+                  {tr('章节定稿时，AI 会提取关键事件和伏笔，作为建议出现在这里，你确认后才加入。')}
                 </li>
-                {unextracted > 0 && <li>已经有定稿的章节？点上方"✨ 从定稿章节提取事件"。</li>}
+                <li>
+                  {tr(
+                    '也可以点"+ 事件"或在空白处双击，手动添加；从节点右边的圆点拖到另一个节点就能连线。',
+                  )}
+                </li>
+                {unextracted > 0 && (
+                  <li>{tr('已经有定稿的章节？点上方"✨ 从定稿章节提取事件"。')}</li>
+                )}
               </ul>
             </div>
           )}
           {compact && view === 'narrative' && (
             <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded bg-stone-800/80 px-2 py-0.5 text-xs text-white">
-              已缩小：只显示章节，放大可以看到事件
+              {tr('已缩小：只显示章节，放大可以看到事件')}
             </div>
           )}
         </div>

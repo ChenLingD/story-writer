@@ -10,6 +10,8 @@ import { HELP } from '../../help.ts';
 import { DraftImportDialog } from '../io/DraftImportDialog.tsx';
 import { restoreFromFile } from '../io/IoMenu.tsx';
 
+import { LangToggle } from '../../components/LangToggle.tsx';
+import { tr } from '../../i18n';
 export function ProjectHome() {
   const { data: projects = [], isLoading } = useProjects();
   const { data: providers = [] } = useProviders();
@@ -28,7 +30,7 @@ export function ProjectHome() {
       const r = await restoreFromFile(file);
       await qc.invalidateQueries({ queryKey: qk.projects });
       setProject(r.project_id);
-      useUI.getState().setNotice({ text: `已从备份恢复《${r.title}》。` });
+      useUI.getState().setNotice({ text: tr('已从备份恢复《{0}》。', r.title) });
     } catch (e) {
       setRestoreError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -46,8 +48,10 @@ export function ProjectHome() {
     <div className="mx-auto max-w-4xl px-6 py-12">
       <header className="mb-8 flex items-center gap-3">
         <h1 className="text-2xl font-semibold">Story Writer</h1>
-        <Button variant="ghost" className="ml-auto" onClick={() => setSettingsOpen(true)}>
-          ⚙ 设置
+        <span className="ml-auto" />
+        <LangToggle />
+        <Button variant="ghost" onClick={() => setSettingsOpen(true)}>
+          {tr('⚙ 设置')}
         </Button>
         <Button
           variant="ghost"
@@ -55,21 +59,21 @@ export function ProjectHome() {
           disabled={restoring}
           tip={HELP.restore}
         >
-          {restoring ? '恢复中…' : '🗄 从备份恢复'}
+          {restoring ? tr('恢复中…') : tr('🗄 从备份恢复')}
         </Button>
         <input
           ref={zipInput}
           type="file"
           accept=".zip,application/zip"
           className="hidden"
-          aria-label="选择备份文件"
+          aria-label={tr('选择备份文件')}
           onChange={(e) => void restore(e.target.files?.[0])}
         />
         <Button onClick={() => setFromDraft(true)} tip={HELP.draft_new}>
-          📄 从草稿新建
+          {tr('📄 从草稿新建')}
         </Button>
         <Button variant="primary" onClick={() => setCreating(true)}>
-          + 新建项目
+          {tr('+ 新建项目')}
         </Button>
       </header>
       {restoreError && (
@@ -81,17 +85,17 @@ export function ProjectHome() {
 
       {providers.length === 0 && (
         <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
-          还没有配置模型服务。
+          {tr('还没有配置模型服务。')}
           <button className="ml-1 underline" onClick={() => setSettingsOpen(true)}>
-            去设置里添加 DeepSeek 等模型
+            {tr('去设置里添加 DeepSeek 等模型')}
           </button>
         </div>
       )}
 
       {isLoading ? (
-        <p className="text-stone-500">加载中…</p>
+        <p className="text-stone-500">{tr('加载中…')}</p>
       ) : projects.length === 0 ? (
-        <p className="text-stone-500">还没有项目。点击右上角"新建项目"开始。</p>
+        <p className="text-stone-500">{tr('还没有项目。点击右上角"新建项目"开始。')}</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {projects.map((p) => (
@@ -106,17 +110,18 @@ export function ProjectHome() {
                   className="ml-auto text-xs text-stone-400 opacity-0 group-hover:opacity-100 hover:text-red-600"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (confirm(`删除项目《${p.title}》？此操作不可撤销。`)) remove.mutate(p.id);
+                    if (confirm(tr('删除项目《{0}》？此操作不可撤销。', p.title)))
+                      remove.mutate(p.id);
                   }}
                 >
-                  删除
+                  {tr('删除')}
                 </button>
               </div>
               {p.description && (
                 <p className="mt-1 line-clamp-2 text-sm text-stone-500">{p.description}</p>
               )}
               <p className="mt-3 text-xs text-stone-400">
-                更新于 {new Date(p.updated_at).toLocaleString()}
+                {tr('更新于')} {new Date(p.updated_at).toLocaleString()}
               </p>
             </li>
           ))}
@@ -160,7 +165,7 @@ function NewProjectDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} title="新建项目">
+    <Dialog open={open} onClose={onClose} title={tr('新建项目')}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -168,20 +173,20 @@ function NewProjectDialog({
           if (title.trim()) create.mutate();
         }}
       >
-        <Field label="书名">
+        <Field label={tr('书名')}>
           <Input
             autoFocus
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="例如：雨夜旧宅"
+            placeholder={tr('例如：雨夜旧宅')}
           />
         </Field>
-        <Field label="简介（可选）">
+        <Field label={tr('简介（可选）')}>
           <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <fieldset className="space-y-2">
           <legend className="text-xs font-medium text-stone-600 dark:text-stone-400">
-            默认写作节奏（每章也可单独切换）
+            {tr('默认写作节奏（每章也可单独切换）')}
           </legend>
           {PACES.map((p) => (
             <label
@@ -211,10 +216,10 @@ function NewProjectDialog({
         {create.error && <p className="text-sm text-red-600">{create.error.message}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onClose}>
-            取消
+            {tr('取消')}
           </Button>
           <Button type="submit" variant="primary" disabled={!title.trim() || create.isPending}>
-            创建
+            {tr('创建')}
           </Button>
         </div>
       </form>

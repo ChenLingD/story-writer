@@ -7,6 +7,7 @@ import { Button, Input, Textarea } from '../../../components/ui.tsx';
 import { HELP } from '../../../help.ts';
 import { useUI } from '../../../store.ts';
 
+import { tr } from '../../../i18n';
 export type CardKind = SelectionAction | 'comment';
 export interface SelectionInfo {
   from: number;
@@ -17,17 +18,17 @@ export interface SelectionInfo {
 }
 
 const TITLE: Record<CardKind, string> = {
-  rewrite: '✨ 改写',
-  expand: '➕ 扩写',
-  condense: '➖ 精简',
-  restyle: '🎨 换风格',
-  custom: '✏️ 自定义修改',
-  comment: '💬 添加批注',
+  rewrite: tr('✨ 改写'),
+  expand: tr('➕ 扩写'),
+  condense: tr('➖ 精简'),
+  restyle: tr('🎨 换风格'),
+  custom: tr('✏️ 自定义修改'),
+  comment: tr('💬 添加批注'),
 };
 const PLACEHOLDER: Partial<Record<CardKind, string>> = {
-  restyle: '换成什么风格？比如：更冷峻克制 / 像老派武侠 / 口语化一点',
-  custom: '想怎么改？比如：让她的语气更犹豫，加一个看向窗外的动作',
-  comment: '写下你对这段的想法，比如：这里转折太突然 / 她此时应该还不知道钥匙的事',
+  restyle: tr('换成什么风格？比如：更冷峻克制 / 像老派武侠 / 口语化一点'),
+  custom: tr('想怎么改？比如：让她的语气更犹豫，加一个看向窗外的动作'),
+  comment: tr('写下你对这段的想法，比如：这里转折太突然 / 她此时应该还不知道钥匙的事'),
 };
 /** 这几种需要先写要求再发给 AI */
 const NEEDS_INPUT = new Set<CardKind>(['restyle', 'custom', 'comment']);
@@ -91,7 +92,7 @@ export function SelectionCard({
   });
   const accept = useMutation({
     mutationFn: async () => {
-      const note = `${TITLE[kind].slice(2).trim()}${instruction ? `：${instruction}` : ''}`;
+      const note = `${TITLE[kind].slice(2).trim()}${instruction ? tr('：{0}', instruction) : ''}`;
       return onAccept(result!.replacement, note.slice(0, 80));
     },
     onSuccess: (ok) => (ok ? onClose() : setFailed(true)),
@@ -116,8 +117,16 @@ export function SelectionCard({
     >
       <div className="flex items-center gap-2">
         <span className="font-semibold">{TITLE[kind]}</span>
-        <span className="min-w-0 flex-1 truncate text-xs text-stone-500">「{short}」</span>
-        <button className="text-stone-500 hover:text-stone-900" onClick={onClose} aria-label="关闭">
+        <span className="min-w-0 flex-1 truncate text-xs text-stone-500">
+          {tr('「')}
+          {short}
+          {tr('」')}
+        </span>
+        <button
+          className="text-stone-500 hover:text-stone-900"
+          onClick={onClose}
+          aria-label={tr('关闭')}
+        >
           ✕
         </button>
       </div>
@@ -139,7 +148,7 @@ export function SelectionCard({
               placeholder={PLACEHOLDER[kind]}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
-              aria-label="批注内容"
+              aria-label={tr('批注内容')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey))
                   e.currentTarget.form?.requestSubmit();
@@ -151,7 +160,7 @@ export function SelectionCard({
               placeholder={PLACEHOLDER[kind]}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
-              aria-label="修改要求"
+              aria-label={tr('修改要求')}
             />
           )}
           <Button
@@ -159,12 +168,14 @@ export function SelectionCard({
             variant="primary"
             disabled={!instruction.trim() || run.isPending || addComment.isPending}
           >
-            {kind === 'comment' ? '添加' : run.isPending ? 'AI 修改中…' : '让 AI 改'}
+            {kind === 'comment' ? tr('添加') : run.isPending ? tr('AI 修改中…') : tr('让 AI 改')}
           </Button>
         </form>
       )}
 
-      {run.isPending && <p className="text-xs text-stone-500">AI 正在理解你的意思并修改…</p>}
+      {run.isPending && (
+        <p className="text-xs text-stone-500">{tr('AI 正在理解你的意思并修改…')}</p>
+      )}
 
       {result && (
         <>
@@ -178,7 +189,7 @@ export function SelectionCard({
           </div>
           {failed && (
             <p className="text-xs text-red-600">
-              正文里这段已经改过，找不到原来的文字了。可以复制新文字手动替换。
+              {tr('正文里这段已经改过，找不到原来的文字了。可以复制新文字手动替换。')}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -189,16 +200,16 @@ export function SelectionCard({
               onClick={() => accept.mutate()}
               tip={HELP.edit_apply}
             >
-              接受
+              {tr('接受')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               disabled={run.isPending}
               onClick={() => run.mutate({})}
-              tip="不参考这一版，重新改一次"
+              tip={tr('不参考这一版，重新改一次')}
             >
-              重来
+              {tr('重来')}
             </Button>
             <form
               className="flex min-w-64 flex-1 items-center gap-1"
@@ -210,10 +221,10 @@ export function SelectionCard({
             >
               <Input
                 className="py-1 text-xs"
-                placeholder="还不满意？说说哪里要再改"
+                placeholder={tr('还不满意？说说哪里要再改')}
                 value={again}
                 onChange={(e) => setAgain(e.target.value)}
-                aria-label="再调整"
+                aria-label={tr('再调整')}
               />
               <Button
                 size="sm"
@@ -222,7 +233,7 @@ export function SelectionCard({
                 disabled={!again.trim() || run.isPending}
                 tip={HELP.sel_again}
               >
-                再改
+                {tr('再改')}
               </Button>
             </form>
           </div>

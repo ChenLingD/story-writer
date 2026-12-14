@@ -20,6 +20,7 @@ import {
 import { SelectionCard, type CardKind, type SelectionInfo } from './editing/SelectionCard.tsx';
 import { stepsKey } from './editing/UndoRedo.tsx';
 
+import { tr } from '../../i18n';
 const SAVE_DELAY_MS = 1500;
 const AROUND = 1000;
 
@@ -167,7 +168,7 @@ export function ChapterEditor({
     ],
     content: textToHtml(loaded?.content ?? ''),
     editorProps: {
-      attributes: { class: 'prose-story min-h-[50vh] outline-none', 'aria-label': '章节正文' },
+      attributes: { class: 'prose-story min-h-[50vh] outline-none', 'aria-label': tr('章节正文') },
       // Ctrl+Z / Ctrl+Y：还有打字记录就交给编辑器撤销打字，没有了就按版本撤销 / 重做
       handleKeyDown: (view, event) => {
         const kind = stepKey(event);
@@ -297,20 +298,22 @@ export function ChapterEditor({
   };
 
   const ACTIONS: { kind: SelectionAction; label: string; tip: string }[] = [
-    { kind: 'rewrite', label: '✨ 改写', tip: HELP.sel_rewrite },
-    { kind: 'expand', label: '➕ 扩写', tip: HELP.sel_expand },
-    { kind: 'condense', label: '➖ 精简', tip: HELP.sel_condense },
-    { kind: 'restyle', label: '🎨 换风格', tip: HELP.sel_restyle },
-    { kind: 'custom', label: '✏️ 自定义', tip: HELP.sel_custom },
+    { kind: 'rewrite', label: tr('✨ 改写'), tip: HELP.sel_rewrite },
+    { kind: 'expand', label: tr('➕ 扩写'), tip: HELP.sel_expand },
+    { kind: 'condense', label: tr('➖ 精简'), tip: HELP.sel_condense },
+    { kind: 'restyle', label: tr('🎨 换风格'), tip: HELP.sel_restyle },
+    { kind: 'custom', label: tr('✏️ 自定义'), tip: HELP.sel_custom },
   ];
 
   return (
     <div className="relative">
       <span className="absolute -top-4 right-0 text-xs text-stone-400" aria-live="polite">
-        {saveState === 'pending' && '未保存'}
-        {saveState === 'saving' && '保存中…'}
-        {saveState === 'saved' && '已保存'}
-        {saveState === 'error' && <span className="text-red-600">保存失败，继续编辑时会重试</span>}
+        {saveState === 'pending' && tr('未保存')}
+        {saveState === 'saving' && tr('保存中…')}
+        {saveState === 'saved' && tr('已保存')}
+        {saveState === 'error' && (
+          <span className="text-red-600">{tr('保存失败，继续编辑时会重试')}</span>
+        )}
       </span>
       {editor && (
         <BubbleMenu
@@ -320,7 +323,7 @@ export function ChapterEditor({
         >
           <div
             role="toolbar"
-            aria-label="选中文字的操作"
+            aria-label={tr('选中文字的操作')}
             className="flex overflow-hidden rounded-lg border border-stone-200 bg-white text-xs shadow-lg dark:border-stone-700 dark:bg-stone-900"
           >
             {ACTIONS.map((a) => (
@@ -340,7 +343,7 @@ export function ChapterEditor({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => openCard('comment')}
               >
-                💬 批注
+                {tr('💬 批注')}
               </button>
             </Tip>
           </div>
@@ -349,7 +352,7 @@ export function ChapterEditor({
       <EditorContent editor={editor} />
       {isEmpty && (
         <p className="pointer-events-none absolute top-0 left-0 text-stone-400 prose-story">
-          在这里直接写，或在左侧对话中让 AI 规划节拍并写作。
+          {tr('在这里直接写，或在左侧对话中让 AI 规划节拍并写作。')}
         </p>
       )}
       {card && editor && (

@@ -7,6 +7,7 @@ import { Button } from '../../components/ui.tsx';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 export function BlockCard({
   block,
   projectId,
@@ -43,10 +44,10 @@ export function BlockCard({
 }
 
 const BLOCK_LABEL: Record<string, string> = {
-  outline: '大纲',
-  beats: '节拍',
-  proposals: '设定提议',
-  revision: '正文修改',
+  outline: tr('大纲'),
+  beats: tr('节拍'),
+  proposals: tr('设定提议'),
+  revision: tr('正文修改'),
 };
 
 /** 结构化块解析失败：先试"重新解析"（不调用模型，解析器改进后可恢复），不行再重新生成 */
@@ -75,25 +76,27 @@ function ParseErrorCard({
   return (
     <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950">
       <p className="mb-1 font-medium">
-        AI 返回的{BLOCK_LABEL[block.kind] ?? block.kind}格式有误，没能显示成卡片。
+        {tr('AI 返回的')}
+        {BLOCK_LABEL[block.kind] ?? block.kind}
+        {tr('格式有误，没能显示成卡片。')}
       </p>
       <p className="mb-2 text-stone-500">
         {state === 'failed'
-          ? '重新解析后仍然不行，可以点下方的"重新生成"让 AI 再写一次。'
-          : '可以先点"重新解析"（不重新调用 AI）；不行再点下方的"重新生成"。'}
+          ? tr('重新解析后仍然不行，可以点下方的"重新生成"让 AI 再写一次。')
+          : tr('可以先点"重新解析"（不重新调用 AI）；不行再点下方的"重新生成"。')}
       </p>
       {messageId && (
         <Button
           size="sm"
           disabled={state === 'busy'}
           onClick={reparse}
-          tip="用最新的解析规则重新读取这条回复，不调用 AI、不花费 token。"
+          tip={tr('用最新的解析规则重新读取这条回复，不调用 AI、不花费 token。')}
         >
-          {state === 'busy' ? '解析中…' : '↻ 重新解析'}
+          {state === 'busy' ? tr('解析中…') : tr('↻ 重新解析')}
         </Button>
       )}
       <details className="mt-2">
-        <summary className="cursor-pointer text-stone-500">查看原始输出和错误</summary>
+        <summary className="cursor-pointer text-stone-500">{tr('查看原始输出和错误')}</summary>
         <p className="mt-1 text-stone-500">{block.error}</p>
         <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap">{block.raw}</pre>
       </details>
@@ -142,7 +145,7 @@ function OutlineCard({
   if (!parsed.success)
     return (
       <BlockCard
-        block={{ kind: 'outline', raw: JSON.stringify(value), error: '大纲格式不符' }}
+        block={{ kind: 'outline', raw: JSON.stringify(value), error: tr('大纲格式不符') }}
         projectId={projectId}
         chapterId={null}
         chapters={[]}
@@ -157,24 +160,24 @@ function OutlineCard({
       qc.invalidateQueries({ queryKey: qk.outline(projectId) }),
       qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
     ]);
-    setDone(withChapters ? '已应用大纲并创建章节' : '已应用到大纲');
+    setDone(withChapters ? tr('已应用大纲并创建章节') : tr('已应用到大纲'));
     setTab('outline');
   };
 
   return (
     <Card
-      title="📑 大纲"
-      note={truncated ? '输出可能被截断，请检查是否完整' : undefined}
+      title={tr('📑 大纲')}
+      note={truncated ? tr('输出可能被截断，请检查是否完整') : undefined}
       actions={
         done ? (
           <span className="text-xs text-emerald-600">✓ {done}</span>
         ) : (
           <>
             <Button size="sm" variant="primary" onClick={() => apply(true)}>
-              应用并创建章节
+              {tr('应用并创建章节')}
             </Button>
             <Button size="sm" onClick={() => apply(false)}>
-              只应用到大纲
+              {tr('只应用到大纲')}
             </Button>
           </>
         )
@@ -218,7 +221,7 @@ function BeatsCard({
   if (!parsed.success)
     return (
       <BlockCard
-        block={{ kind: 'beats', raw: JSON.stringify(value), error: '节拍格式不符' }}
+        block={{ kind: 'beats', raw: JSON.stringify(value), error: tr('节拍格式不符') }}
         projectId={projectId}
         chapterId={null}
         chapters={[]}
@@ -242,14 +245,16 @@ function BeatsCard({
 
   return (
     <Card
-      title={`🎬 第${idx + 1}章节拍`}
-      note={truncated ? '输出可能被截断，请检查是否完整' : undefined}
+      title={tr('🎬 第{0}章节拍', idx + 1)}
+      note={truncated ? tr('输出可能被截断，请检查是否完整') : undefined}
       actions={
         done ? (
-          <span className="text-xs text-emerald-600">✓ 已放到正文上方，编辑后点"确认节拍"</span>
+          <span className="text-xs text-emerald-600">
+            {tr('✓ 已放到正文上方，编辑后点"确认节拍"')}
+          </span>
         ) : (
           <Button size="sm" variant="primary" disabled={idx < 0} onClick={apply}>
-            采用这组节拍（可再编辑）
+            {tr('采用这组节拍（可再编辑）')}
           </Button>
         )
       }
@@ -258,7 +263,13 @@ function BeatsCard({
         {parsed.data.map((b, i) => (
           <li key={i}>
             {b.text}
-            {b.notes && <span className="text-xs text-stone-500">（{b.notes}）</span>}
+            {b.notes && (
+              <span className="text-xs text-stone-500">
+                {tr('（')}
+                {b.notes}
+                {tr('）')}
+              </span>
+            )}
           </li>
         ))}
       </ol>

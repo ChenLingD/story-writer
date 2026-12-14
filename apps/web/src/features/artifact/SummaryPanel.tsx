@@ -5,6 +5,7 @@ import { post, put } from '../../api.ts';
 import { Button, Textarea } from '../../components/ui.tsx';
 import { qk, useSummary } from '../../queries.ts';
 
+import { tr } from '../../i18n';
 /**
  * 本章摘要（FR-7）。摘要只在定稿、确认定稿建议、开始写后续章节时生成；
  * 这里手动修改后会锁定，自动流程不再覆盖。
@@ -34,7 +35,7 @@ export function SummaryPanel({ projectId, chapterId }: { projectId: string; chap
 
   if (!summary) return null;
 
-  const badge = summary.locked ? '手动' : summary.stale ? '正文已修改，摘要未更新' : '';
+  const badge = summary.locked ? tr('手动') : summary.stale ? tr('正文已修改，摘要未更新') : '';
   return (
     <div className="border-b border-stone-200 px-6 py-2 text-sm dark:border-stone-800">
       <button
@@ -42,7 +43,9 @@ export function SummaryPanel({ projectId, chapterId }: { projectId: string; chap
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
-        <span>{open ? '▾' : '▸'} 本章摘要</span>
+        <span>
+          {open ? '▾' : '▸'} {tr('本章摘要')}
+        </span>
         {badge && (
           <span className={summary.stale && !summary.locked ? 'text-amber-600' : 'text-stone-400'}>
             · {badge}
@@ -58,7 +61,7 @@ export function SummaryPanel({ projectId, chapterId }: { projectId: string; chap
                 rows={5}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                aria-label="编辑摘要"
+                aria-label={tr('编辑摘要')}
               />
               <div className="flex gap-2">
                 <Button
@@ -67,10 +70,10 @@ export function SummaryPanel({ projectId, chapterId }: { projectId: string; chap
                   disabled={save.isPending || !draft.trim()}
                   onClick={() => save.mutate(draft)}
                 >
-                  保存（之后不会被自动覆盖）
+                  {tr('保存（之后不会被自动覆盖）')}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
-                  取消
+                  {tr('取消')}
                 </Button>
               </div>
             </>
@@ -81,18 +84,18 @@ export function SummaryPanel({ projectId, chapterId }: { projectId: string; chap
               </p>
               <div className="flex gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setDraft(summary.summary)}>
-                  ✎ 修改
+                  {tr('✎ 修改')}
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={regen.isPending}
                   onClick={() => {
-                    if (!summary.locked || confirm('重新生成会覆盖你手动修改的摘要，继续吗？'))
+                    if (!summary.locked || confirm(tr('重新生成会覆盖你手动修改的摘要，继续吗？')))
                       regen.mutate();
                   }}
                 >
-                  {regen.isPending ? '生成中…' : '↻ 重新生成'}
+                  {regen.isPending ? tr('生成中…') : tr('↻ 重新生成')}
                 </Button>
                 {regen.error && <span className="text-xs text-red-600">{regen.error.message}</span>}
               </div>

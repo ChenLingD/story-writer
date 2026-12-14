@@ -14,6 +14,7 @@ import { BIBLE_TYPES } from '../../labels.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 interface Row {
   entry: BibleEntryInput;
   checked: boolean;
@@ -78,7 +79,7 @@ export function ImportDialog({
           nextRows.push({ entry, checked: !duplicate, duplicate, file: f.name });
         }
       } catch (e) {
-        errs.push(`${f.name}：${e instanceof Error ? e.message : String(e)}`);
+        errs.push(tr('{0}：{1}', f.name, e instanceof Error ? e.message : String(e)));
       }
     }
     setRows(nextRows);
@@ -113,7 +114,13 @@ export function ImportDialog({
             void qc.invalidateQueries({ queryKey: ['characters', projectId] });
             if (c.dimensions || c.tags)
               setNotice({
-                text: `导入了 ${r.chars} 个人物。AI 按这个世界观建议了 ${c.dimensions} 个分类维度、${c.tags} 个标签${c.merges ? `，还发现 ${c.merges} 对可能重复的人物` : ''}，等你确认。`,
+                text: tr(
+                  '导入了 {0} 个人物。AI 按这个世界观建议了 {1} 个分类维度、{2} 个标签{3}，等你确认。',
+                  r.chars,
+                  c.dimensions,
+                  c.tags,
+                  c.merges ? tr('，还发现 {0} 对可能重复的人物', c.merges) : '',
+                ),
                 actions: ['characters'],
               });
           })
@@ -126,19 +133,20 @@ export function ImportDialog({
   const checkedCount = rows.filter((r) => r.checked).length;
 
   return (
-    <Dialog open={open} onClose={close} title="导入 SillyTavern 世界书 / 角色卡" wide>
+    <Dialog open={open} onClose={close} title={tr('导入 SillyTavern 世界书 / 角色卡')} wide>
       <div className="space-y-4 text-sm">
         <div className="rounded-lg border border-dashed border-stone-300 p-4 dark:border-stone-700">
           <input
             type="file"
             accept=".json,.png,application/json,image/png"
             multiple
-            aria-label="选择文件"
+            aria-label={tr('选择文件')}
             onChange={(e) => void onFiles(e.target.files)}
           />
           <p className="mt-2 text-xs text-stone-500">
-            支持 ST 世界书 JSON、角色卡 PNG /
-            JSON（V1/V2/V3，含内嵌世界书）。导入后的条目可以随意修改，不需要和原文件一致。
+            {tr(
+              '支持 ST 世界书 JSON、角色卡 PNG / JSON（V1/V2/V3，含内嵌世界书）。导入后的条目可以随意修改，不需要和原文件一致。',
+            )}
           </p>
         </div>
 
@@ -149,10 +157,12 @@ export function ImportDialog({
         ))}
         {result !== null && (
           <div className="space-y-2">
-            <p className="text-emerald-600">✓ 已导入 {result} 个条目</p>
+            <p className="text-emerald-600">
+              {tr('✓ 已导入')} {result} {tr('个条目')}
+            </p>
             {onSuggestSections && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg bg-sky-50 p-3 text-xs text-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
-                这个世界可能需要特有的人物分段（例如"种族""境界"）。
+                {tr('这个世界可能需要特有的人物分段（例如"种族""境界"）。')}
                 <Button
                   size="sm"
                   onClick={() => {
@@ -160,7 +170,7 @@ export function ImportDialog({
                     onSuggestSections();
                   }}
                 >
-                  ✨ 让 AI 建议人物分段
+                  {tr('✨ 让 AI 建议人物分段')}
                 </Button>
               </div>
             )}
@@ -171,12 +181,16 @@ export function ImportDialog({
           <>
             <p className="text-xs text-stone-500">
               {sources
-                .map(
-                  (s) =>
-                    `${s.preview.kind === 'card' ? '角色卡' : '世界书'}《${s.preview.name}》${s.preview.entries.length} 条`,
+                .map((s) =>
+                  tr(
+                    '{0}《{1}》{2} 条',
+                    s.preview.kind === 'card' ? tr('角色卡') : tr('世界书'),
+                    s.preview.name,
+                    s.preview.entries.length,
+                  ),
                 )
-                .join('；')}
-              。可以调整类型、取消不需要的条目；同名条目默认不勾选。
+                .join(tr('；'))}
+              {tr('。可以调整类型、取消不需要的条目；同名条目默认不勾选。')}
             </p>
             <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-stone-200 dark:border-stone-800">
               <table className="w-full text-xs">
@@ -185,17 +199,17 @@ export function ImportDialog({
                     <th className="w-8 p-2">
                       <input
                         type="checkbox"
-                        aria-label="全选"
+                        aria-label={tr('全选')}
                         checked={checkedCount === rows.length}
                         onChange={(e) =>
                           setRows(rows.map((r) => ({ ...r, checked: e.target.checked })))
                         }
                       />
                     </th>
-                    <th className="p-2">名称</th>
-                    <th className="w-28 p-2">类型</th>
-                    <th className="p-2">关键词</th>
-                    <th className="p-2">内容</th>
+                    <th className="p-2">{tr('名称')}</th>
+                    <th className="w-28 p-2">{tr('类型')}</th>
+                    <th className="p-2">{tr('关键词')}</th>
+                    <th className="p-2">{tr('内容')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -209,16 +223,20 @@ export function ImportDialog({
                           type="checkbox"
                           checked={r.checked}
                           onChange={(e) => update(i, { checked: e.target.checked })}
-                          aria-label={`导入 ${r.entry.name}`}
+                          aria-label={tr('导入 {0}', r.entry.name)}
                         />
                       </td>
                       <td className="p-2 font-medium">
                         {r.entry.name}
-                        {r.entry.constant && <span className="ml-1 text-amber-600">常驻</span>}
-                        {r.entry.enabled === false && (
-                          <span className="ml-1 text-stone-400">已禁用</span>
+                        {r.entry.constant && (
+                          <span className="ml-1 text-amber-600">{tr('常驻')}</span>
                         )}
-                        {r.duplicate && <span className="ml-1 text-red-600">同名已存在</span>}
+                        {r.entry.enabled === false && (
+                          <span className="ml-1 text-stone-400">{tr('已禁用')}</span>
+                        )}
+                        {r.duplicate && (
+                          <span className="ml-1 text-red-600">{tr('同名已存在')}</span>
+                        )}
                       </td>
                       <td className="p-2">
                         <Select
@@ -235,7 +253,7 @@ export function ImportDialog({
                           ))}
                         </Select>
                       </td>
-                      <td className="p-2 text-stone-500">{(r.entry.keys ?? []).join('、')}</td>
+                      <td className="p-2 text-stone-500">{(r.entry.keys ?? []).join(tr('、'))}</td>
                       <td className="p-2 text-stone-600 dark:text-stone-400">
                         {(r.entry.content ?? '').slice(0, 80)}
                         {(r.entry.content ?? '').length > 80 && '…'}
@@ -251,10 +269,10 @@ export function ImportDialog({
                 disabled={!checkedCount || doImport.isPending}
                 onClick={() => doImport.mutate()}
               >
-                导入 {checkedCount} 个条目
+                {tr('导入')} {checkedCount} {tr('个条目')}
               </Button>
               <Button variant="ghost" onClick={reset}>
-                重新选择
+                {tr('重新选择')}
               </Button>
               {doImport.error && (
                 <span className="text-xs text-red-600">{doImport.error.message}</span>

@@ -4,6 +4,7 @@ import { cx } from '../../components/ui.tsx';
 import { Avatar, TagChip } from './CategoryView.tsx';
 import { colorOf, tagOf, useChapterInfo } from './shared.ts';
 
+import { tr } from '../../i18n';
 type Col = {
   key: string;
   label: string;
@@ -32,7 +33,7 @@ export function TableView({
     () => [
       {
         key: 'name',
-        label: '人物',
+        label: tr('人物'),
         sort: (c) => c.name,
         render: (c) => (
           <span className="flex items-center gap-2">
@@ -65,7 +66,7 @@ export function TableView({
           render: (c) => {
             const s = c.state[f.key];
             return s ? (
-              <span title={`${info.label(s.chapter_id)}起`}>{s.value}</span>
+              <span title={tr('{0}起', info.label(s.chapter_id))}>{s.value}</span>
             ) : (
               <span className="text-stone-300">—</span>
             );
@@ -73,19 +74,19 @@ export function TableView({
         })),
       {
         key: 'first',
-        label: '首次出场',
+        label: tr('首次出场'),
         sort: (c) => chNo(c.first_chapter_id),
         render: (c) => (c.first_chapter_id ? info.label(c.first_chapter_id) : '—'),
       },
       {
         key: 'last',
-        label: '最近出场',
+        label: tr('最近出场'),
         sort: (c) => chNo(c.last_chapter_id),
         render: (c) => (c.last_chapter_id ? info.label(c.last_chapter_id) : '—'),
       },
       {
         key: 'count',
-        label: '出场章数',
+        label: tr('出场章数'),
         sort: (c) => -c.appearance_count,
         render: (c) => c.appearance_count || '—',
       },
@@ -122,7 +123,7 @@ export function TableView({
                       dir: s.key === c.key ? (s.dir === 1 ? -1 : 1) : 1,
                     }))
                   }
-                  title="点击排序"
+                  title={tr('点击排序')}
                 >
                   {c.label}
                   {sort.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}

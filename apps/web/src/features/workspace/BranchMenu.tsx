@@ -8,6 +8,7 @@ import { HELP } from '../../help.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr, trData } from '../../i18n';
 /** 顶栏的故事线菜单：切换、分出新线、改名、删除（M3） */
 export function BranchMenu({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
@@ -65,7 +66,7 @@ export function BranchMenu({ projectId }: { projectId: string }) {
     run.mutate(
       () =>
         post<BranchDTO[]>(`/projects/${projectId}/branches`, {
-          name: name.trim() || `${current?.name ?? '主线'} 的分支`,
+          name: name.trim() || tr('{0} 的分支', current?.name ?? tr('主线')),
           chapter_id: chapterId,
         }),
       { onSuccess: () => setOpen(false) },
@@ -84,7 +85,7 @@ export function BranchMenu({ projectId }: { projectId: string }) {
           aria-haspopup="menu"
           aria-expanded={open}
         >
-          🌿 <span className="truncate">{current?.name ?? '主线'}</span>
+          🌿 <span className="truncate">{trData(current?.name ?? '主线')}</span>
           {branches.length > 1 && <span className="text-stone-400">({branches.length})</span>}
           <span>▾</span>
         </button>
@@ -92,11 +93,11 @@ export function BranchMenu({ projectId }: { projectId: string }) {
       {open && (
         <div
           role="menu"
-          aria-label="故事线"
+          aria-label={tr('故事线')}
           className="absolute top-full left-0 z-40 mt-1 w-80 rounded-lg border border-stone-200 bg-white p-2 text-sm shadow-xl dark:border-stone-700 dark:bg-stone-900"
         >
           <p className="px-2 pb-1 text-[11px] leading-relaxed text-stone-500">
-            每条故事线有自己的正文、大纲、节拍和对话；设定集、风格卡、待办所有线共用。
+            {tr('每条故事线有自己的正文、大纲、节拍和对话；设定集、风格卡、待办所有线共用。')}
           </p>
           <ul className="max-h-72 overflow-y-auto">
             {branches.map((b) => (
@@ -128,7 +129,7 @@ export function BranchMenu({ projectId }: { projectId: string }) {
                       className="!py-0.5 text-xs"
                     />
                     <Button size="sm" type="submit">
-                      好
+                      {tr('好')}
                     </Button>
                   </form>
                 ) : (
@@ -147,30 +148,39 @@ export function BranchMenu({ projectId }: { projectId: string }) {
                     >
                       <div className="flex items-center gap-1.5">
                         <span className="w-3 text-emerald-600">{b.current ? '✓' : ''}</span>
-                        <span className="truncate font-medium">{b.name}</span>
+                        <span className="truncate font-medium">{trData(b.name)}</span>
                       </div>
                       <div className="pl-[18px] text-[11px] text-stone-500">
-                        {b.chapter_count} 章 · {b.word_count.toLocaleString()} 字
+                        {b.chapter_count} {tr('章 ·')} {b.word_count.toLocaleString()} {tr('字')}
                         {b.parent_name &&
-                          ` · 从「${b.parent_name}」${b.fork_point?.chapter_title ? `《${b.fork_point.chapter_title}》处` : ''}分出`}
+                          tr(
+                            ' · 从「{0}」{1}分出',
+                            b.parent_name,
+                            b.fork_point?.chapter_title
+                              ? tr('《{0}》处', b.fork_point.chapter_title)
+                              : '',
+                          )}
                       </div>
                     </button>
                     <span className="flex shrink-0 gap-1 opacity-60 group-hover:opacity-100">
                       <button
                         className="text-xs hover:underline"
                         onClick={() => setRenaming(b.id)}
-                        aria-label={`改名 ${b.name}`}
+                        aria-label={tr('改名 {0}', b.name)}
                       >
-                        改名
+                        {tr('改名')}
                       </button>
                       {!b.current && (
                         <button
                           className="text-xs text-red-600 hover:underline"
-                          aria-label={`删除 ${b.name}`}
+                          aria-label={tr('删除 {0}', b.name)}
                           onClick={() => {
                             if (
                               confirm(
-                                `删除故事线「${b.name}」？只属于这条线的章节和对话会一起删除，其他线不受影响。`,
+                                tr(
+                                  '删除故事线「{0}」？只属于这条线的章节和对话会一起删除，其他线不受影响。',
+                                  b.name,
+                                ),
                               )
                             )
                               run.mutate(() =>
@@ -178,7 +188,7 @@ export function BranchMenu({ projectId }: { projectId: string }) {
                               );
                           }}
                         >
-                          删除
+                          {tr('删除')}
                         </button>
                       )}
                     </span>
@@ -200,21 +210,24 @@ export function BranchMenu({ projectId }: { projectId: string }) {
               >
                 <Input
                   autoFocus
-                  aria-label="新故事线名称"
-                  placeholder={`例如：${current?.name ?? '主线'}——林夏没回来`}
+                  aria-label={tr('新故事线名称')}
+                  placeholder={tr('例如：{0}——林夏没回来', current?.name ?? tr('主线'))}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
                 <p className="text-[11px] text-stone-500">
-                  会复制当前线的全部章节、大纲、节拍和对话，然后切换到新线。在新线上怎么改都不影响「
-                  {current?.name}」。
+                  {tr(
+                    '会复制当前线的全部章节、大纲、节拍和对话，然后切换到新线。在新线上怎么改都不影响「',
+                  )}
+                  {trData(current?.name ?? '')}
+                  {tr('」。')}
                 </p>
                 <div className="flex gap-1">
                   <Button size="sm" variant="primary" type="submit" disabled={run.isPending}>
-                    分出并切换
+                    {tr('分出并切换')}
                   </Button>
                   <Button size="sm" variant="ghost" type="button" onClick={() => setForking(false)}>
-                    取消
+                    {tr('取消')}
                   </Button>
                 </div>
               </form>
@@ -226,7 +239,7 @@ export function BranchMenu({ projectId }: { projectId: string }) {
                 onClick={() => setForking(true)}
                 tip={HELP.branch_fork}
               >
-                ＋ 从这里分出新故事线
+                {tr('＋ 从这里分出新故事线')}
               </Button>
             )}
           </div>

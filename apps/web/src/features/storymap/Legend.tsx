@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Panel } from '@xyflow/react';
 
+import { tr } from '../../i18n';
 const KEY = 'sw.mapLegend';
 
 function Card({ className, children }: { className: string; children: React.ReactNode }) {
@@ -44,7 +45,7 @@ export function Legend({ comparing }: { comparing: boolean }) {
           className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs shadow-sm hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900"
           onClick={() => toggle(true)}
         >
-          ❔ 图例
+          {tr('❔ 图例')}
         </button>
       </Panel>
     );
@@ -53,79 +54,81 @@ export function Legend({ comparing }: { comparing: boolean }) {
     <Panel
       position="top-right"
       className="w-64 rounded-lg border border-stone-200 bg-white/95 p-3 text-xs shadow-md dark:border-stone-700 dark:bg-stone-900/95"
-      aria-label="图例"
+      aria-label={tr('图例')}
     >
       <div className="mb-2 flex items-center font-semibold">
-        图例
+        {tr('图例')}
         <button
           className="ml-auto text-stone-500"
           onClick={() => toggle(false)}
-          aria-label="收起图例"
+          aria-label={tr('收起图例')}
         >
           ✕
         </button>
       </div>
       <div className="space-y-1.5">
-        <div className="text-[11px] text-stone-500">卡片</div>
+        <div className="text-[11px] text-stone-500">{tr('卡片')}</div>
         <div className={row}>
-          <Card className="border-stone-300 dark:border-stone-600">事件</Card>
-          事件（故事里发生的事）
+          <Card className="border-stone-300 dark:border-stone-600">{tr('事件')}</Card>
+          {tr('事件（故事里发生的事）')}
         </div>
         <div className={row}>
-          <Card className="border-stone-700 dark:border-stone-300">事件</Card>
-          深色粗框：关键事件
+          <Card className="border-stone-700 dark:border-stone-300">{tr('事件')}</Card>
+          {tr('深色粗框：关键事件')}
         </div>
         <div className={row}>
           <Card className="border-dashed border-amber-400">🪝</Card>
-          黄色虚线框：伏笔（埋下、待回收）
+          {tr('黄色虚线框：伏笔（埋下、待回收）')}
         </div>
         <div className={row}>
           <Card className="border-dashed border-sky-400 bg-sky-50">AI</Card>
-          蓝色虚线框：AI 建议，点 ✓ 加入才算数
+          {tr('蓝色虚线框：AI 建议，点 ✓ 加入才算数')}
         </div>
         <div className={row}>
           <span className="w-12 text-center">📌 💬</span>
-          拖过的位置已固定 / 有未解决的批注
+          {tr('拖过的位置已固定 / 有未解决的批注')}
         </div>
-        <div className="pt-1 text-[11px] text-stone-500">连线（箭头从前因指向后果）</div>
+        <div className="pt-1 text-[11px] text-stone-500">{tr('连线（箭头从前因指向后果）')}</div>
         <div className={row}>
           <Line color="#a8a29e" width={1.5} />
-          先后
+          {tr('先后')}
         </div>
         <div className={row}>
           <Line color="#44403c" width={3} />
-          因果
+          {tr('因果')}
         </div>
         <div className={row}>
           <Line color="#f59e0b" width={2} dash="6 4" />
-          伏笔 → 回收
+          {tr('伏笔 → 回收')}
         </div>
         <div className={row}>
           <Line color="#dc2626" width={2.5} />
-          冲突
+          {tr('冲突')}
         </div>
         <div className={row}>
           <Line color="#0284c7" width={2} dash="5 4" />
-          AI 建议的连线，点线可以加上 / 不要
+          {tr('AI 建议的连线，点线可以加上 / 不要')}
         </div>
         <div className={row}>
           <Line color="#dc2626" width={2} dash="5 4" />
-          AI 建议删除的连线
+          {tr('AI 建议删除的连线')}
         </div>
         {comparing && (
           <>
-            <div className="pt-1 text-[11px] text-stone-500">对比故事线</div>
+            <div className="pt-1 text-[11px] text-stone-500">{tr('对比故事线')}</div>
             <div className={row}>
-              <Card className="border-emerald-500 bg-emerald-50">新</Card>
-              这条线新增的
+              <Card className="border-emerald-500 bg-emerald-50">{tr('新')}</Card>
+              {tr('这条线新增的')}
             </div>
             <div className={row}>
-              <Card className="border-amber-500 bg-amber-50">改</Card>
-              改过的（显示之前的标题）
+              <Card className="border-amber-500 bg-amber-50">{tr('改')}</Card>
+              {tr('改过的（显示之前的标题）')}
             </div>
             <div className={row}>
-              <Card className="border-stone-300 bg-stone-100 line-through opacity-60">删</Card>
-              那条线有、这条线删掉的
+              <Card className="border-stone-300 bg-stone-100 line-through opacity-60">
+                {tr('删')}
+              </Card>
+              {tr('那条线有、这条线删掉的')}
             </div>
           </>
         )}

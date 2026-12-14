@@ -7,6 +7,7 @@ import { PACES } from '../../labels.ts';
 import { qk, useProject, useProviders, useRoutes } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 type Section = 'providers' | 'routes' | 'prompts' | 'project';
 
 export function SettingsDialog() {
@@ -16,14 +17,14 @@ export function SettingsDialog() {
   const [section, setSection] = useState<Section>('providers');
 
   const sections: { key: Section; label: string }[] = [
-    { key: 'providers', label: '模型服务' },
-    { key: 'routes', label: '任务路由' },
-    { key: 'prompts', label: '提示词模板' },
-    ...(projectId ? [{ key: 'project' as const, label: '当前项目' }] : []),
+    { key: 'providers', label: tr('模型服务') },
+    { key: 'routes', label: tr('任务路由') },
+    { key: 'prompts', label: tr('提示词模板') },
+    ...(projectId ? [{ key: 'project' as const, label: tr('当前项目') }] : []),
   ];
 
   return (
-    <Dialog open={open} onClose={() => setOpen(false)} title="设置" wide>
+    <Dialog open={open} onClose={() => setOpen(false)} title={tr('设置')} wide>
       <div className="flex min-h-[60vh] gap-6">
         <nav className="w-36 shrink-0 space-y-1 text-sm">
           {sections.map((s) => (
@@ -57,9 +58,9 @@ export function SettingsDialog() {
 const PRESETS = [
   { name: 'DeepSeek', base_url: 'https://api.deepseek.com', default_model: 'deepseek-flash' },
   { name: 'OpenRouter', base_url: 'https://openrouter.ai/api/v1', default_model: '' },
-  { name: 'Ollama（本地）', base_url: 'http://127.0.0.1:11434/v1', default_model: '' },
-  { name: 'LM Studio（本地）', base_url: 'http://127.0.0.1:1234/v1', default_model: '' },
-  { name: '离线测试（Mock）', base_url: 'mock://local', default_model: 'mock-writer' },
+  { name: tr('Ollama（本地）'), base_url: 'http://127.0.0.1:11434/v1', default_model: '' },
+  { name: tr('LM Studio（本地）'), base_url: 'http://127.0.0.1:1234/v1', default_model: '' },
+  { name: tr('离线测试（Mock）'), base_url: 'mock://local', default_model: 'mock-writer' },
 ];
 
 function ProvidersSection() {
@@ -77,10 +78,10 @@ function ProvidersSection() {
     <div className="space-y-3">
       <div className="flex items-center">
         <p className="text-sm text-stone-500">
-          支持所有 OpenAI 兼容接口。API key 只保存在本机，界面上只显示掩码。
+          {tr('支持所有 OpenAI 兼容接口。API key 只保存在本机，界面上只显示掩码。')}
         </p>
-        <Button className="ml-auto" variant="primary" onClick={() => setEditing('new')}>
-          + 添加
+        <Button className="ml-auto shrink-0" variant="primary" onClick={() => setEditing('new')}>
+          {tr('+ 添加')}
         </Button>
       </div>
       {providers.map((p) => (
@@ -91,17 +92,17 @@ function ProvidersSection() {
           <div className="min-w-0 flex-1">
             <div className="font-medium">{p.name}</div>
             <div className="truncate text-xs text-stone-500">
-              {p.base_url} · {p.default_model || '未选模型'} · key{' '}
-              {p.has_key ? p.api_key_masked : '未填写'}
+              {p.base_url} · {p.default_model || tr('未选模型')} · key{' '}
+              {p.has_key ? p.api_key_masked : tr('未填写')}
             </div>
             <Capabilities caps={p.model_capabilities} />
           </div>
           <Button size="sm" onClick={() => setEditing(p)}>
-            编辑
+            {tr('编辑')}
           </Button>
         </div>
       ))}
-      {providers.length === 0 && <p className="text-sm text-stone-500">还没有模型服务。</p>}
+      {providers.length === 0 && <p className="text-sm text-stone-500">{tr('还没有模型服务。')}</p>}
     </div>
   );
 }
@@ -116,7 +117,9 @@ function Capabilities({ caps }: { caps: ProviderDTO['model_capabilities'] }) {
           key={m}
           className="rounded bg-stone-100 px-1.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300"
         >
-          {m}：{c.vision ? '支持图片' : '不支持图片'}
+          {m}
+          {tr('：')}
+          {c.vision ? tr('支持图片') : tr('不支持图片')}
         </span>
       ))}
     </div>
@@ -201,15 +204,17 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
           ))}
         </div>
       )}
-      <Field label="名称">
+      <Field label={tr('名称')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>
-      <Field label="Base URL" hint="OpenAI 兼容接口地址，例如 https://api.deepseek.com">
+      <Field label="Base URL" hint={tr('OpenAI 兼容接口地址，例如 https://api.deepseek.com')}>
         <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} required />
       </Field>
       <Field
         label="API Key"
-        hint={provider?.has_key ? `已保存（${provider.api_key_masked}），留空则不修改` : undefined}
+        hint={
+          provider?.has_key ? tr('已保存（{0}），留空则不修改', provider.api_key_masked) : undefined
+        }
       >
         <Input
           type="password"
@@ -219,7 +224,10 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
           placeholder="sk-…"
         />
       </Field>
-      <Field label="默认模型" hint="DeepSeek：deepseek-flash（支持图片输入）或 deepseek-v4-pro">
+      <Field
+        label={tr('默认模型')}
+        hint={tr('DeepSeek：deepseek-flash（支持图片输入）或 deepseek-v4-pro')}
+      >
         <div className="flex gap-2">
           <Input list="model-list" value={model} onChange={(e) => setModel(e.target.value)} />
           <datalist id="model-list">
@@ -237,17 +245,17 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
               })
             }
           >
-            获取模型列表
+            {tr('获取模型列表')}
           </Button>
         </div>
         {models.length > 0 && (
           <span className="text-xs text-emerald-600">
-            获取到 {models.length} 个模型，可在输入框中选择
+            {tr('获取到')} {models.length} {tr('个模型，可在输入框中选择')}
           </span>
         )}
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="温度 temperature（可选）">
+        <Field label={tr('温度 temperature（可选）')}>
           <Input
             type="number"
             step="0.1"
@@ -257,7 +265,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
             onChange={(e) => setTemperature(e.target.value)}
           />
         </Field>
-        <Field label="单次最大输出 max_tokens（可选）" hint="默认 8192">
+        <Field label={tr('单次最大输出 max_tokens（可选）')} hint={tr('默认 8192')}>
           <Input
             type="number"
             min="1"
@@ -274,7 +282,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
           onClick={() =>
             run(async () => {
               const id = await save();
-              setTestResult('测试中…');
+              setTestResult(tr('测试中…'));
               const r = await post<{
                 ok: boolean;
                 error?: string;
@@ -284,7 +292,15 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
               }>(`/providers/${id}/test`, { model, vision: checkVision });
               setTestResult(
                 r.ok
-                  ? `✓ 连接成功（${r.latency_ms} ms）${r.vision === undefined ? '' : r.vision ? ' · 支持图片输入' : ' · 不支持图片输入'}`
+                  ? tr(
+                      '✓ 连接成功（{0} ms）{1}',
+                      r.latency_ms,
+                      r.vision === undefined
+                        ? ''
+                        : r.vision
+                          ? tr(' · 支持图片输入')
+                          : tr(' · 不支持图片输入'),
+                    )
                   : `✕ ${r.error}`,
               );
               await qc.invalidateQueries({ queryKey: qk.providers });
@@ -292,7 +308,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
             })
           }
         >
-          测试连接
+          {tr('测试连接')}
         </Button>
         <label className="flex items-center gap-1 text-xs">
           <input
@@ -300,7 +316,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
             checked={checkVision}
             onChange={(e) => setCheckVision(e.target.checked)}
           />
-          同时检测图片输入
+          {tr('同时检测图片输入')}
         </label>
         {testResult && (
           <span
@@ -322,7 +338,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
             variant="danger"
             onClick={() =>
               run(async () => {
-                if (!confirm(`删除「${provider.name}」？`)) return;
+                if (!confirm(tr('删除「{0}」？', provider.name))) return;
                 await del(`/providers/${provider.id}`);
                 await qc.invalidateQueries({ queryKey: qk.providers });
                 await qc.invalidateQueries({ queryKey: qk.vision });
@@ -331,15 +347,15 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
               })
             }
           >
-            删除
+            {tr('删除')}
           </Button>
         )}
         <span className="flex-1" />
         <Button type="button" onClick={onDone}>
-          返回
+          {tr('返回')}
         </Button>
         <Button type="submit" variant="primary" disabled={busy}>
-          保存
+          {tr('保存')}
         </Button>
       </div>
     </form>
@@ -349,22 +365,22 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
 // ---------------- 任务路由 ----------------
 
 const TASKS: { kind: TaskKind; label: string; desc: string }[] = [
-  { kind: 'chat', label: '对话 / 构思', desc: '也是其他任务未单独设置时的默认' },
-  { kind: 'outline', label: '大纲', desc: '' },
-  { kind: 'beats', label: '节拍', desc: '' },
-  { kind: 'write', label: '正文写作', desc: '建议用最强的模型' },
-  { kind: 'revise', label: '改写与修订', desc: '选中文字让 AI 改、按批注修订' },
-  { kind: 'summarize', label: '章节摘要', desc: '定稿时生成，建议用便宜的模型' },
+  { kind: 'chat', label: tr('对话 / 构思'), desc: tr('也是其他任务未单独设置时的默认') },
+  { kind: 'outline', label: tr('大纲'), desc: '' },
+  { kind: 'beats', label: tr('节拍'), desc: '' },
+  { kind: 'write', label: tr('正文写作'), desc: tr('建议用最强的模型') },
+  { kind: 'revise', label: tr('改写与修订'), desc: tr('选中文字让 AI 改、按批注修订') },
+  { kind: 'summarize', label: tr('章节摘要'), desc: tr('定稿时生成，建议用便宜的模型') },
   {
     kind: 'extract',
-    label: '整理与提取',
-    desc: '定稿后提取故事图事件、跟踪人物，导入草稿时整理人物设定',
+    label: tr('整理与提取'),
+    desc: tr('定稿后提取故事图事件、跟踪人物，导入草稿时整理人物设定'),
   },
-  { kind: 'consistency', label: '一致性检查', desc: '一致性检查、修改影响分析' },
+  { kind: 'consistency', label: tr('一致性检查'), desc: tr('一致性检查、修改影响分析') },
   {
     kind: 'vision_describe',
-    label: '人物画像描述',
-    desc: '需要支持图片的模型，如 deepseek-flash',
+    label: tr('人物画像描述'),
+    desc: tr('需要支持图片的模型，如 deepseek-flash'),
   },
 ];
 
@@ -391,12 +407,15 @@ function RoutesSection() {
     },
   });
 
-  if (!providers.length) return <p className="text-sm text-stone-500">请先添加模型服务。</p>;
+  if (!providers.length)
+    return <p className="text-sm text-stone-500">{tr('请先添加模型服务。')}</p>;
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-stone-500">
-        为不同任务指定不同的模型。不设置时使用"对话"的模型；"对话"也没设置时使用第一个服务的默认模型。
+        {tr(
+          '为不同任务指定不同的模型。不设置时使用"对话"的模型；"对话"也没设置时使用第一个服务的默认模型。',
+        )}
       </p>
       <table className="w-full text-sm">
         <tbody>
@@ -444,7 +463,7 @@ function RouteRow({
             onChange(e.target.value, model || p?.default_model || '');
           }}
         >
-          <option value="">{task.kind === 'chat' ? '默认' : '跟随对话'}</option>
+          <option value="">{task.kind === 'chat' ? tr('默认') : tr('跟随对话')}</option>
           {providers.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -456,7 +475,7 @@ function RouteRow({
         <Input
           value={model}
           disabled={!route}
-          placeholder="模型名"
+          placeholder={tr('模型名')}
           onChange={(e) => setModel(e.target.value)}
           onBlur={() =>
             route && model && model !== route.model && onChange(route.provider_id, model)
@@ -477,26 +496,26 @@ interface PromptItem {
 }
 
 const PROMPT_LABELS: Record<string, string> = {
-  'system.base': '基础系统提示（所有任务共用）',
-  'mode.brainstorm': '构思',
-  'mode.outline': '大纲',
-  'mode.beats': '节拍',
-  'mode.write': '写作（规划写作）',
-  'mode.write_quick': '写作（快速）',
-  'mode.write_freeform': '写作（自由续写）',
-  'mode.summarize': '章节摘要',
-  'portrait.describe': '人物画像 · 按照片描述',
-  'portrait.polish': '人物画像 · 润色',
-  'portrait.split': '人物画像 · 拆分到分段',
-  'portrait.template': '人物画像 · 建议分段',
-  'map.extract': '故事图 · 从章节提取事件',
-  'map.revise': '故事图 · 按批注修订',
-  'characters.track': '人物 · 定稿后跟踪经历和状态',
-  'characters.classify': '人物 · 分类建议',
-  'import.extract': '导入草稿 · 整理人物和设定',
-  'impact.analyze': '修改影响 · 找出改了什么、哪些章可能受影响',
-  'impact.locate': '修改影响 · 在受影响的章节里定位冲突',
-  'check.consistency': '一致性检查',
+  'system.base': tr('基础系统提示（所有任务共用）'),
+  'mode.brainstorm': tr('构思'),
+  'mode.outline': tr('大纲'),
+  'mode.beats': tr('节拍'),
+  'mode.write': tr('写作（规划写作）'),
+  'mode.write_quick': tr('写作（快速）'),
+  'mode.write_freeform': tr('写作（自由续写）'),
+  'mode.summarize': tr('章节摘要'),
+  'portrait.describe': tr('人物画像 · 按照片描述'),
+  'portrait.polish': tr('人物画像 · 润色'),
+  'portrait.split': tr('人物画像 · 拆分到分段'),
+  'portrait.template': tr('人物画像 · 建议分段'),
+  'map.extract': tr('故事图 · 从章节提取事件'),
+  'map.revise': tr('故事图 · 按批注修订'),
+  'characters.track': tr('人物 · 定稿后跟踪经历和状态'),
+  'characters.classify': tr('人物 · 分类建议'),
+  'import.extract': tr('导入草稿 · 整理人物和设定'),
+  'impact.analyze': tr('修改影响 · 找出改了什么、哪些章可能受影响'),
+  'impact.locate': tr('修改影响 · 在受影响的章节里定位冲突'),
+  'check.consistency': tr('一致性检查'),
 };
 
 function PromptsSection() {
@@ -523,7 +542,7 @@ function PromptsSection() {
               onClick={() => setSelected(p.key)}
             >
               {PROMPT_LABELS[p.key] ?? p.key}
-              {p.is_custom && <span className="ml-1 text-xs text-amber-600">已修改</span>}
+              {p.is_custom && <span className="ml-1 text-xs text-amber-600">{tr('已修改')}</span>}
             </button>
           </li>
         ))}
@@ -552,8 +571,10 @@ function PromptEditor({ item, onSaved }: { item: PromptItem; onSaved: (d: Prompt
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
       <p className="text-xs text-stone-500">
-        可用变量：{'{{title}}'} 书名、{'{{chapter_no}}'} 章节序号、{'{{chapter_title}}'}{' '}
-        章节标题。所有提示词完全由你决定。
+        {tr('可用变量：')}
+        {'{{title}}'} {tr('书名、')}
+        {'{{chapter_no}}'} {tr('章节序号、')}
+        {'{{chapter_title}}'} {tr('章节标题。所有提示词完全由你决定。')}
       </p>
       <Textarea
         rows={16}
@@ -567,10 +588,10 @@ function PromptEditor({ item, onSaved }: { item: PromptItem; onSaved: (d: Prompt
           disabled={draft === item.content || save.isPending}
           onClick={() => save.mutate()}
         >
-          保存
+          {tr('保存')}
         </Button>
         <Button disabled={!item.is_custom || reset.isPending} onClick={() => reset.mutate()}>
-          恢复默认
+          {tr('恢复默认')}
         </Button>
       </div>
     </div>
@@ -609,13 +630,13 @@ function ProjectForm({ project }: { project: ProjectDTO }) {
 
   return (
     <div className="space-y-4">
-      <Field label="书名">
+      <Field label={tr('书名')}>
         <Input value={title} onChange={(e) => setTitle(e.target.value)} />
       </Field>
-      <Field label="简介">
+      <Field label={tr('简介')}>
         <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
-      <Field label="默认写作节奏">
+      <Field label={tr('默认写作节奏')}>
         <Select value={pace} onChange={(e) => setPace(e.target.value as WritingPace)}>
           {PACES.map((p) => (
             <option key={p.value} value={p.value} disabled={!p.available}>
@@ -625,13 +646,13 @@ function ProjectForm({ project }: { project: ProjectDTO }) {
         </Select>
       </Field>
       <Field
-        label="项目系统提示（可选）"
-        hint="会追加在基础系统提示之后，例如题材、受众、尺度、文风等要求。"
+        label={tr('项目系统提示（可选）')}
+        hint={tr('会追加在基础系统提示之后，例如题材、受众、尺度、文风等要求。')}
       >
         <Textarea rows={6} value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} />
       </Field>
       <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>
-        {save.isSuccess ? '已保存' : '保存'}
+        {save.isSuccess ? tr('已保存') : tr('保存')}
       </Button>
     </div>
   );

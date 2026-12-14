@@ -11,14 +11,15 @@ import { StyleTab } from '../style/StyleTab.tsx';
 import { ChapterView } from './ChapterView.tsx';
 import { OutlineEditor } from './OutlineEditor.tsx';
 
+import { tr } from '../../i18n';
 /** 作品本身 | 写作时参考的资料 | 待办 */
 const TABS: { key: ArtifactTab; label: string; tip: string; group: 'work' | 'ref' | 'todo' }[] = [
-  { key: 'text', label: '正文', tip: HELP.tab_text, group: 'work' },
-  { key: 'outline', label: '大纲', tip: HELP.tab_outline, group: 'work' },
-  { key: 'bible', label: '设定集', tip: HELP.tab_bible, group: 'ref' },
-  { key: 'style', label: '风格卡', tip: HELP.tab_style, group: 'ref' },
-  { key: 'agenda', label: '待办', tip: HELP.tab_agenda, group: 'todo' },
-  { key: 'timeline', label: '时间线', tip: HELP.tab_timeline, group: 'todo' },
+  { key: 'text', label: tr('正文'), tip: HELP.tab_text, group: 'work' },
+  { key: 'outline', label: tr('大纲'), tip: HELP.tab_outline, group: 'work' },
+  { key: 'bible', label: tr('设定集'), tip: HELP.tab_bible, group: 'ref' },
+  { key: 'style', label: tr('风格卡'), tip: HELP.tab_style, group: 'ref' },
+  { key: 'agenda', label: tr('待办'), tip: HELP.tab_agenda, group: 'todo' },
+  { key: 'timeline', label: tr('时间线'), tip: HELP.tab_timeline, group: 'todo' },
 ];
 
 export function ArtifactPanel({ projectId }: { projectId: string }) {

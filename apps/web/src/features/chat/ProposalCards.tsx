@@ -17,6 +17,7 @@ import { BIBLE_TYPES } from '../../labels.ts';
 import { qk, useContent } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr, trData } from '../../i18n';
 type Payload = Partial<
   Pick<
     BibleEntryDTO,
@@ -74,7 +75,7 @@ function useResolve(projectId: string, id: string) {
       ),
     onSuccess: (r) => {
       if (r.finalize?.summary_status === 'error')
-        setError(`已定稿，但摘要生成失败：${r.finalize.error ?? ''}`);
+        setError(tr('已定稿，但摘要生成失败：{0}', r.finalize.error ?? ''));
       return Promise.all([
         qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
         qc.invalidateQueries({ queryKey: qk.bible(projectId) }),
@@ -123,7 +124,11 @@ function ApplyAllEdits({
       if (cid) show(cid);
       if (r.failed.length)
         setNotice({
-          text: `应用了 ${r.applied.length} 处修改；${r.failed.length} 处在正文里找不到原文（可能已经改过），没有应用。`,
+          text: tr(
+            '应用了 {0} 处修改；{1} 处在正文里找不到原文（可能已经改过），没有应用。',
+            r.applied.length,
+            r.failed.length,
+          ),
         });
       return Promise.all([
         qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
@@ -143,7 +148,8 @@ function ApplyAllEdits({
         onClick={() => apply.mutate()}
         tip={HELP.edit_apply_all}
       >
-        全部应用到正文（{count} 处）
+        {tr('全部应用到正文（')}
+        {count} {tr('处）')}
       </Button>
     </div>
   );
@@ -159,13 +165,13 @@ function ChapterEditCard({ p, projectId }: { p: ProposalDTO; projectId: string }
   const missing = !!e.quote && !!current && !locateQuote(current.content, e.quote);
   return (
     <Shell
-      title={e.rewrite ? '✏️ 整章改写' : '✏️ 修改正文'}
+      title={e.rewrite ? tr('✏️ 整章改写') : tr('✏️ 修改正文')}
       footer={
         p.status === 'accepted' ? (
           <>
-            {done('已应用到正文')}
+            {done(tr('已应用到正文'))}
             <Button size="sm" variant="ghost" onClick={() => show(e.chapter_id)}>
-              查看
+              {tr('查看')}
             </Button>
           </>
         ) : p.status === 'rejected' ? (
@@ -181,7 +187,7 @@ function ChapterEditCard({ p, projectId }: { p: ProposalDTO; projectId: string }
               }
               tip={HELP.edit_apply}
             >
-              应用到正文
+              {tr('应用到正文')}
             </Button>
             <Button
               size="sm"
@@ -189,10 +195,12 @@ function ChapterEditCard({ p, projectId }: { p: ProposalDTO; projectId: string }
               disabled={resolve.isPending}
               onClick={() => resolve.mutate({ action: 'reject' })}
             >
-              不要
+              {tr('不要')}
             </Button>
             {missing && (
-              <span className="text-xs text-amber-700">正文里找不到这段原文了，可能已经改过</span>
+              <span className="text-xs text-amber-700">
+                {tr('正文里找不到这段原文了，可能已经改过')}
+              </span>
             )}
           </>
         )
@@ -202,7 +210,7 @@ function ChapterEditCard({ p, projectId }: { p: ProposalDTO; projectId: string }
       {e.rewrite ? (
         <>
           <Button size="sm" variant="ghost" onClick={() => setOpen(!open)}>
-            {open ? '收起对比' : '展开和现在正文的对比'}
+            {open ? tr('收起对比') : tr('展开和现在正文的对比')}
           </Button>
           {open && current && (
             <div className="max-h-96 overflow-y-auto">
@@ -240,7 +248,7 @@ function Shell({
 }
 
 const done = (text: string) => <span className="text-xs text-emerald-600">✓ {text}</span>;
-const ignored = <span className="text-xs text-stone-400">已忽略</span>;
+const ignored = <span className="text-xs text-stone-400">{tr('已忽略')}</span>;
 
 function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
   const resolve = useResolve(projectId, p.id);
@@ -248,18 +256,21 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
   const [editing, setEditing] = useState<Payload | null>(null);
   const data = p.payload as Payload;
   const t = p.target;
-  const name = data.name ?? t?.name ?? '（未命名）';
+  const name = data.name ?? t?.name ?? tr('（未命名）');
   const type: BibleType = data.type ?? t?.type ?? 'other';
   const icon = BIBLE_TYPES[type]?.icon ?? '📄';
-  const verb = p.op === 'add' ? '＋ 新设定' : p.op === 'update' ? '✎ 修改设定' : '－ 删除设定';
+  const verb =
+    p.op === 'add' ? tr('＋ 新设定') : p.op === 'update' ? tr('✎ 修改设定') : tr('－ 删除设定');
 
   const footer =
     p.status === 'accepted' ? (
       <>
-        {done(p.op === 'delete' ? '已删除' : p.op === 'add' ? '已加入设定集' : '已更新设定')}
+        {done(
+          p.op === 'delete' ? tr('已删除') : p.op === 'add' ? tr('已加入设定集') : tr('已更新设定'),
+        )}
         {p.op !== 'delete' && t && (
           <Button size="sm" variant="ghost" onClick={() => openBibleEntry(t.id)}>
-            查看
+            {tr('查看')}
           </Button>
         )}
       </>
@@ -273,10 +284,10 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
           disabled={resolve.isPending || !editing.name?.trim()}
           onClick={() => resolve.mutate({ action: 'accept', payload: editing })}
         >
-          保存并接受
+          {tr('保存并接受')}
         </Button>
         <Button size="sm" onClick={() => setEditing(null)}>
-          取消
+          {tr('取消')}
         </Button>
       </>
     ) : (
@@ -287,7 +298,7 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
           disabled={resolve.isPending}
           onClick={() => resolve.mutate({ action: 'accept' })}
         >
-          接受
+          {tr('接受')}
         </Button>
         {p.op !== 'delete' && (
           <Button
@@ -302,7 +313,7 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
               })
             }
           >
-            修改后接受
+            {tr('修改后接受')}
           </Button>
         )}
         <Button
@@ -311,7 +322,7 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
           disabled={resolve.isPending}
           onClick={() => resolve.mutate({ action: 'reject' })}
         >
-          忽略
+          {tr('忽略')}
         </Button>
       </>
     );
@@ -320,23 +331,34 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
     <Shell
       title={
         <>
-          {verb}：{icon} {name}
-          <span className="ml-1 font-normal text-stone-500">（{BIBLE_TYPES[type]?.label}）</span>
+          {verb}
+          {tr('：')}
+          {icon} {name}
+          <span className="ml-1 font-normal text-stone-500">
+            {tr('（')}
+            {BIBLE_TYPES[type]?.label}
+            {tr('）')}
+          </span>
         </>
       }
       footer={footer}
     >
-      {p.reason && <p className="text-xs text-stone-500">理由：{p.reason}</p>}
+      {p.reason && (
+        <p className="text-xs text-stone-500">
+          {tr('理由：')}
+          {p.reason}
+        </p>
+      )}
       {editing ? (
         <div className="space-y-2">
           <div className="grid grid-cols-[1fr_8rem] gap-2">
-            <Field label="名称">
+            <Field label={tr('名称')}>
               <Input
                 value={editing.name ?? ''}
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
               />
             </Field>
-            <Field label="类型">
+            <Field label={tr('类型')}>
               <Select
                 value={editing.type}
                 onChange={(e) =>
@@ -351,9 +373,9 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
               </Select>
             </Field>
           </div>
-          <Field label="关键词（逗号分隔）">
+          <Field label={tr('关键词（逗号分隔）')}>
             <Input
-              value={(editing.keys ?? []).join('，')}
+              value={(editing.keys ?? []).join(tr('，'))}
               onChange={(e) =>
                 setEditing({
                   ...editing,
@@ -365,7 +387,7 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
               }
             />
           </Field>
-          <Field label="内容">
+          <Field label={tr('内容')}>
             <Textarea
               rows={5}
               value={editing.content ?? ''}
@@ -376,7 +398,10 @@ function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
       ) : p.op === 'add' ? (
         <>
           {data.keys && data.keys.length > 0 && (
-            <p className="text-xs text-stone-500">关键词：{data.keys.join('、')}</p>
+            <p className="text-xs text-stone-500">
+              {tr('关键词：')}
+              {data.keys.join(tr('、'))}
+            </p>
           )}
           {data.content && <p className="whitespace-pre-wrap">{data.content}</p>}
         </>
@@ -404,35 +429,42 @@ function UpdateDiff({
   if (data.name !== undefined && data.name !== target.name)
     rows.push(
       <p key="n" className="text-xs">
-        名称：{target.name} → {data.name}
+        {tr('名称：')}
+        {target.name} → {data.name}
       </p>,
     );
   if (data.type !== undefined && data.type !== target.type)
     rows.push(
       <p key="t" className="text-xs">
-        类型：{BIBLE_TYPES[target.type].label} → {BIBLE_TYPES[data.type].label}
+        {tr('类型：')}
+        {BIBLE_TYPES[target.type].label} → {BIBLE_TYPES[data.type].label}
       </p>,
     );
   if (data.keys !== undefined && data.keys.join() !== target.keys.join())
     rows.push(
       <p key="k" className="text-xs">
-        关键词：{target.keys.join('、') || '（无）'} → {data.keys.join('、')}
+        {tr('关键词：')}
+        {target.keys.join(tr('、')) || tr('（无）')} → {data.keys.join(tr('、'))}
       </p>,
     );
   if (data.content !== undefined && data.content !== target.content)
     rows.push(<TextDiff key="c" before={target.content} after={data.content} />);
-  return rows.length ? <>{rows}</> : <p className="text-xs text-stone-500">与当前设定相同</p>;
+  return rows.length ? (
+    <>{rows}</>
+  ) : (
+    <p className="text-xs text-stone-500">{tr('与当前设定相同')}</p>
+  );
 }
 
 function FinalizeCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
   const resolve = useResolve(projectId, p.id);
-  const label = String(p.payload.chapter_label ?? '这一章');
+  const label = String(p.payload.chapter_label ?? tr('这一章'));
   return (
     <Shell
-      title="✔ 定稿建议"
+      title={tr('✔ 定稿建议')}
       footer={
         p.status === 'accepted' ? (
-          done('已定稿，摘要已更新')
+          done(tr('已定稿，摘要已更新'))
         ) : p.status === 'rejected' ? (
           ignored
         ) : (
@@ -443,7 +475,7 @@ function FinalizeCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
               disabled={resolve.isPending}
               onClick={() => resolve.mutate({ action: 'accept' })}
             >
-              {resolve.isPending ? '正在生成摘要…' : '定稿并生成摘要'}
+              {resolve.isPending ? tr('正在生成摘要…') : tr('定稿并生成摘要')}
             </Button>
             <Button
               size="sm"
@@ -451,13 +483,16 @@ function FinalizeCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
               disabled={resolve.isPending}
               onClick={() => resolve.mutate({ action: 'reject' })}
             >
-              暂不
+              {tr('暂不')}
             </Button>
           </>
         )
       }
     >
-      <p>{label}还没有定稿。定稿后会生成本章摘要，供后面的章节参考；之后仍可以继续修改。</p>
+      <p>
+        {label}
+        {tr('还没有定稿。定稿后会生成本章摘要，供后面的章节参考；之后仍可以继续修改。')}
+      </p>
     </Shell>
   );
 }
@@ -465,17 +500,17 @@ function FinalizeCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
 /** "改好了"：前文有还没检查的修改，确认后检查对后文的影响（FR-9a） */
 function ImpactCheckCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
   const resolve = useResolve(projectId, p.id);
-  const label = String(p.payload.chapter_label ?? '前面的章节');
+  const label = String(p.payload.chapter_label ?? tr('前面的章节'));
   const goTimeline = () => useUI.getState().setTab('timeline');
   return (
     <Shell
-      title="🔍 检查修改对后文的影响"
+      title={tr('🔍 检查修改对后文的影响')}
       footer={
         p.status === 'accepted' ? (
           <>
-            {done('已检查')}
+            {done(tr('已检查'))}
             <Button size="sm" variant="ghost" onClick={goTimeline}>
-              去时间线看结果
+              {tr('去时间线看结果')}
             </Button>
           </>
         ) : p.status === 'rejected' ? (
@@ -496,10 +531,19 @@ function ImpactCheckCard({ p, projectId }: { p: ProposalDTO; projectId: string }
                       if (!im) return;
                       useUI.getState().setNotice({
                         text: !im.changes.length
-                          ? `${label}的修改没有改变故事事实，不影响后文。`
+                          ? tr('{0}的修改没有改变故事事实，不影响后文。', label)
                           : im.conflicts.length
-                            ? `${label}的修改改变了 ${im.changes.length} 处事实，后文有 ${im.conflicts.length} 处可能对不上。`
-                            : `${label}的修改改变了 ${im.changes.length} 处事实，后文没发现对不上的地方。`,
+                            ? tr(
+                                '{0}的修改改变了 {1} 处事实，后文有 {2} 处可能对不上。',
+                                label,
+                                im.changes.length,
+                                im.conflicts.length,
+                              )
+                            : tr(
+                                '{0}的修改改变了 {1} 处事实，后文没发现对不上的地方。',
+                                label,
+                                im.changes.length,
+                              ),
                         actions: im.conflicts.length ? ['timeline'] : [],
                       });
                     },
@@ -508,7 +552,7 @@ function ImpactCheckCard({ p, projectId }: { p: ProposalDTO; projectId: string }
               }
               tip={HELP.impact_card}
             >
-              {resolve.isPending ? 'AI 正在检查…' : '检查影响'}
+              {resolve.isPending ? tr('AI 正在检查…') : tr('检查影响')}
             </Button>
             <Button
               size="sm"
@@ -516,13 +560,16 @@ function ImpactCheckCard({ p, projectId }: { p: ProposalDTO; projectId: string }
               disabled={resolve.isPending}
               onClick={() => resolve.mutate({ action: 'reject' })}
             >
-              暂不
+              {tr('暂不')}
             </Button>
           </>
         )
       }
     >
-      <p>{label}改过，而后面已经写了别的章节。要检查这次修改和后面的内容有没有对不上的地方吗？</p>
+      <p>
+        {label}
+        {tr('改过，而后面已经写了别的章节。要检查这次修改和后面的内容有没有对不上的地方吗？')}
+      </p>
     </Shell>
   );
 }
@@ -535,13 +582,17 @@ function AgendaResolveCard({ p, projectId }: { p: ProposalDTO; projectId: string
   const resolution = String(p.payload.resolution ?? '');
   return (
     <Shell
-      title={`✔ 可以定下：Q${String(p.payload.ref_no ?? '')} ${String(p.payload.title ?? '')}`}
+      title={tr(
+        '✔ 可以定下：Q{0} {1}',
+        String(p.payload.ref_no ?? ''),
+        trData(String(p.payload.title ?? '')),
+      )}
       footer={
         p.status === 'accepted' ? (
           <>
-            {done('已定下，记入待办历史')}
+            {done(tr('已定下，记入待办历史'))}
             <Button size="sm" variant="ghost" onClick={() => setTab('agenda')}>
-              查看待办
+              {tr('查看待办')}
             </Button>
           </>
         ) : p.status === 'rejected' ? (
@@ -554,10 +605,10 @@ function AgendaResolveCard({ p, projectId }: { p: ProposalDTO; projectId: string
               disabled={!draft.trim() || resolve.isPending}
               onClick={() => resolve.mutate({ action: 'accept', payload: { resolution: draft } })}
             >
-              确认这个结论
+              {tr('确认这个结论')}
             </Button>
             <Button size="sm" onClick={() => setDraft(null)}>
-              取消
+              {tr('取消')}
             </Button>
           </>
         ) : (
@@ -567,21 +618,21 @@ function AgendaResolveCard({ p, projectId }: { p: ProposalDTO; projectId: string
               variant="primary"
               disabled={resolve.isPending}
               onClick={() => resolve.mutate({ action: 'accept' })}
-              tip="把这个问题标记为已决定，结论会在之后每次对话和写作时发给 AI。"
+              tip={tr('把这个问题标记为已决定，结论会在之后每次对话和写作时发给 AI。')}
             >
-              就这么定
+              {tr('就这么定')}
             </Button>
             <Button size="sm" onClick={() => setDraft(resolution)}>
-              改一下再定
+              {tr('改一下再定')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               disabled={resolve.isPending}
               onClick={() => resolve.mutate({ action: 'reject' })}
-              tip="问题保持待定，之后可以继续讨论。"
+              tip={tr('问题保持待定，之后可以继续讨论。')}
             >
-              还没定
+              {tr('还没定')}
             </Button>
           </>
         )
@@ -600,13 +651,15 @@ function OtherProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
   const resolve = useResolve(projectId, p.id);
   return (
     <Shell
-      title={`提议（${p.kind}）`}
+      title={tr('提议（{0}）', p.kind)}
       footer={
         p.status === 'pending' ? (
           <>
-            <span className="text-xs text-stone-500">这类提议暂不支持自动应用，可以手动参考。</span>
+            <span className="text-xs text-stone-500">
+              {tr('这类提议暂不支持自动应用，可以手动参考。')}
+            </span>
             <Button size="sm" variant="ghost" onClick={() => resolve.mutate({ action: 'reject' })}>
-              忽略
+              {tr('忽略')}
             </Button>
           </>
         ) : (
@@ -614,7 +667,12 @@ function OtherProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string
         )
       }
     >
-      {p.reason && <p className="text-xs text-stone-500">理由：{p.reason}</p>}
+      {p.reason && (
+        <p className="text-xs text-stone-500">
+          {tr('理由：')}
+          {p.reason}
+        </p>
+      )}
       <pre className="text-xs whitespace-pre-wrap">{JSON.stringify(p.payload, null, 2)}</pre>
     </Shell>
   );

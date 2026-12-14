@@ -7,6 +7,7 @@ import { HELP } from '../../help.ts';
 import { qk, useOutline, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 const EMPTY: Outline = { logline: '', synopsis: '', arcs: [], chapters: [] };
 
 export function OutlineEditor({ projectId }: { projectId: string }) {
@@ -46,7 +47,9 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
     <div className="mx-auto max-w-3xl space-y-5 p-6">
       {isEmpty && !dirty && (
         <div className="rounded-lg border border-dashed border-stone-300 p-4 text-sm text-stone-500 dark:border-stone-700">
-          <p>还没有大纲。先在左边和 AI 聊聊你的想法，然后让 AI 整理；也可以直接在下面填写。</p>
+          <p>
+            {tr('还没有大纲。先在左边和 AI 聊聊你的想法，然后让 AI 整理；也可以直接在下面填写。')}
+          </p>
           <Button
             size="sm"
             className="mt-2"
@@ -54,21 +57,21 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
             tip={HELP.act_outline}
             onClick={() => void turn({ mode: 'outline', input: '', chapter_id: null })}
           >
-            ▶ 让 AI 整理大纲
+            {tr('▶ 让 AI 整理大纲')}
           </Button>
         </div>
       )}
-      <Field label="一句话梗概">
+      <Field label={tr('一句话梗概')}>
         <Input value={o.logline} onChange={(e) => edit({ logline: e.target.value })} />
       </Field>
-      <Field label="故事梗概">
+      <Field label={tr('故事梗概')}>
         <Textarea
           rows={5}
           value={o.synopsis}
           onChange={(e) => edit({ synopsis: e.target.value })}
         />
       </Field>
-      <Field label="主线 / 副线（每行一条）">
+      <Field label={tr('主线 / 副线（每行一条）')}>
         <Textarea
           rows={3}
           value={o.arcs.join('\n')}
@@ -77,14 +80,16 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
       </Field>
 
       <div className="space-y-2">
-        <div className="text-xs font-medium text-stone-600 dark:text-stone-400">章节列表</div>
+        <div className="text-xs font-medium text-stone-600 dark:text-stone-400">
+          {tr('章节列表')}
+        </div>
         {o.chapters.map((c, i) => (
           <div key={i} className="flex items-start gap-2">
             <span className="mt-1.5 w-6 text-right text-xs text-stone-400">{i + 1}</span>
             <Input
               className="!w-48"
               value={c.title}
-              placeholder="章节标题"
+              placeholder={tr('章节标题')}
               onChange={(e) =>
                 edit({
                   chapters: o.chapters.map((x, j) =>
@@ -95,7 +100,7 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
             />
             <Input
               value={c.gist}
-              placeholder="本章内容"
+              placeholder={tr('本章内容')}
               onChange={(e) =>
                 edit({
                   chapters: o.chapters.map((x, j) =>
@@ -107,7 +112,7 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
             <button
               className="mt-1.5 text-xs text-stone-400 hover:text-red-600"
               onClick={() => edit({ chapters: o.chapters.filter((_, j) => j !== i) })}
-              aria-label="删除"
+              aria-label={tr('删除')}
             >
               ✕
             </button>
@@ -117,7 +122,7 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
           size="sm"
           onClick={() => edit({ chapters: [...o.chapters, { title: '', gist: '' }] })}
         >
-          + 章节
+          {tr('+ 章节')}
         </Button>
       </div>
 
@@ -127,16 +132,18 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
           disabled={!dirty || save.isPending}
           onClick={() => save.mutate(o)}
         >
-          保存大纲
+          {tr('保存大纲')}
         </Button>
         <Button
           disabled={o.chapters.length === 0 || sync.isPending}
           onClick={() => sync.mutate()}
-          tip="按下面的章节列表在左侧目录里创建章节；已存在的章节不会重复创建，只补上缺少的。"
+          tip={tr('按下面的章节列表在左侧目录里创建章节；已存在的章节不会重复创建，只补上缺少的。')}
         >
-          按大纲创建 / 补全章节
+          {tr('按大纲创建 / 补全章节')}
         </Button>
-        {dirty && <span className="self-center text-xs text-amber-600">有未保存的修改</span>}
+        {dirty && (
+          <span className="self-center text-xs text-amber-600">{tr('有未保存的修改')}</span>
+        )}
         {save.error && (
           <span className="self-center text-xs text-red-600">{save.error.message}</span>
         )}

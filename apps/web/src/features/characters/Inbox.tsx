@@ -6,6 +6,7 @@ import { HelpTip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
 import { REL, useChapterInfo, useCharMutation } from './shared.ts';
 
+import { tr } from '../../i18n';
 function NewCharacter({
   s,
   onAccept,
@@ -21,31 +22,34 @@ function NewCharacter({
   return (
     <div className="space-y-1 rounded border border-stone-200 bg-white p-2 dark:border-stone-800 dark:bg-stone-900">
       <div className="flex items-center gap-1 text-xs text-stone-500">
-        🆕 新人物 · {s.reason}
+        {tr('🆕 新人物 ·')} {s.reason}
         <HelpTip content={HELP.ch_new_char} />
       </div>
       <Input
         className="py-0.5 text-sm font-medium"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        aria-label="新人物名字"
+        aria-label={tr('新人物名字')}
       />
       <Textarea
         className="text-xs"
         rows={2}
         value={desc}
         onChange={(e) => setDesc(e.target.value)}
-        aria-label="新人物简介"
+        aria-label={tr('新人物简介')}
       />
       {aliases.length > 0 && (
-        <div className="text-xs text-stone-500">别名：{aliases.join('、')}</div>
+        <div className="text-xs text-stone-500">
+          {tr('别名：')}
+          {aliases.join(tr('、'))}
+        </div>
       )}
       <div className="flex gap-1">
         <Button size="sm" variant="primary" onClick={() => onAccept({ name, description: desc })}>
-          加入设定集
+          {tr('加入设定集')}
         </Button>
         <Button size="sm" variant="ghost" onClick={onReject}>
-          不要
+          {tr('不要')}
         </Button>
       </div>
     </div>
@@ -80,18 +84,26 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
 
   return (
     <div className="space-y-3 text-sm" data-testid="character-inbox">
-      {!anything && <p className="text-xs text-stone-500">没有待处理的建议。</p>}
+      {!anything && <p className="text-xs text-stone-500">{tr('没有待处理的建议。')}</p>}
 
       {conflicts.length > 0 && (
         <div className="space-y-1 rounded border border-red-200 bg-red-50 p-2 text-xs dark:border-red-900 dark:bg-red-950">
           <div className="font-medium text-red-800 dark:text-red-300">
-            ⚠ 可能的前后矛盾
+            {tr('⚠ 可能的前后矛盾')}
             <HelpTip content={HELP.ch_conflict} />
           </div>
           {conflicts.map((c, i) => (
             <div key={i}>
-              {info.label(c.chapter_id)} · <b>{c.name}</b>：{c.issue}
-              {c.quote && <span className="text-stone-500">（「{c.quote}」）</span>}
+              {info.label(c.chapter_id)} · <b>{c.name}</b>
+              {tr('：')}
+              {c.issue}
+              {c.quote && (
+                <span className="text-stone-500">
+                  {tr('（「')}
+                  {c.quote}
+                  {tr('」）')}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -99,27 +111,30 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
 
       {(propDims.length > 0 || propTags.length > 0 || propFields.length > 0) && (
         <div className="space-y-1.5 rounded border border-amber-300 bg-amber-50 p-2 dark:border-amber-800 dark:bg-amber-950">
-          <div className="text-xs font-medium">✨ AI 的分类建议</div>
+          <div className="text-xs font-medium">{tr('✨ AI 的分类建议')}</div>
           {propDims.map((d) => (
             <div key={d.id} className="text-xs">
-              <b>{d.name}</b>：{d.values.map((v) => v.value).join(' / ')}
+              <b>{d.name}</b>
+              {tr('：')}
+              {d.values.map((v) => v.value).join(' / ')}
               {d.reason && <div className="text-stone-500">{d.reason}</div>}
             </div>
           ))}
           {propFields.length > 0 && (
             <div className="text-xs">
-              新的状态字段：{propFields.map((f) => f.label).join('、')}
+              {tr('新的状态字段：')}
+              {propFields.map((f) => f.label).join(tr('、'))}
               <div className="text-stone-500">
                 {propFields
                   .map((f) => f.hint)
                   .filter(Boolean)
-                  .join('；')}
+                  .join(tr('；'))}
               </div>
             </div>
           )}
           {propTags.length > 0 && (
             <div className="text-xs text-stone-600">
-              给人物打了 {propTags.length} 个标签（卡片上带"?"的就是）。
+              {tr('给人物打了')} {propTags.length} {tr('个标签（卡片上带"?"的就是）。')}
             </div>
           )}
           <div className="flex gap-1">
@@ -128,14 +143,14 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
               variant="primary"
               onClick={() => m.mutate(() => post(`${base}/classify/accept-all`))}
             >
-              全部接受
+              {tr('全部接受')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => m.mutate(() => post(`${base}/classify/reject-all`))}
             >
-              全部不要
+              {tr('全部不要')}
             </Button>
           </div>
         </div>
@@ -157,8 +172,11 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
             className="space-y-1 rounded border border-stone-200 bg-white p-2 text-xs dark:border-stone-800 dark:bg-stone-900"
           >
             <div>
-              🔗 把「<b>{String(s.payload.drop_name)}</b>」合并进「
-              <b>{String(s.payload.keep_name)}</b>」
+              {tr('🔗 把「')}
+              <b>{String(s.payload.drop_name)}</b>
+              {tr('」合并进「')}
+              <b>{String(s.payload.keep_name)}</b>
+              {tr('」')}
               <HelpTip content={HELP.ch_merge} />
             </div>
             {s.reason && <div className="text-stone-500">{s.reason}</div>}
@@ -168,14 +186,14 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
                 variant="primary"
                 onClick={() => m.mutate(() => post(`${base}/suggestions/${s.id}/accept`))}
               >
-                合并
+                {tr('合并')}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => m.mutate(() => post(`${base}/suggestions/${s.id}/reject`))}
               >
-                不是同一个人
+                {tr('不是同一个人')}
               </Button>
             </div>
           </div>
@@ -184,7 +202,7 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
 
       {propRels.length > 0 && (
         <div className="space-y-1 rounded border border-stone-200 bg-white p-2 text-xs dark:border-stone-800 dark:bg-stone-900">
-          <div className="font-medium">关系变化建议</div>
+          <div className="font-medium">{tr('关系变化建议')}</div>
           {propRels.map((r) => {
             const ending = r.replaces_id && r.until_chapter_id && !r.since_chapter_id;
             return (
@@ -197,7 +215,7 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
                 {r.directed ? '→' : '—'}
                 <b>{names.get(r.to_entry_id)}</b>
                 <span>
-                  {ending ? '关系结束' : r.replaces_id ? '变为' : ''}
+                  {ending ? tr('关系结束') : r.replaces_id ? tr('变为') : ''}
                   {REL[r.type].label}
                   {r.label && `·${r.label}`}
                 </span>
@@ -209,13 +227,13 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
                     className="text-green-700 hover:underline"
                     onClick={() => m.mutate(() => post(`${base}/relations/${r.id}/accept`))}
                   >
-                    接受
+                    {tr('接受')}
                   </button>
                   <button
                     className="text-stone-500 hover:underline"
                     onClick={() => m.mutate(() => post(`${base}/relations/${r.id}/reject`))}
                   >
-                    不要
+                    {tr('不要')}
                   </button>
                 </span>
                 {r.reason && <div className="w-full text-stone-500">{r.reason}</div>}
@@ -228,10 +246,11 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
       {pending > 0 && (
         <div className="flex items-center gap-2 rounded border border-stone-200 bg-white p-2 text-xs dark:border-stone-800 dark:bg-stone-900">
           <span className="flex-1">
-            {ov.pending.events} 条经历、{ov.pending.states} 项状态等你确认（在人物详情里逐条看）。
+            {ov.pending.events} {tr('条经历、')}
+            {ov.pending.states} {tr('项状态等你确认（在人物详情里逐条看）。')}
           </span>
           <Button size="sm" onClick={() => m.mutate(() => post(`${base}/pending/accept-all`))}>
-            全部确认
+            {tr('全部确认')}
           </Button>
         </div>
       )}
@@ -242,7 +261,9 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
             className="text-stone-500 hover:underline"
             onClick={() => setShowBatches(!showBatches)}
           >
-            {showBatches ? '▾' : '▸'} 更新记录（{live.length}）
+            {showBatches ? '▾' : '▸'} {tr('更新记录（')}
+            {live.length}
+            {tr('）')}
           </button>
           <HelpTip content={HELP.ch_batches} />
           {showBatches && (
@@ -254,11 +275,15 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
                 >
                   <div className="flex items-center gap-1">
                     <span className="flex-1">
-                      {info.title(b.chapter_id)}：{b.summary.characters.length} 个人物，
-                      {b.summary.events} 条经历，
-                      {b.summary.states} 项状态
-                      {b.summary.relations ? `，${b.summary.relations} 条关系建议` : ''}
-                      {b.summary.new_characters ? `，${b.summary.new_characters} 个新人物` : ''}
+                      {info.title(b.chapter_id)}
+                      {tr('：')}
+                      {b.summary.characters.length} {tr('个人物，')}
+                      {b.summary.events} {tr('条经历，')}
+                      {b.summary.states} {tr('项状态')}
+                      {b.summary.relations ? tr('，{0} 条关系建议', b.summary.relations) : ''}
+                      {b.summary.new_characters
+                        ? tr('，{0} 个新人物', b.summary.new_characters)
+                        : ''}
                     </span>
                     <button
                       className="shrink-0 text-red-600 hover:underline"
@@ -266,17 +291,17 @@ export function Inbox({ projectId, ov }: { projectId: string; ov: CharactersOver
                       onClick={() => {
                         if (
                           window.confirm(
-                            '撤销这一批人物更新？这批记下的经历、状态和未处理的建议会删除。',
+                            tr('撤销这一批人物更新？这批记下的经历、状态和未处理的建议会删除。'),
                           )
                         )
                           m.mutate(() => post(`${base}/batches/${b.id}/undo`));
                       }}
                     >
-                      整批撤销
+                      {tr('整批撤销')}
                     </button>
                   </div>
                   {b.summary.characters.length > 0 && (
-                    <div className="text-stone-500">{b.summary.characters.join('、')}</div>
+                    <div className="text-stone-500">{b.summary.characters.join(tr('、'))}</div>
                   )}
                 </li>
               ))}

@@ -9,6 +9,7 @@ import { HELP } from '../../help.ts';
 import { SOURCE_LABEL } from '../../labels.ts';
 import { qk, useContent } from '../../queries.ts';
 
+import { tr } from '../../i18n';
 type VersionMeta = Omit<ChapterVersionDTO, 'content'>;
 
 const when = (s: string) =>
@@ -95,14 +96,14 @@ export function VersionHistory({
   };
 
   return (
-    <Drawer open={open} onClose={onClose} title="版本历史" wide={!!pair}>
+    <Drawer open={open} onClose={onClose} title={tr('版本历史')} wide={!!pair}>
       <div className={cx('gap-4', pair && 'grid grid-cols-[16rem_1fr]')}>
         <div>
           <p className="mb-2 flex items-center gap-1 text-xs text-stone-500">
-            勾选版本可以对比
+            {tr('勾选版本可以对比')}
             <HelpTip content={HELP.version_compare} />
           </p>
-          <ul className="space-y-1" aria-label="版本列表">
+          <ul className="space-y-1" aria-label={tr('版本列表')}>
             {versions.map((v) => {
               const isHead = headId === v.id;
               const others = v.branches ?? [];
@@ -121,7 +122,7 @@ export function VersionHistory({
                       className="mt-1"
                       checked={picked.includes(v.id)}
                       onChange={() => toggle(v.id)}
-                      aria-label={`对比 ${label(v.id)}`}
+                      aria-label={tr('对比 {0}', label(v.id))}
                     />
                     <button
                       className="min-w-0 flex-1 text-left"
@@ -134,7 +135,7 @@ export function VersionHistory({
                         <span className="font-medium">{SOURCE_LABEL[v.source] ?? v.source}</span>
                         {isHead && (
                           <span className="rounded bg-emerald-100 px-1 text-xs text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
-                            当前
+                            {tr('当前')}
                           </span>
                         )}
                         {others.map((n) => (
@@ -146,7 +147,7 @@ export function VersionHistory({
                           </span>
                         ))}
                         <span className="ml-auto text-xs text-stone-500">
-                          {v.word_count.toLocaleString()} 字
+                          {v.word_count.toLocaleString()} {tr('字')}
                         </span>
                       </div>
                       <div className="text-xs text-stone-500">
@@ -163,10 +164,10 @@ export function VersionHistory({
                       {!isHead && (
                         <div className="flex gap-2">
                           <Button size="sm" variant="primary" onClick={() => restore(v.id)}>
-                            恢复到这个版本
+                            {tr('恢复到这个版本')}
                           </Button>
                           <Button size="sm" onClick={() => setPicked([v.id])}>
-                            和当前对比
+                            {tr('和当前对比')}
                           </Button>
                         </div>
                       )}
@@ -175,40 +176,46 @@ export function VersionHistory({
                 </li>
               );
             })}
-            {versions.length === 0 && <p className="text-sm text-stone-500">还没有版本。</p>}
+            {versions.length === 0 && (
+              <p className="text-sm text-stone-500">{tr('还没有版本。')}</p>
+            )}
           </ul>
           <p className="mt-4 text-xs text-stone-500">
-            恢复会生成一个新版本，不会删除任何历史。标着 🌿 的是各条故事线正在用的版本。
+            {tr('恢复会生成一个新版本，不会删除任何历史。标着 🌿 的是各条故事线正在用的版本。')}
           </p>
         </div>
         {pair && (
-          <section aria-label="版本对比" className="min-w-0">
+          <section aria-label={tr('版本对比')} className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-red-700 dark:text-red-400">旧：{label(pair[0]!)}</span>
+              <span className="text-red-700 dark:text-red-400">
+                {tr('旧：')}
+                {label(pair[0]!)}
+              </span>
               <span>→</span>
               <span className="text-emerald-700 dark:text-emerald-400">
-                新：{pair[1] === headId ? '当前版本' : label(pair[1]!)}
+                {tr('新：')}
+                {pair[1] === headId ? tr('当前版本') : label(pair[1]!)}
               </span>
               <span className="ml-auto flex gap-1">
                 {pair[0] !== headId && (
                   <Button size="sm" onClick={() => restore(pair[0]!)}>
-                    恢复旧的
+                    {tr('恢复旧的')}
                   </Button>
                 )}
                 {pair[1] !== headId && (
                   <Button size="sm" onClick={() => restore(pair[1]!)}>
-                    恢复新的
+                    {tr('恢复新的')}
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" onClick={() => setPicked([])}>
-                  关闭对比
+                  {tr('关闭对比')}
                 </Button>
               </span>
             </div>
             {diff ? (
               <ChapterDiff before={diff.before.content} after={diff.after.content} />
             ) : (
-              <p className="text-sm text-stone-500">载入中…</p>
+              <p className="text-sm text-stone-500">{tr('载入中…')}</p>
             )}
           </section>
         )}

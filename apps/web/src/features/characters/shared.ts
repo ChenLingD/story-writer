@@ -12,17 +12,18 @@ import { get } from '../../api.ts';
 import { useChapters } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 export const NONE: never[] = [];
 
 export const REL_TYPES: { value: RelationType; label: string; color: string }[] = [
-  { value: 'family', label: '亲属', color: '#16a34a' },
-  { value: 'lover', label: '恋人', color: '#db2777' },
-  { value: 'mentor', label: '师徒', color: '#9333ea' },
-  { value: 'friend', label: '朋友', color: '#2563eb' },
-  { value: 'ally', label: '同盟', color: '#0891b2' },
-  { value: 'enemy', label: '敌对', color: '#dc2626' },
-  { value: 'superior', label: '上下级', color: '#ca8a04' },
-  { value: 'custom', label: '其他', color: '#78716c' },
+  { value: 'family', label: tr('亲属'), color: '#16a34a' },
+  { value: 'lover', label: tr('恋人'), color: '#db2777' },
+  { value: 'mentor', label: tr('师徒'), color: '#9333ea' },
+  { value: 'friend', label: tr('朋友'), color: '#2563eb' },
+  { value: 'ally', label: tr('同盟'), color: '#0891b2' },
+  { value: 'enemy', label: tr('敌对'), color: '#dc2626' },
+  { value: 'superior', label: tr('上下级'), color: '#ca8a04' },
+  { value: 'custom', label: tr('其他'), color: '#78716c' },
 ];
 export const REL = Object.fromEntries(REL_TYPES.map((t) => [t.value, t])) as Record<
   RelationType,
@@ -68,13 +69,13 @@ export function useChapterInfo(projectId: string) {
     const no = new Map(chapters.map((c, i) => [c.id, i + 1]));
     const byId = new Map(chapters.map((c) => [c.id, c]));
     const label = (id: string | null | undefined) => {
-      if (!id) return '开始前';
+      if (!id) return tr('开始前');
       const n = no.get(id);
-      return n ? `第${n}章` : '其他线';
+      return n ? tr('第{0}章', n) : tr('其他线');
     };
     const title = (id: string | null | undefined) => {
       const c = id ? byId.get(id) : undefined;
-      return c ? `${label(id)}《${c.title}》` : label(id);
+      return c ? tr('{0}《{1}》', label(id), c.title) : label(id);
     };
     return { chapters: chapters as ChapterDTO[], no, label, title };
   }, [chapters]);

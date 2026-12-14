@@ -8,6 +8,7 @@ import type {
 import { useEffect } from 'react';
 import { HelpTip, Tip } from './Tooltip.tsx';
 
+import { tr } from '../i18n';
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 export { cx };
 
@@ -123,7 +124,7 @@ export function Dialog({
           <button
             className="ml-auto text-stone-500 hover:text-stone-900"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={tr('关闭')}
           >
             ✕
           </button>
@@ -165,7 +166,7 @@ export function Drawer({
       >
         <div className="flex items-center border-b border-stone-200 px-4 py-3 dark:border-stone-800">
           <h2 className="font-semibold">{title}</h2>
-          <button className="ml-auto text-stone-500" onClick={onClose} aria-label="关闭">
+          <button className="ml-auto text-stone-500" onClick={onClose} aria-label={tr('关闭')}>
             ✕
           </button>
         </div>

@@ -16,6 +16,7 @@ import { BlockCard } from './BlockCards.tsx';
 import { ProposalList } from './ProposalCards.tsx';
 import { ToChapterDialog } from './ToChapterDialog.tsx';
 
+import { tr, trData } from '../../i18n';
 export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: conv } = useConversation(projectId);
   const { data: chapters = [] } = useChapters(projectId);
@@ -105,7 +106,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               </div>
             ) : streaming.mode === 'write' ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950">
-                正在写入正文… {streaming.text.length} 字（右侧实时显示）
+                {tr('正在写入正文…')} {streaming.text.length} {tr('字（右侧实时显示）')}
               </div>
             ) : (
               <div>
@@ -132,10 +133,14 @@ export function ChatPanel({ projectId }: { projectId: string }) {
                   } else setView(a);
                 }}
               >
-                {a === 'map' ? '去故事图看看' : a === 'characters' ? '去人物页看看' : '去看冲突'}
+                {a === 'map'
+                  ? tr('去故事图看看')
+                  : a === 'characters'
+                    ? tr('去人物页看看')
+                    : tr('去看冲突')}
               </button>
             ))}
-            <button onClick={() => setNotice(null)} aria-label="关闭提示">
+            <button onClick={() => setNotice(null)} aria-label={tr('关闭提示')}>
               ✕
             </button>
           </div>
@@ -143,7 +148,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
         {error && (
           <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
             <span className="flex-1">{error}</span>
-            <button onClick={() => setError(null)} aria-label="关闭提示">
+            <button onClick={() => setError(null)} aria-label={tr('关闭提示')}>
               ✕
             </button>
           </div>
@@ -153,8 +158,9 @@ export function ChatPanel({ projectId }: { projectId: string }) {
       <div className="border-t border-stone-200 p-3 dark:border-stone-800">
         {flow.step === 1 && flow.brainstorm.ready && (
           <p className="mb-2 rounded-md bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            ✓ 构思必备项都定下来了（{flow.brainstorm.done}/{flow.brainstorm.total}
-            ），可以点"▶ 整理成大纲"进入下一步；想继续聊也没问题。
+            {tr('✓ 构思必备项都定下来了（')}
+            {flow.brainstorm.done}/{flow.brainstorm.total}
+            {tr('），可以点"▶ 整理成大纲"进入下一步；想继续聊也没问题。')}
           </p>
         )}
         <Textarea
@@ -167,7 +173,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               sendChat();
             }
           }}
-          placeholder="和 AI 聊聊你的故事…（Enter 发送，Shift+Enter 换行）"
+          placeholder={tr('和 AI 聊聊你的故事…（Enter 发送，Shift+Enter 换行）')}
           className="w-full resize-none"
         />
         <div className="mt-2 flex items-center gap-2">
@@ -182,7 +188,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               disabled={busy}
               tip={
                 flow.next.kind === 'turn'
-                  ? `${flow.next.tip}\n输入框里的文字会作为补充要求。`
+                  ? tr('{0}\n输入框里的文字会作为补充要求。', flow.next.tip)
                   : flow.next.tip
               }
               onClick={() => runNext(flow.next!)}
@@ -193,8 +199,12 @@ export function ChatPanel({ projectId }: { projectId: string }) {
           <ActionsMenu flow={flow} disabled={busy} onRun={runMode} />
           <span className="flex-1" />
           {streaming ? (
-            <Button variant="secondary" onClick={() => streaming.abort.abort()} tip="停止生成">
-              ■ 停止
+            <Button
+              variant="secondary"
+              onClick={() => streaming.abort.abort()}
+              tip={tr('停止生成')}
+            >
+              {tr('■ 停止')}
             </Button>
           ) : (
             <Button
@@ -203,7 +213,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               onClick={sendChat}
               tip={HELP.send}
             >
-              发送
+              {tr('发送')}
             </Button>
           )}
         </div>
@@ -220,22 +230,23 @@ function FlowSteps({ flow }: { flow: StoryFlow }) {
       n: 1,
       label:
         flow.step === 1 && flow.brainstorm.total
-          ? `聊构思 ${flow.brainstorm.done}/${flow.brainstorm.total}`
-          : '聊构思',
-      tip: `${HELP.step1}\n数字是构思必备项进度，点击查看待办。`,
+          ? tr('聊构思 {0}/{1}', flow.brainstorm.done, flow.brainstorm.total)
+          : tr('聊构思'),
+      tip: tr('{0}\n数字是构思必备项进度，点击查看待办。', HELP.step1),
       onClick: () => setTab('agenda'),
     },
-    { n: 2, label: '定大纲', tip: HELP.step2, onClick: () => setTab('outline') },
+    { n: 2, label: tr('定大纲'), tip: HELP.step2, onClick: () => setTab('outline') },
     {
       n: 3,
-      label: flow.step === 3 && flow.chapter ? `逐章写 · 第${flow.chapterNo}章` : '逐章写',
+      label:
+        flow.step === 3 && flow.chapter ? tr('逐章写 · 第{0}章', flow.chapterNo) : tr('逐章写'),
       tip: HELP.step3,
       onClick: () => setTab('text'),
     },
   ] as const;
   return (
     <ol
-      aria-label="写作进度"
+      aria-label={tr('写作进度')}
       className="flex items-center gap-1 border-b border-stone-200 px-3 py-2 text-xs dark:border-stone-800"
     >
       {steps.map((s, i) => {
@@ -296,8 +307,8 @@ function ActionsMenu({
   }, [open]);
 
   const ch = flow.chapter;
-  const chLabel = ch ? `第${flow.chapterNo}章` : '本章';
-  const noText = !ch?.word_count ? '这一章还没有正文。' : undefined;
+  const chLabel = ch ? tr('第{0}章', flow.chapterNo) : tr('本章');
+  const noText = !ch?.word_count ? tr('这一章还没有正文。') : undefined;
   const items: {
     mode: WorkMode;
     label: string;
@@ -305,29 +316,29 @@ function ActionsMenu({
     blocked?: string;
     action?: 'continue';
   }[] = [
-    { mode: 'outline', label: '📑 整理 / 更新大纲', desc: HELP.act_outline },
+    { mode: 'outline', label: tr('📑 整理 / 更新大纲'), desc: HELP.act_outline },
     {
       mode: 'beats',
-      label: `🎬 规划${chLabel}节拍`,
+      label: tr('🎬 规划{0}节拍', chLabel),
       desc: HELP.act_beats,
       blocked: ch ? undefined : HELP.act_need_chapter,
     },
     {
       mode: 'write',
-      label: `✍ 写${chLabel}`,
+      label: tr('✍ 写{0}', chLabel),
       desc: HELP.act_write,
       blocked: !ch ? HELP.act_need_chapter : flow.writeBlocked ? HELP.act_write_blocked : undefined,
     },
     {
       mode: 'write',
       action: 'continue',
-      label: `➕ 在${chLabel}末尾续写`,
+      label: tr('➕ 在{0}末尾续写', chLabel),
       desc: HELP.act_continue,
       blocked: !ch ? HELP.act_need_chapter : noText,
     },
     {
       mode: 'revise',
-      label: `✏️ 按要求修改${chLabel}`,
+      label: tr('✏️ 按要求修改{0}', chLabel),
       desc: HELP.act_revise,
       blocked: !ch ? HELP.act_need_chapter : noText,
     },
@@ -343,7 +354,7 @@ function ActionsMenu({
         tip={open ? undefined : HELP.moreActions}
         onClick={() => setOpen((v) => !v)}
       >
-        更多操作 ▾
+        {tr('更多操作 ▾')}
       </Button>
       {open && (
         <div
@@ -351,7 +362,7 @@ function ActionsMenu({
           className="absolute bottom-full left-0 z-30 mb-1 w-80 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900"
         >
           <p className="border-b border-stone-100 px-3 py-1.5 text-[11px] text-stone-500 dark:border-stone-800">
-            输入框里的文字会作为补充要求一起发送，也可以留空。
+            {tr('输入框里的文字会作为补充要求一起发送，也可以留空。')}
           </p>
           {items.map((it) => (
             <button
@@ -379,16 +390,17 @@ function ActionsMenu({
 function EmptyChat() {
   return (
     <div className="mx-auto mt-6 max-w-sm space-y-3 rounded-xl border border-dashed border-stone-300 p-5 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-400">
-      <p className="font-medium text-stone-800 dark:text-stone-200">从这里开始</p>
+      <p className="font-medium text-stone-800 dark:text-stone-200">{tr('从这里开始')}</p>
       <ol className="list-decimal space-y-1.5 pl-5">
-        <li>在下面的输入框里聊聊你想写的故事——人物、世界、冲突，想到什么说什么。</li>
+        <li>{tr('在下面的输入框里聊聊你想写的故事——人物、世界、冲突，想到什么说什么。')}</li>
         <li>
-          聊得差不多了，点 <b>▶ 整理成大纲</b>，AI 会把讨论整理成大纲和章节列表。
+          {tr('聊得差不多了，点')} <b>{tr('▶ 整理成大纲')}</b>
+          {tr('，AI 会把讨论整理成大纲和章节列表。')}
         </li>
-        <li>然后一章一章来：规划节拍 → 写正文 → 修改 → 定稿。</li>
+        <li>{tr('然后一章一章来：规划节拍 → 写正文 → 修改 → 定稿。')}</li>
       </ol>
       <p className="text-xs text-stone-500">
-        不确定某个按钮做什么？把鼠标停在上面就会显示说明。每一步都可以随时回头修改。
+        {tr('不确定某个按钮做什么？把鼠标停在上面就会显示说明。每一步都可以随时回头修改。')}
       </p>
     </div>
   );
@@ -451,14 +463,14 @@ function Message({
       <div className="group flex flex-col items-end gap-1">
         <div className="text-xs text-stone-400">
           {modeLabel(m.mode)}
-          {chapterIdx >= 0 && ` · 第${chapterIdx + 1}章`}
+          {chapterIdx >= 0 && tr(' · 第{0}章', chapterIdx + 1)}
         </div>
         {editing ? (
           <div className="w-full max-w-[85%] space-y-1">
             <Textarea rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
             <div className="flex justify-end gap-1">
               <Button size="sm" onClick={() => setEditing(false)}>
-                取消
+                {tr('取消')}
               </Button>
               <Button
                 size="sm"
@@ -474,13 +486,19 @@ function Message({
                   });
                 }}
               >
-                发送（新分支）
+                {tr('发送（新分支）')}
               </Button>
             </div>
           </div>
         ) : (
           <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-stone-200 px-3 py-2 text-sm whitespace-pre-wrap dark:bg-stone-800">
-            {m.content || <span className="text-stone-500">（{modeLabel(m.mode)}）</span>}
+            {m.content || (
+              <span className="text-stone-500">
+                {tr('（')}
+                {modeLabel(m.mode)}
+                {tr('）')}
+              </span>
+            )}
           </div>
         )}
         <div className="flex items-center gap-2">
@@ -495,7 +513,7 @@ function Message({
                   setEditing(true);
                 }}
               >
-                ✎ 编辑
+                {tr('✎ 编辑')}
               </button>
             </Tip>
           )}
@@ -510,14 +528,15 @@ function Message({
       <div className="text-xs text-stone-400">
         AI · {modeLabel(m.mode)}
         {m.model && ` · ${m.model}`}
-        {m.status === 'stopped' && ' · 已停止'}
-        {m.status === 'error' && ' · 出错'}
+        {m.status === 'stopped' && tr(' · 已停止')}
+        {m.status === 'error' && tr(' · 出错')}
       </div>
       {m.mode === 'write' ? (
         <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm dark:border-stone-800 dark:bg-stone-900">
           <span className="flex-1">
-            ✎ 已写入{chapterIdx >= 0 ? `第${chapterIdx + 1}章` : '章节'} · 约{' '}
-            {countWords(m.content)} 字
+            {tr('✎ 已写入')}
+            {chapterIdx >= 0 ? tr('第{0}章', chapterIdx + 1) : tr('章节')} {tr('· 约')}{' '}
+            {countWords(m.content)} {tr('字')}
           </span>
           {chapterIdx >= 0 && (
             <Button
@@ -528,7 +547,7 @@ function Message({
                 setTab('text');
               }}
             >
-              查看正文
+              {tr('查看正文')}
             </Button>
           )}
         </div>
@@ -558,14 +577,16 @@ function Message({
         ))}
       {m.agenda_added && m.agenda_added.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          <span>📝 登记了 {m.agenda_added.length} 个待定问题：</span>
+          <span>
+            {tr('📝 登记了')} {m.agenda_added.length} {tr('个待定问题：')}
+          </span>
           {m.agenda_added.map((a) => (
             <span key={a.id}>
-              Q{a.ref_no} {a.title}
+              Q{a.ref_no} {trData(a.title)}
             </span>
           ))}
           <button className="underline" onClick={() => setTab('agenda')}>
-            查看待办
+            {tr('查看待办')}
           </button>
         </div>
       )}
@@ -587,7 +608,7 @@ function Message({
               })
             }
           >
-            ↻ 重新生成
+            {tr('↻ 重新生成')}
           </button>
         </Tip>
         {m.mode !== 'write' && chapters.length > 0 && countWords(text) >= 200 && (
@@ -597,7 +618,7 @@ function Message({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setToChapter(true)}
             >
-              📄 放进正文
+              {tr('📄 放进正文')}
             </button>
           </Tip>
         )}
@@ -611,7 +632,7 @@ function Message({
         )}
         <Tip content={HELP.contextView}>
           <button className="hover:text-stone-700" onClick={() => showContext(m.id)}>
-            📋 本次发送内容
+            {tr('📋 本次发送内容')}
           </button>
         </Tip>
       </div>

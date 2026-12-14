@@ -15,11 +15,12 @@ import { RelationView } from './RelationView.tsx';
 import { TableView } from './TableView.tsx';
 import { NONE, matchesSearch, useCharMutation, useOverview } from './shared.ts';
 
+import { tr } from '../../i18n';
 type Mode = 'category' | 'relation' | 'table';
 const MODES: { value: Mode; label: string }[] = [
-  { value: 'category', label: '分类' },
-  { value: 'relation', label: '关系' },
-  { value: 'table', label: '表格' },
+  { value: 'category', label: tr('分类') },
+  { value: 'relation', label: tr('关系') },
+  { value: 'table', label: tr('表格') },
 ];
 
 export function CharactersPage({ projectId }: { projectId: string }) {
@@ -46,18 +47,32 @@ export function CharactersPage({ projectId }: { projectId: string }) {
     const r = await post<ClassifyResultDTO>(`/projects/${projectId}/characters/classify`);
     setMsg(
       r.dimensions || r.tags || r.aliases || r.state_fields || r.merges
-        ? `AI 建议了 ${r.dimensions} 个分类维度、${r.tags} 个标签、${r.aliases} 个别名${r.state_fields ? `、${r.state_fields} 个状态字段` : ''}${r.merges ? `，还发现 ${r.merges} 对可能重复的人物` : ''}。在右侧确认。`
-        : 'AI 没有新的分类建议。',
+        ? tr(
+            'AI 建议了 {0} 个分类维度、{1} 个标签、{2} 个别名{3}{4}。在右侧确认。',
+            r.dimensions,
+            r.tags,
+            r.aliases,
+            r.state_fields ? tr('、{0} 个状态字段', r.state_fields) : '',
+            r.merges ? tr('，还发现 {0} 对可能重复的人物', r.merges) : '',
+          )
+        : tr('AI 没有新的分类建议。'),
     );
   });
   const track = useCharMutation(projectId, async () => {
     const r = await post<TrackResultDTO>(`/projects/${projectId}/characters/track`);
     setMsg(
-      `更新了 ${r.characters} 个人物：${r.events} 条经历、${r.states} 项状态${r.proposals ? `，${r.proposals} 条建议等你确认` : ''}${r.conflicts.length ? `。⚠ 发现 ${r.conflicts.length} 处可能的矛盾` : ''}。`,
+      tr(
+        '更新了 {0} 个人物：{1} 条经历、{2} 项状态{3}{4}。',
+        r.characters,
+        r.events,
+        r.states,
+        r.proposals ? tr('，{0} 条建议等你确认', r.proposals) : '',
+        r.conflicts.length ? tr('。⚠ 发现 {0} 处可能的矛盾', r.conflicts.length) : '',
+      ),
     );
   });
 
-  if (!ov) return <div className="p-6 text-sm text-stone-500">加载中…</div>;
+  if (!ov) return <div className="p-6 text-sm text-stone-500">{tr('加载中…')}</div>;
   const untracked = ov.untracked_chapter_ids.length;
   const busy = classify.isPending || track.isPending;
 
@@ -65,16 +80,20 @@ export function CharactersPage({ projectId }: { projectId: string }) {
     <div className="flex h-full flex-col">
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 text-sm dark:border-stone-800">
         <Button size="sm" variant="ghost" onClick={() => setView('write')}>
-          ← 返回写作
+          {tr('← 返回写作')}
         </Button>
-        <span className="font-semibold">《{project?.title ?? '…'}》人物</span>
+        <span className="font-semibold">
+          {tr('《')}
+          {project?.title ?? '…'}
+          {tr('》人物')}
+        </span>
         <BranchMenu projectId={projectId} />
         <span className="mx-1 h-5 w-px bg-stone-300 dark:bg-stone-700" />
         <Tip content={HELP.ch_view}>
           <div
             className="flex overflow-hidden rounded-md border border-stone-300 dark:border-stone-700"
             role="group"
-            aria-label="视图"
+            aria-label={tr('视图')}
           >
             {MODES.map((m) => (
               <button
@@ -99,10 +118,10 @@ export function CharactersPage({ projectId }: { projectId: string }) {
         <Tip content={HELP.ch_search}>
           <Input
             className="!w-40 py-1 text-xs"
-            placeholder="搜索人物…"
+            placeholder={tr('搜索人物…')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            aria-label="搜索人物"
+            aria-label={tr('搜索人物')}
           />
         </Tip>
         <span className="ml-auto" />
@@ -113,23 +132,23 @@ export function CharactersPage({ projectId }: { projectId: string }) {
             onClick={() => classify.mutate()}
             tip={HELP.ch_classify}
           >
-            {classify.isPending ? 'AI 正在分类…' : '✨ AI 建议分类'}
+            {classify.isPending ? tr('AI 正在分类…') : tr('✨ AI 建议分类')}
           </Button>
         )}
         {untracked > 0 && (
           <Button size="sm" disabled={busy} onClick={() => track.mutate()} tip={HELP.ch_track}>
-            {track.isPending ? 'AI 正在读章节…' : `🔄 跟踪 ${untracked} 个定稿章节`}
+            {track.isPending ? tr('AI 正在读章节…') : tr('🔄 跟踪 {0} 个定稿章节', untracked)}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => setManage(true)} tip={HELP.ch_manage}>
-          ⚙ 管理分类
+          {tr('⚙ 管理分类')}
         </Button>
       </header>
 
       {msg && (
         <div className="flex items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-1.5 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
           <span className="flex-1">{msg}</span>
-          <button onClick={() => setMsg(null)} aria-label="关闭提示">
+          <button onClick={() => setMsg(null)} aria-label={tr('关闭提示')}>
             ✕
           </button>
         </div>
@@ -137,12 +156,15 @@ export function CharactersPage({ projectId }: { projectId: string }) {
 
       {characters.length === 0 ? (
         <div className="mx-auto mt-16 max-w-md space-y-3 text-center text-sm text-stone-600 dark:text-stone-400">
-          <p className="text-base font-medium text-stone-800 dark:text-stone-200">还没有人物</p>
-          <p>
-            人物来自设定集。你可以在设定集里新建人物、导入 SillyTavern 世界书 /
-            角色卡，或者在构思对话里让 AI 提议人物。
+          <p className="text-base font-medium text-stone-800 dark:text-stone-200">
+            {tr('还没有人物')}
           </p>
-          <p>有了人物、章节定稿之后，这里会记下每个人的经历、状态和关系。</p>
+          <p>
+            {tr(
+              '人物来自设定集。你可以在设定集里新建人物、导入 SillyTavern 世界书 / 角色卡，或者在构思对话里让 AI 提议人物。',
+            )}
+          </p>
+          <p>{tr('有了人物、章节定稿之后，这里会记下每个人的经历、状态和关系。')}</p>
           <Button
             variant="primary"
             onClick={() => {
@@ -151,7 +173,7 @@ export function CharactersPage({ projectId }: { projectId: string }) {
               setNotice(null);
             }}
           >
-            去设定集
+            {tr('去设定集')}
           </Button>
         </div>
       ) : (
@@ -195,18 +217,20 @@ export function CharactersPage({ projectId }: { projectId: string }) {
               />
             ) : (
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-                <h3 className="text-sm font-semibold">待处理</h3>
+                <h3 className="text-sm font-semibold">{tr('待处理')}</h3>
                 <Inbox projectId={projectId} ov={ov} />
                 {!ov.dimensions.length && (
                   <p className="text-xs text-stone-500">
-                    还没有分类。点上方"✨ AI 建议分类"，AI
-                    会按这个故事的世界观提出分类方式；也可以在"⚙ 管理分类"里自己建。
+                    {tr(
+                      '还没有分类。点上方"✨ AI 建议分类"，AI 会按这个故事的世界观提出分类方式；也可以在"⚙ 管理分类"里自己建。',
+                    )}
                   </p>
                 )}
                 {!ov.batches.length && !untracked && (
                   <p className="text-xs text-stone-500">
-                    章节定稿后，AI
-                    会自动记下这一章里人物的经历、状态和关系变化。点一张人物卡看详情。
+                    {tr(
+                      '章节定稿后，AI 会自动记下这一章里人物的经历、状态和关系变化。点一张人物卡看详情。',
+                    )}
                   </p>
                 )}
               </div>

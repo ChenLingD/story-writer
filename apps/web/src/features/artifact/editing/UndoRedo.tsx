@@ -9,6 +9,7 @@ import { SOURCE_LABEL } from '../../../labels.ts';
 import { qk } from '../../../queries.ts';
 import { useUI } from '../../../store.ts';
 
+import { tr } from '../../../i18n';
 /** 放在 content 键下面：所有让正文失效的地方都会顺带刷新撤销 / 重做状态 */
 export const stepsKey = (pid: string, cid: string) => [...qk.content(pid, cid), 'steps'] as const;
 
@@ -22,17 +23,17 @@ export function useSteps(projectId: string, chapterId: string) {
 
 function ago(iso: string): string {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-  if (s < 60) return '刚才';
-  if (s < 3600) return `${Math.floor(s / 60)} 分钟前`;
-  if (s < 86400) return `${Math.floor(s / 3600)} 小时前`;
-  return `${Math.floor(s / 86400)} 天前`;
+  if (s < 60) return tr('刚才');
+  if (s < 3600) return tr('{0} 分钟前', Math.floor(s / 60));
+  if (s < 86400) return tr('{0} 小时前', Math.floor(s / 3600));
+  return tr('{0} 天前', Math.floor(s / 86400));
 }
 
 /** "精简：……（AI 修订 · 3 分钟前）" */
 export function describeStep(step: StepInfoDTO): string {
   const src = SOURCE_LABEL[step.source] ?? step.source;
   const when = ago(step.updated_at || step.created_at);
-  return step.note ? `${step.note}（${src} · ${when}）` : `${src}（${when}）`;
+  return step.note ? tr('{0}（{1} · {2}）', step.note, src, when) : tr('{0}（{1}）', src, when);
 }
 
 export interface LastStep {
@@ -101,11 +102,11 @@ export function StepBanner({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1">
-          {last.kind === 'undo' ? '↶ 已撤销：' : '↷ 已重做：'}
+          {last.kind === 'undo' ? tr('↶ 已撤销：') : tr('↷ 已重做：')}
           {describeStep(last.step)}
         </span>
         <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} tip={HELP.step_diff}>
-          {open ? '收起改动' : '看改动'}
+          {open ? tr('收起改动') : tr('看改动')}
         </Button>
         {canUndo && (
           <Button
@@ -115,7 +116,7 @@ export function StepBanner({
             onClick={() => onStep('undo')}
             tip={HELP.undo_step}
           >
-            ↶ 再撤销一步
+            {tr('↶ 再撤销一步')}
           </Button>
         )}
         {canRedo && (
@@ -126,13 +127,13 @@ export function StepBanner({
             onClick={() => onStep('redo')}
             tip={HELP.redo_step}
           >
-            ↷ 重做
+            {tr('↷ 重做')}
           </Button>
         )}
         <button
           className="text-stone-500 hover:text-stone-900"
           onClick={onClose}
-          aria-label="关闭提示"
+          aria-label={tr('关闭提示')}
         >
           ✕
         </button>

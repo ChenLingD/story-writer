@@ -14,6 +14,7 @@ import { useUI } from '../../store.ts';
 import { Avatar, TagChip } from './CategoryView.tsx';
 import { REL, REL_TYPES, colorOf, useChapterInfo, useCharMutation, useDetail } from './shared.ts';
 
+import { tr, trData } from '../../i18n';
 function Section({ title, tip, children }: { title: string; tip?: string; children: ReactNode }) {
   return (
     <section className="space-y-1.5 border-t border-stone-200 pt-3 dark:border-stone-800">
@@ -30,13 +31,13 @@ function Pending({ onAccept, onReject }: { onAccept: () => void; onReject: () =>
   return (
     <span className="ml-1 inline-flex gap-1">
       <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-        待确认
+        {tr('待确认')}
       </span>
       <button className="text-xs text-green-700 hover:underline" onClick={onAccept}>
-        确认
+        {tr('确认')}
       </button>
       <button className="text-xs text-stone-500 hover:underline" onClick={onReject}>
-        不要
+        {tr('不要')}
       </button>
     </span>
   );
@@ -54,7 +55,7 @@ export function CharacterDetail({
   onClose: () => void;
 }) {
   const { data: d } = useDetail(projectId, id);
-  if (!d) return <div className="p-4 text-sm text-stone-500">加载中…</div>;
+  if (!d) return <div className="p-4 text-sm text-stone-500">{tr('加载中…')}</div>;
   return <DetailBody projectId={projectId} ov={ov} d={d} onClose={onClose} />;
 }
 
@@ -80,7 +81,7 @@ function DetailBody({
   const openBibleEntry = useUI((s) => s.openBibleEntry);
   const m = useCharMutation(projectId, (f: () => Promise<unknown>) => f());
   const names = new Map(ov.characters.map((x) => [x.id, x.name]));
-  const fieldLabel = new Map(ov.state_fields.map((f) => [f.key, f.label]));
+  const fieldLabel = new Map(ov.state_fields.map((f) => [f.key, trData(f.label)]));
 
   const [alias, setAlias] = useState('');
   const [freeTag, setFreeTag] = useState('');
@@ -110,7 +111,11 @@ function DetailBody({
     const arrow = r.directed ? (r.from_entry_id === c.id ? '→' : '←') : '—';
     const range =
       r.since_chapter_id || r.until_chapter_id
-        ? `（${info.label(r.since_chapter_id)}${r.until_chapter_id ? ` – ${info.label(r.until_chapter_id)}结束` : ' 起'}）`
+        ? tr(
+            '（{0}{1}）',
+            info.label(r.since_chapter_id),
+            r.until_chapter_id ? tr(' – {0}结束', info.label(r.until_chapter_id)) : tr(' 起'),
+          )
         : '';
     return { other, arrow, range };
   };
@@ -133,13 +138,13 @@ function DetailBody({
             }}
             title={HELP.ch_to_bible}
           >
-            在设定集中打开档案 →
+            {tr('在设定集中打开档案 →')}
           </button>
         </div>
         <button
           className="text-stone-500 hover:text-stone-900"
           onClick={onClose}
-          aria-label="关闭详情"
+          aria-label={tr('关闭详情')}
         >
           ✕
         </button>
@@ -147,7 +152,7 @@ function DetailBody({
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-sm">
         {c.brief && <p className="text-xs text-stone-600 dark:text-stone-400">{c.brief}</p>}
 
-        <Section title="别名" tip={HELP.ch_aliases}>
+        <Section title={tr('别名')} tip={HELP.ch_aliases}>
           <div className="flex flex-wrap items-center gap-1">
             {c.aliases.map((a) => (
               <span
@@ -156,7 +161,7 @@ function DetailBody({
               >
                 {a.alias}
                 <button
-                  aria-label={`删除别名 ${a.alias}`}
+                  aria-label={tr('删除别名 {0}', a.alias)}
                   className="text-stone-500 hover:text-red-600"
                   onClick={() => m.mutate(() => del(`${base}/aliases/${a.id}`))}
                 >
@@ -175,16 +180,16 @@ function DetailBody({
             >
               <Input
                 className="!w-24 py-0.5 text-xs"
-                placeholder="+ 别名"
+                placeholder={tr('+ 别名')}
                 value={alias}
                 onChange={(e) => setAlias(e.target.value)}
-                aria-label="添加别名"
+                aria-label={tr('添加别名')}
               />
             </form>
           </div>
         </Section>
 
-        <Section title="分类" tip={HELP.ch_tags}>
+        <Section title={tr('分类')} tip={HELP.ch_tags}>
           {ov.dimensions.map((dim) => {
             const ts = c.tags.filter((t) => t.dimension_id === dim.id);
             const active = ts.find((t) => t.status === 'active');
@@ -195,7 +200,7 @@ function DetailBody({
                 <Select
                   className="!w-auto py-0.5 text-xs"
                   value={active?.value ?? ''}
-                  aria-label={`${dim.name}取值`}
+                  aria-label={tr('{0}取值', dim.name)}
                   onChange={(e) => {
                     const v = e.target.value;
                     if (!v && active) m.mutate(() => del(`${base}/tags/${active.id}`));
@@ -205,7 +210,7 @@ function DetailBody({
                       );
                   }}
                 >
-                  <option value="">（未分类）</option>
+                  <option value="">{tr('（未分类）')}</option>
                   {dim.values.map((v) => (
                     <option key={v.value} value={v.value}>
                       {v.value}
@@ -237,7 +242,7 @@ function DetailBody({
                     />
                   ) : (
                     <button
-                      aria-label={`删除标签 ${t.value}`}
+                      aria-label={tr('删除标签 {0}', t.value)}
                       className="text-xs text-stone-400 hover:text-red-600"
                       onClick={() => m.mutate(() => del(`${base}/tags/${t.id}`))}
                     >
@@ -259,27 +264,31 @@ function DetailBody({
             >
               <Input
                 className="!w-24 py-0.5 text-xs"
-                placeholder="+ 自由标签"
+                placeholder={tr('+ 自由标签')}
                 value={freeTag}
                 onChange={(e) => setFreeTag(e.target.value)}
-                aria-label="添加自由标签"
+                aria-label={tr('添加自由标签')}
               />
             </form>
           </div>
         </Section>
 
-        <Section title="当前状态" tip={HELP.ch_state}>
+        <Section title={tr('当前状态')} tip={HELP.ch_state}>
           {ov.state_fields
             .filter((f) => f.status === 'active')
             .map((f) => {
               const s = c.state[f.key];
               return (
                 <div key={f.key} className="flex gap-2 text-xs">
-                  <span className="w-24 shrink-0 text-stone-500">{f.label}</span>
+                  <span className="w-24 shrink-0 text-stone-500">{trData(f.label)}</span>
                   {s ? (
                     <span>
                       {s.value}{' '}
-                      <span className="text-stone-400">（{info.label(s.chapter_id)}起）</span>
+                      <span className="text-stone-400">
+                        {tr('（')}
+                        {info.label(s.chapter_id)}
+                        {tr('起）')}
+                      </span>
                     </span>
                   ) : (
                     <span className="text-stone-300">—</span>
@@ -292,7 +301,10 @@ function DetailBody({
             .map((s) => (
               <div key={s.id} className="text-xs">
                 <span className="text-stone-500">{fieldLabel.get(s.field_key) ?? s.field_key}</span>{' '}
-                → {s.value}（{info.label(s.chapter_id)}）
+                → {s.value}
+                {tr('（')}
+                {info.label(s.chapter_id)}
+                {tr('）')}
                 <Pending
                   onAccept={() => m.mutate(() => post(`${base}/states/${s.id}/accept`))}
                   onReject={() => m.mutate(() => del(`${base}/states/${s.id}`))}
@@ -305,7 +317,7 @@ function DetailBody({
                 className="text-stone-500 hover:underline"
                 onClick={() => setHistory(!history)}
               >
-                {history ? '收起历史' : `历史（${d.states.length}）`}
+                {history ? tr('收起历史') : tr('历史（{0}）', d.states.length)}
               </button>
             )}
             <button
@@ -323,7 +335,7 @@ function DetailBody({
                 )
               }
             >
-              + 记一条状态
+              {tr('+ 记一条状态')}
             </button>
           </div>
           {stateForm && (
@@ -348,11 +360,11 @@ function DetailBody({
                   className="py-0.5 text-xs"
                   value={stateForm.field}
                   onChange={(e) => setStateForm({ ...stateForm, field: e.target.value })}
-                  aria-label="状态字段"
+                  aria-label={tr('状态字段')}
                 >
                   {ov.state_fields.map((f) => (
                     <option key={f.key} value={f.key}>
-                      {f.label}
+                      {trData(f.label)}
                     </option>
                   ))}
                 </Select>
@@ -360,12 +372,13 @@ function DetailBody({
                   className="py-0.5 text-xs"
                   value={stateForm.chapter}
                   onChange={(e) => setStateForm({ ...stateForm, chapter: e.target.value })}
-                  aria-label="从哪一章起"
+                  aria-label={tr('从哪一章起')}
                 >
-                  <option value="">故事开始时</option>
+                  <option value="">{tr('故事开始时')}</option>
                   {info.chapters.map((ch) => (
                     <option key={ch.id} value={ch.id}>
-                      {info.title(ch.id)}起
+                      {info.title(ch.id)}
+                      {tr('起')}
                     </option>
                   ))}
                 </Select>
@@ -373,13 +386,13 @@ function DetailBody({
               <div className="flex gap-1">
                 <Input
                   className="py-0.5 text-xs"
-                  placeholder="状态，比如：受了重伤"
+                  placeholder={tr('状态，比如：受了重伤')}
                   value={stateForm.value}
                   onChange={(e) => setStateForm({ ...stateForm, value: e.target.value })}
-                  aria-label="状态值"
+                  aria-label={tr('状态值')}
                 />
                 <Button size="sm" type="submit">
-                  记下
+                  {tr('记下')}
                 </Button>
               </div>
             </form>
@@ -399,7 +412,7 @@ function DetailBody({
                   </span>
                   <button
                     className="invisible text-stone-400 group-hover:visible hover:text-red-600"
-                    aria-label="删除这条状态"
+                    aria-label={tr('删除这条状态')}
                     onClick={() => m.mutate(() => del(`${base}/states/${s.id}`))}
                   >
                     ×
@@ -410,7 +423,7 @@ function DetailBody({
           )}
         </Section>
 
-        <Section title="关系" tip={HELP.ch_relations}>
+        <Section title={tr('关系')} tip={HELP.ch_relations}>
           <ul className="space-y-1 text-xs">
             {d.relations.map((r) => {
               const t = relText(r);
@@ -442,7 +455,7 @@ function DetailBody({
                   ) : (
                     <button
                       className="invisible text-stone-400 group-hover:visible hover:text-red-600"
-                      aria-label="删除这条关系"
+                      aria-label={tr('删除这条关系')}
                       onClick={() => m.mutate(() => del(`${base}/relations/${r.id}`))}
                     >
                       ×
@@ -455,7 +468,7 @@ function DetailBody({
               );
             })}
           </ul>
-          {!d.relations.length && <p className="text-xs text-stone-400">还没有关系。</p>}
+          {!d.relations.length && <p className="text-xs text-stone-400">{tr('还没有关系。')}</p>}
           <button
             className="text-xs text-stone-500 hover:underline"
             title={HELP.ch_rel_add}
@@ -473,7 +486,7 @@ function DetailBody({
               )
             }
           >
-            + 加一条关系
+            {tr('+ 加一条关系')}
           </button>
           {relForm && (
             <form
@@ -499,7 +512,7 @@ function DetailBody({
                   className="py-0.5 text-xs"
                   value={relForm.to}
                   onChange={(e) => setRelForm({ ...relForm, to: e.target.value })}
-                  aria-label="关系对象"
+                  aria-label={tr('关系对象')}
                 >
                   {ov.characters
                     .filter((x) => x.id !== c.id)
@@ -513,7 +526,7 @@ function DetailBody({
                   className="py-0.5 text-xs"
                   value={relForm.type}
                   onChange={(e) => setRelForm({ ...relForm, type: e.target.value as RelationType })}
-                  aria-label="关系类型"
+                  aria-label={tr('关系类型')}
                 >
                   {REL_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
@@ -525,21 +538,21 @@ function DetailBody({
               <div className="flex items-center gap-1">
                 <Input
                   className="py-0.5 text-xs"
-                  placeholder="具体关系，如：表妹、带教"
+                  placeholder={tr('具体关系，如：表妹、带教')}
                   value={relForm.label}
                   onChange={(e) => setRelForm({ ...relForm, label: e.target.value })}
-                  aria-label="具体关系"
+                  aria-label={tr('具体关系')}
                 />
                 <label
                   className="flex shrink-0 items-center gap-1 text-xs"
-                  title="暗恋、效忠、上下级这类单向关系：从这个人指向对方"
+                  title={tr('暗恋、效忠、上下级这类单向关系：从这个人指向对方')}
                 >
                   <input
                     type="checkbox"
                     checked={relForm.directed}
                     onChange={(e) => setRelForm({ ...relForm, directed: e.target.checked })}
                   />
-                  单向
+                  {tr('单向')}
                 </label>
               </div>
               <div className="flex gap-1">
@@ -547,27 +560,28 @@ function DetailBody({
                   className="py-0.5 text-xs"
                   value={relForm.since}
                   onChange={(e) => setRelForm({ ...relForm, since: e.target.value })}
-                  aria-label="从哪一章开始"
+                  aria-label={tr('从哪一章开始')}
                 >
-                  <option value="">故事开始前就有</option>
+                  <option value="">{tr('故事开始前就有')}</option>
                   {info.chapters.map((ch) => (
                     <option key={ch.id} value={ch.id}>
-                      {info.title(ch.id)}开始
+                      {info.title(ch.id)}
+                      {tr('开始')}
                     </option>
                   ))}
                 </Select>
                 <Button size="sm" type="submit">
-                  添加
+                  {tr('添加')}
                 </Button>
               </div>
             </form>
           )}
         </Section>
 
-        <Section title="经历" tip={HELP.ch_events}>
+        <Section title={tr('经历')} tip={HELP.ch_events}>
           {d.events.length === 0 && (
             <p className="text-xs text-stone-400">
-              还没有记录。章节定稿后，AI 会把这个人物在这一章的经历记在这里。
+              {tr('还没有记录。章节定稿后，AI 会把这个人物在这一章的经历记在这里。')}
             </p>
           )}
           {[...eventsByChapter].map(([chId, evs]) => (
@@ -579,7 +593,10 @@ function DetailBody({
                   className="group rounded border border-stone-200 p-1.5 text-xs dark:border-stone-800"
                 >
                   <div className="flex gap-1">
-                    <span className="shrink-0 text-amber-500" title={`重要程度 ${e.importance}`}>
+                    <span
+                      className="shrink-0 text-amber-500"
+                      title={tr('重要程度 {0}', e.importance)}
+                    >
                       {'⭐'.repeat(e.importance)}
                     </span>
                     <span className={cx('flex-1', e.status === 'proposed' && 'italic')}>
@@ -598,7 +615,7 @@ function DetailBody({
                       title={HELP.ch_event_text}
                       onClick={() => openText(e.chapter_id, e.anchor?.quote)}
                     >
-                      📄 看原文
+                      {tr('📄 看原文')}
                     </button>
                     {e.story_node_id && (
                       <button
@@ -609,24 +626,24 @@ function DetailBody({
                           setView('map');
                         }}
                       >
-                        🗺 故事图
+                        {tr('🗺 故事图')}
                       </button>
                     )}
                     <button
                       className="invisible hover:underline group-hover:visible"
                       onClick={() => {
-                        const v = window.prompt('修改这条经历', e.content);
+                        const v = window.prompt(tr('修改这条经历'), e.content);
                         if (v && v.trim() && v !== e.content)
                           m.mutate(() => put(`${base}/events/${e.id}`, { content: v }));
                       }}
                     >
-                      改
+                      {tr('改')}
                     </button>
                     <button
                       className="invisible hover:text-red-600 group-hover:visible"
                       onClick={() => m.mutate(() => del(`${base}/events/${e.id}`))}
                     >
-                      删除
+                      {tr('删除')}
                     </button>
                   </div>
                 </div>
@@ -635,7 +652,7 @@ function DetailBody({
           ))}
         </Section>
 
-        <Section title="出场" tip={HELP.ch_appearances}>
+        <Section title={tr('出场')} tip={HELP.ch_appearances}>
           {d.appearances.length ? (
             <div className="flex flex-wrap gap-1">
               {d.appearances.map((a) => (
@@ -643,14 +660,14 @@ function DetailBody({
                   key={a.chapter_id}
                   onClick={() => openText(a.chapter_id)}
                   className="rounded bg-stone-200 px-1.5 py-0.5 text-xs hover:bg-stone-300 dark:bg-stone-800"
-                  title={`${info.title(a.chapter_id)}：提到 ${a.mention_count} 次`}
+                  title={tr('{0}：提到 {1} 次', info.title(a.chapter_id), a.mention_count)}
                 >
                   {info.label(a.chapter_id)} · {a.mention_count}
                 </button>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-stone-400">还没有出场记录（章节定稿后统计）。</p>
+            <p className="text-xs text-stone-400">{tr('还没有出场记录（章节定稿后统计）。')}</p>
           )}
         </Section>
       </div>

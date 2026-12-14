@@ -1,11 +1,13 @@
 import type { TurnEvent, TurnRequest } from '@sw/shared';
 
+import { tr, trMsg } from './i18n';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
   ) {
-    super(message);
+    super(trMsg(message));
   }
 }
 
@@ -23,7 +25,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     } catch {
       /* 非 JSON */
     }
-    throw new ApiError(res.status, msg || `请求失败 (${res.status})`);
+    throw new ApiError(res.status, msg || tr('请求失败 ({0})', res.status));
   }
   return (text ? JSON.parse(text) : null) as T;
 }
@@ -62,7 +64,15 @@ export async function streamTurn(
         .filter((l) => l.startsWith('data:'))
         .map((l) => l.slice(5).trimStart())
         .join('\n');
-      if (data) onEvent(JSON.parse(data) as TurnEvent);
+      if (!data) continue;
+      const ev = JSON.parse(data) as TurnEvent;
+      onEvent(
+        ev.type === 'error'
+          ? { ...ev, error: trMsg(ev.error) }
+          : ev.type === 'status'
+            ? { ...ev, text: trMsg(ev.text) }
+            : ev,
+      );
     }
   }
 }

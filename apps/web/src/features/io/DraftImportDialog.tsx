@@ -9,12 +9,13 @@ import { HELP } from '../../help.ts';
 import { qk, useProviders } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 const RULES: { value: SplitRule; label: string }[] = [
-  { value: 'auto', label: '自动识别' },
-  { value: 'chapter', label: '按"第X章 / 第X回 / 楔子"等标题' },
-  { value: 'markdown', label: '按 Markdown 标题（# / ##）' },
-  { value: 'regex', label: '自定义规则（正则表达式）' },
-  { value: 'none', label: '不切分，整份作为一章' },
+  { value: 'auto', label: tr('自动识别') },
+  { value: 'chapter', label: tr('按"第X章 / 第X回 / 楔子"等标题') },
+  { value: 'markdown', label: tr('按 Markdown 标题（# / ##）') },
+  { value: 'regex', label: tr('自定义规则（正则表达式）') },
+  { value: 'none', label: tr('不切分，整份作为一章') },
 ];
 
 /** TXT 常见 GBK 编码：先按 UTF-8 严格解码，失败再按 GB18030 */
@@ -59,7 +60,9 @@ export function DraftImportDialog({
   const chapters = useMemo(() => {
     if (!split) return [];
     const list = split.chapters;
-    return keepPreface && split.preface ? [{ title: '序', content: split.preface }, ...list] : list;
+    return keepPreface && split.preface
+      ? [{ title: tr('序'), content: split.preface }, ...list]
+      : list;
   }, [split, keepPreface]);
   const total = chapters.reduce((n, c) => n + c.content.replace(/\s/g, '').length, 0);
 
@@ -86,7 +89,7 @@ export function DraftImportDialog({
     try {
       let pid = projectId;
       if (!pid) {
-        const p = await post<ProjectDTO>('/projects', { title: title.trim() || '未命名' });
+        const p = await post<ProjectDTO>('/projects', { title: title.trim() || tr('未命名') });
         pid = p.id;
       }
       const r = await post<DraftImportDTO>(`/projects/${pid}/import-draft`, {
@@ -106,17 +109,24 @@ export function DraftImportDialog({
             file_name: file.name,
           });
           ui.setNotice({
-            text: `导入了 ${r.chapters.length} 章。AI 读完草稿后在对话里写了它的理解，并整理了人物和设定，确认后会加进设定集。`,
+            text: tr(
+              '导入了 {0} 章。AI 读完草稿后在对话里写了它的理解，并整理了人物和设定，确认后会加进设定集。',
+              r.chapters.length,
+            ),
           });
         } catch (e) {
           ui.setNotice({
-            text: `导入了 ${r.chapters.length} 章，但 AI 整理人物和设定时出错：${e instanceof Error ? e.message : String(e)}。可以稍后在对话里让 AI 整理。`,
+            text: tr(
+              '导入了 {0} 章，但 AI 整理人物和设定时出错：{1}。可以稍后在对话里让 AI 整理。',
+              r.chapters.length,
+              e instanceof Error ? e.message : String(e),
+            ),
           });
         }
         void qc.invalidateQueries({ queryKey: ['conversation', pid] });
         void qc.invalidateQueries({ queryKey: qk.agenda(pid) });
       } else {
-        ui.setNotice({ text: `导入了 ${r.chapters.length} 章。` });
+        ui.setNotice({ text: tr('导入了 {0} 章。', r.chapters.length) });
       }
       setStage('idle');
       setFile(null);
@@ -128,7 +138,12 @@ export function DraftImportDialog({
   };
 
   return (
-    <Dialog open={open} onClose={close} title={projectId ? '导入草稿' : '从草稿新建项目'} wide>
+    <Dialog
+      open={open}
+      onClose={close}
+      title={projectId ? tr('导入草稿') : tr('从草稿新建项目')}
+      wide
+    >
       <div className="space-y-3 text-sm">
         <p className="text-stone-600 dark:text-stone-400">{HELP.draft_import}</p>
         <label className="flex items-center gap-2">
@@ -136,33 +151,37 @@ export function DraftImportDialog({
             type="file"
             accept=".txt,.md,.markdown,text/plain,text/markdown"
             onChange={(e) => void pick(e.target.files?.[0])}
-            aria-label="选择草稿文件"
+            aria-label={tr('选择草稿文件')}
           />
         </label>
 
         {file && split && (
           <>
             {!projectId && (
-              <Field label="书名">
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="书名" />
+              <Field label={tr('书名')}>
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  aria-label={tr('书名')}
+                />
               </Field>
             )}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-stone-500">
-                切分规则
+                {tr('切分规则')}
                 <HelpTip content={HELP.draft_rule} />
               </span>
               <Select
                 className="!w-auto"
                 value={rule}
                 onChange={(e) => setRule(e.target.value as SplitRule)}
-                aria-label="切分规则"
+                aria-label={tr('切分规则')}
               >
                 {RULES.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
                     {rule === 'auto' && r.value === 'auto' && split.rule !== 'none'
-                      ? `（识别为：${RULES.find((x) => x.value === split.rule)?.label}）`
+                      ? tr('（识别为：{0}）', RULES.find((x) => x.value === split.rule)?.label)
                       : ''}
                   </option>
                 ))}
@@ -170,10 +189,10 @@ export function DraftImportDialog({
               {rule === 'regex' && (
                 <Input
                   className="!w-72 font-mono"
-                  placeholder="例如 ^===(.+)===$（括号里的作为标题）"
+                  placeholder={tr('例如 ^===(.+)===$（括号里的作为标题）')}
                   value={pattern}
                   onChange={(e) => setPattern(e.target.value)}
-                  aria-label="自定义规则"
+                  aria-label={tr('自定义规则')}
                 />
               )}
             </div>
@@ -187,26 +206,32 @@ export function DraftImportDialog({
                   onChange={(e) => setKeepPreface(e.target.checked)}
                 />
                 <span>
-                  第一个章节标题之前还有 {split.preface.replace(/\s/g, '').length} 字（
-                  {split.preface.replace(/\s+/g, ' ').slice(0, 40)}…），作为"序"单独导入
+                  {tr('第一个章节标题之前还有')} {split.preface.replace(/\s/g, '').length}{' '}
+                  {tr('字（')}
+                  {split.preface.replace(/\s+/g, ' ').slice(0, 40)}
+                  {tr('…），作为"序"单独导入')}
                 </span>
               </label>
             )}
             <p className="font-medium" data-testid="draft-summary">
-              将导入 {chapters.length} 章，共 {total.toLocaleString()} 字
+              {tr('将导入')} {chapters.length} {tr('章，共')} {total.toLocaleString()} {tr('字')}
             </p>
             <ol className="max-h-72 space-y-1 overflow-y-auto rounded border border-stone-200 p-2 dark:border-stone-800">
               {chapters.map((c, i) => (
                 <li key={i} className="flex gap-2 text-xs">
-                  <span className="w-14 shrink-0 text-stone-400">第{i + 1}章</span>
+                  <span className="w-14 shrink-0 text-stone-400">
+                    {tr('第')}
+                    {i + 1}
+                    {tr('章')}
+                  </span>
                   <span className="w-40 shrink-0 truncate font-medium">
-                    {c.title || '（无标题）'}
+                    {c.title || tr('（无标题）')}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-stone-500">
                     {c.content.replace(/\s+/g, ' ').slice(0, 80)}
                   </span>
                   <span className="shrink-0 text-stone-400">
-                    {c.content.replace(/\s/g, '').length} 字
+                    {c.content.replace(/\s/g, '').length} {tr('字')}
                   </span>
                 </li>
               ))}
@@ -220,7 +245,7 @@ export function DraftImportDialog({
                   onChange={(e) => setExtract(e.target.checked)}
                 />
                 <span>
-                  导入后让 AI 通读草稿，整理出人物和设定
+                  {tr('导入后让 AI 通读草稿，整理出人物和设定')}
                   <HelpTip content={HELP.draft_extract} />
                 </span>
               </label>
@@ -231,12 +256,12 @@ export function DraftImportDialog({
         {error && <p className="text-red-600">{error}</p>}
         {stage === 'reading' && (
           <p className="text-sky-700 dark:text-sky-300">
-            已导入章节。AI 正在通读草稿、整理人物和设定（长篇可能要一两分钟）…
+            {tr('已导入章节。AI 正在通读草稿、整理人物和设定（长篇可能要一两分钟）…')}
           </p>
         )}
         <div className="flex justify-end gap-2">
           <Button onClick={close} disabled={stage !== 'idle'}>
-            取消
+            {tr('取消')}
           </Button>
           <Button
             variant="primary"
@@ -246,10 +271,10 @@ export function DraftImportDialog({
             onClick={() => void run()}
           >
             {stage === 'importing'
-              ? '导入中…'
+              ? tr('导入中…')
               : stage === 'reading'
-                ? 'AI 通读中…'
-                : `导入 ${chapters.length || ''} 章`}
+                ? tr('AI 通读中…')
+                : tr('导入 {0} 章', chapters.length || '')}
           </Button>
         </div>
       </div>

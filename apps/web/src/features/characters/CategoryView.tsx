@@ -5,6 +5,7 @@ import { Tip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
 import { colorOf, tagOf, useChapterInfo } from './shared.ts';
 
+import { tr, trData } from '../../i18n';
 export function Avatar({ c, size = 40 }: { c: CharacterSummaryDTO; size?: number }) {
   return c.avatar_image_id ? (
     <img
@@ -43,7 +44,7 @@ export function TagChip({
         color: color ?? undefined,
         borderColor: color,
       }}
-      title={proposed ? 'AI 建议，还没确认' : undefined}
+      title={proposed ? tr('AI 建议，还没确认') : undefined}
     >
       {value}
       {proposed && '?'}
@@ -65,7 +66,7 @@ function Card({
   projectId: string;
 }) {
   const info = useChapterInfo(projectId);
-  const fields = new Map(ov.state_fields.map((f) => [f.key, f.label]));
+  const fields = new Map(ov.state_fields.map((f) => [f.key, trData(f.label)]));
   const state = Object.entries(c.state).slice(0, 2);
   return (
     <button
@@ -84,7 +85,7 @@ function Card({
           <div className="truncate font-semibold">{c.name}</div>
           {c.aliases.length > 0 && (
             <div className="truncate text-xs text-stone-500">
-              又称 {c.aliases.map((a) => a.alias).join('、')}
+              {tr('又称')} {c.aliases.map((a) => a.alias).join(tr('、'))}
             </div>
           )}
         </div>
@@ -111,15 +112,17 @@ function Card({
         <div className="space-y-0.5 text-xs text-stone-500">
           {state.map(([k, v]) => (
             <div key={k} className="truncate">
-              {fields.get(k) ?? k}：{v.value}
+              {fields.get(k) ?? k}
+              {tr('：')}
+              {v.value}
             </div>
           ))}
         </div>
       )}
       <div className="text-[11px] text-stone-400">
         {c.appearance_count
-          ? `出场 ${c.appearance_count} 章 · ${info.label(c.first_chapter_id)}起`
-          : '还没有出场记录'}
+          ? tr('出场 {0} 章 · {1}起', c.appearance_count, info.label(c.first_chapter_id))
+          : tr('还没有出场记录')}
       </div>
     </button>
   );
@@ -170,7 +173,8 @@ export function CategoryView({
       items: filtered.filter((c) => tagOf(c, group)?.value === v.value),
     }));
     const rest = filtered.filter((c) => !tagOf(c, group));
-    if (rest.length) out.push({ key: '__none', label: '未分类', color: '#a8a29e', items: rest });
+    if (rest.length)
+      out.push({ key: '__none', label: tr('未分类'), color: '#a8a29e', items: rest });
     return out.filter((g) => g.items.length);
   }, [group, filtered]);
 
@@ -180,24 +184,25 @@ export function CategoryView({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-stone-200 px-4 py-2 text-xs dark:border-stone-800">
           <Tip content={HELP.ch_group}>
             <label className="flex items-center gap-1">
-              分组
+              {tr('分组')}
               <Select
                 className="!w-auto py-0.5 text-xs"
                 value={group?.id ?? ''}
                 onChange={(e) => setGroupId(e.target.value)}
-                aria-label="分组维度"
+                aria-label={tr('分组维度')}
               >
                 {dims.map((d) => (
                   <option key={d.id} value={d.id}>
-                    按{d.name}
-                    {d.status === 'proposed' ? '（建议）' : ''}
+                    {tr('按')}
+                    {d.name}
+                    {d.status === 'proposed' ? tr('（建议）') : ''}
                   </option>
                 ))}
               </Select>
             </label>
           </Tip>
           <Tip content={HELP.ch_filter}>
-            <span className="text-stone-500">筛选：</span>
+            <span className="text-stone-500">{tr('筛选：')}</span>
           </Tip>
           {dims.map((d) => (
             <span key={d.id} className="flex flex-wrap items-center gap-1">
@@ -248,7 +253,7 @@ export function CategoryView({
           </section>
         ))}
         {!filtered.length && (
-          <p className="text-sm text-stone-500">没有符合条件的人物。试试清空搜索或筛选。</p>
+          <p className="text-sm text-stone-500">{tr('没有符合条件的人物。试试清空搜索或筛选。')}</p>
         )}
       </div>
     </div>

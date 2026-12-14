@@ -12,6 +12,7 @@ import { ImportDialog } from './ImportDialog.tsx';
 import { PortraitPanel } from './PortraitPanel.tsx';
 import { TemplateDialog } from './TemplateDialog.tsx';
 
+import { tr } from '../../i18n';
 const splitKeys = (s: string) =>
   s
     .split(/[,，、]/)
@@ -44,7 +45,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
   const create = useMutation({
     mutationFn: () =>
       post<BibleEntryDTO>(`/projects/${projectId}/bible`, {
-        name: '新条目',
+        name: tr('新条目'),
         type: type || 'character',
       }),
     onSuccess: async (e) => {
@@ -58,18 +59,18 @@ export function BibleTab({ projectId }: { projectId: string }) {
       <div className="flex w-60 shrink-0 flex-col border-r border-stone-200 dark:border-stone-800">
         <div className="space-y-2 border-b border-stone-200 p-2 dark:border-stone-800">
           <Input
-            placeholder="🔍 搜索名称、关键词、内容"
+            placeholder={tr('🔍 搜索名称、关键词、内容')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
           <div className="flex gap-1">
             <Select
-              aria-label="按类型筛选"
+              aria-label={tr('按类型筛选')}
               className="min-w-0 flex-1 !py-1 text-xs"
               value={type}
               onChange={(e) => setType(e.target.value as BibleType | '')}
             >
-              <option value="">全部类型</option>
+              <option value="">{tr('全部类型')}</option>
               {Object.entries(BIBLE_TYPES).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.icon} {v.label}
@@ -83,7 +84,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
               onClick={() => create.mutate()}
               disabled={create.isPending}
             >
-              + 新建
+              {tr('+ 新建')}
             </Button>
           </div>
           <div className="flex gap-1">
@@ -93,7 +94,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
               onClick={() => setImportOpen(true)}
               tip={HELP.bible_import}
             >
-              ⇪ 导入世界书/角色卡
+              {tr('⇪ 导入世界书/角色卡')}
             </Button>
             <Tip content={HELP.bible_export}>
               <a
@@ -104,7 +105,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
                 href={`/api/projects/${projectId}/bible/export/worldbook`}
                 download
               >
-                ⇩ 导出
+                {tr('⇩ 导出')}
               </a>
             </Tip>
           </div>
@@ -115,10 +116,10 @@ export function BibleTab({ projectId }: { projectId: string }) {
             onClick={() => setTplOpen('open')}
             tip={HELP.portrait_template}
           >
-            ☰ 分段模板
+            {tr('☰ 分段模板')}
           </Button>
         </div>
-        <ul className="min-h-0 flex-1 overflow-y-auto py-1 text-sm" aria-label="设定条目">
+        <ul className="min-h-0 flex-1 overflow-y-auto py-1 text-sm" aria-label={tr('设定条目')}>
           {filtered.map((e) => (
             <li key={e.id}>
               <button
@@ -131,22 +132,24 @@ export function BibleTab({ projectId }: { projectId: string }) {
               >
                 <span>{BIBLE_TYPES[e.type].icon}</span>
                 <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                {e.constant && <span className="text-[10px] text-amber-600">常驻</span>}
+                {e.constant && <span className="text-[10px] text-amber-600">{tr('常驻')}</span>}
               </button>
             </li>
           ))}
           {!isLoading && entries.length === 0 && (
             <li className="px-3 py-4 text-xs leading-relaxed text-stone-500">
-              还没有设定。可以新建、导入 SillyTavern 世界书或角色卡，或者在构思时让 AI 提议。
+              {tr(
+                '还没有设定。可以新建、导入 SillyTavern 世界书或角色卡，或者在构思时让 AI 提议。',
+              )}
             </li>
           )}
           {entries.length > 0 && filtered.length === 0 && (
-            <li className="px-3 py-4 text-xs text-stone-500">没有匹配的条目</li>
+            <li className="px-3 py-4 text-xs text-stone-500">{tr('没有匹配的条目')}</li>
           )}
         </ul>
         <div className="border-t border-stone-200 px-3 py-1.5 text-xs text-stone-500 dark:border-stone-800">
-          共 {entries.length} 条
-          {filtered.length !== entries.length && `，显示 ${filtered.length} 条`}
+          {tr('共')} {entries.length} {tr('条')}
+          {filtered.length !== entries.length && tr('，显示 {0} 条', filtered.length)}
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -158,7 +161,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
           />
         ) : (
           <p className="p-8 text-sm text-stone-500">
-            在左侧选择一个条目查看和编辑。写作时，常驻条目和关键词命中的条目会自动发给模型。
+            {tr('在左侧选择一个条目查看和编辑。写作时，常驻条目和关键词命中的条目会自动发给模型。')}
           </p>
         )}
       </div>
@@ -183,8 +186,8 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
   const qc = useQueryClient();
   const select = useUI((s) => s.openBibleEntry);
   const [d, setD] = useState(entry);
-  const [keysText, setKeysText] = useState(entry.keys.join('，'));
-  const [secText, setSecText] = useState(entry.secondary_keys.join('，'));
+  const [keysText, setKeysText] = useState(entry.keys.join(tr('，')));
+  const [secText, setSecText] = useState(entry.secondary_keys.join(tr('，')));
   const patch = (p: Partial<BibleEntryDTO>) => setD({ ...d, ...p });
   // 这一类条目有分段模板时显示人物画像 / 分段
   const { data: template = [] } = useQuery({
@@ -247,10 +250,10 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6">
       <div className="grid grid-cols-[1fr_9rem] gap-3">
-        <Field label="名称">
+        <Field label={tr('名称')}>
           <Input value={d.name} onChange={(e) => patch({ name: e.target.value })} />
         </Field>
-        <Field label="类型">
+        <Field label={tr('类型')}>
           <Select value={d.type} onChange={(e) => patch({ type: e.target.value as BibleType })}>
             {Object.entries(BIBLE_TYPES).map(([k, v]) => (
               <option key={k} value={k}>
@@ -260,7 +263,7 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
           </Select>
         </Field>
       </div>
-      <Field label="关键词（逗号分隔）" tip={HELP.bible_keys}>
+      <Field label={tr('关键词（逗号分隔）')} tip={HELP.bible_keys}>
         <Input
           value={keysText}
           onChange={(e) => setKeysText(e.target.value)}
@@ -268,10 +271,10 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
         />
       </Field>
       <div className="grid grid-cols-[1fr_9rem] gap-3">
-        <Field label="次关键词（可选）" tip={HELP.bible_secondary}>
+        <Field label={tr('次关键词（可选）')} tip={HELP.bible_secondary}>
           <Input value={secText} onChange={(e) => setSecText(e.target.value)} />
         </Field>
-        <Field label="次关键词逻辑" tip={HELP.bible_logic}>
+        <Field label={tr('次关键词逻辑')} tip={HELP.bible_logic}>
           <Select
             value={d.selective_logic}
             onChange={(e) => patch({ selective_logic: e.target.value as SelectiveLogic })}
@@ -291,7 +294,7 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
             checked={d.enabled}
             onChange={(e) => patch({ enabled: e.target.checked })}
           />
-          启用
+          {tr('启用')}
           <HelpTip content={HELP.bible_enabled} />
         </label>
         <label className="flex items-center gap-1.5">
@@ -300,11 +303,11 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
             checked={d.constant}
             onChange={(e) => patch({ constant: e.target.checked })}
           />
-          常驻
+          {tr('常驻')}
           <HelpTip content={HELP.bible_constant} />
         </label>
         <label className="flex items-center gap-1.5">
-          优先级
+          {tr('优先级')}
           <HelpTip content={HELP.bible_priority} />
           <Input
             type="number"
@@ -314,15 +317,16 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
           />
         </label>
         <span className="text-xs text-stone-500">
-          来源：{BIBLE_SOURCE[entry.source] ?? entry.source}
+          {tr('来源：')}
+          {BIBLE_SOURCE[entry.source] ?? entry.source}
         </span>
       </div>
       {sectioned && <PortraitPanel projectId={projectId} entry={entry} />}
       <Field
-        label={sectioned ? '其他内容（不属于任何分段，写作时一起发送）' : '内容'}
+        label={sectioned ? tr('其他内容（不属于任何分段，写作时一起发送）') : tr('内容')}
         tip={
           sectioned
-            ? '分段之外的补充。导入的角色卡描述会先放在这里，可以让 AI 拆分到分段。'
+            ? tr('分段之外的补充。导入的角色卡描述会先放在这里，可以让 AI 拆分到分段。')
             : undefined
         }
       >
@@ -333,7 +337,7 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
           className="font-serif leading-relaxed"
         />
       </Field>
-      <Field label="备注（不发给模型）">
+      <Field label={tr('备注（不发给模型）')}>
         <Textarea rows={2} value={d.notes} onChange={(e) => patch({ notes: e.target.value })} />
       </Field>
       <div className="flex items-center gap-2">
@@ -342,28 +346,28 @@ function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntr
           disabled={!dirty || !next.name.trim() || save.isPending}
           onClick={() => save.mutate()}
         >
-          {save.isPending ? '保存中…' : '保存'}
+          {save.isPending ? tr('保存中…') : tr('保存')}
         </Button>
         {dirty && (
           <Button
             variant="ghost"
             onClick={() => {
               setD(entry);
-              setKeysText(entry.keys.join('，'));
-              setSecText(entry.secondary_keys.join('，'));
+              setKeysText(entry.keys.join(tr('，')));
+              setSecText(entry.secondary_keys.join(tr('，')));
             }}
           >
-            放弃修改
+            {tr('放弃修改')}
           </Button>
         )}
         <Button
           variant="danger"
           className="ml-auto"
           onClick={() => {
-            if (confirm(`删除「${entry.name}」？`)) remove.mutate();
+            if (confirm(tr('删除「{0}」？', entry.name))) remove.mutate();
           }}
         >
-          删除
+          {tr('删除')}
         </Button>
       </div>
     </div>

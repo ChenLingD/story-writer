@@ -425,4 +425,15 @@ test('使用说明截图', async ({ page }) => {
   await page.getByRole('button', { name: '提示词模板' }).click();
   await shot(page, '39-prompts');
   await page.keyboard.press('Escape');
+
+  // 英文界面（README.en.md 用）：回到示例一，切到 EN
+  await page.getByRole('button', { name: '返回项目列表' }).click();
+  await page.getByText('雨夜旧宅', { exact: true }).click();
+  await page.getByRole('button', { name: 'EN' }).click();
+  await expect(page.getByRole('button', { name: '⚙ Settings' })).toBeVisible();
+  if (!(await aside.isVisible())) await page.getByRole('button', { name: '📑 Chapters' }).click();
+  await aside.getByText('归来').click();
+  await expect(page.getByLabel('Chapter text')).toContainText('雨还没有停');
+  await page.waitForTimeout(500);
+  await shot(page, 'en-layout');
 });

@@ -16,36 +16,37 @@ import { HelpTip, Tip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
 import { qk } from '../../queries.ts';
 
+import { tr, trData } from '../../i18n';
 export const IMAGE_LABELS: Record<CharacterImageDTO['label'], string> = {
-  face: '头像',
-  full_body: '全身',
-  hands: '手部',
-  feet: '脚部',
-  outfit: '服装',
-  hair: '发型',
-  custom: '自定义',
+  face: tr('头像'),
+  full_body: tr('全身'),
+  hands: tr('手部'),
+  feet: tr('脚部'),
+  outfit: tr('服装'),
+  hair: tr('发型'),
+  custom: tr('自定义'),
 };
 const PRESETS = {
-  polish: '润色',
-  vivid: '更生动',
-  concise: '更简洁',
-  specific: '更具体',
-  custom: '自定义…',
+  polish: tr('润色'),
+  vivid: tr('更生动'),
+  concise: tr('更简洁'),
+  specific: tr('更具体'),
+  custom: tr('自定义…'),
 } as const;
 type Preset = keyof typeof PRESETS;
 const INJECT = {
-  inherit: '跟随模板',
-  always: '总是注入',
-  on_keyword: '提到关键词时',
-  never: '不注入',
+  inherit: tr('跟随模板'),
+  always: tr('总是注入'),
+  on_keyword: tr('提到关键词时'),
+  never: tr('不注入'),
 } as const;
 const SOURCE: Record<SectionRevisionDTO['source'], string> = {
-  manual: '手写',
-  ai_describe: 'AI 描述',
-  ai_polish: 'AI 润色',
-  ai_split: 'AI 拆分',
-  import: '导入',
-  restore: '回退',
+  manual: tr('手写'),
+  ai_describe: tr('AI 描述'),
+  ai_polish: tr('AI 润色'),
+  ai_split: tr('AI 拆分'),
+  import: tr('导入'),
+  restore: tr('回退'),
 };
 
 interface VisionStatus {
@@ -55,7 +56,7 @@ interface VisionStatus {
 }
 
 const errText = (e: unknown) =>
-  e instanceof ApiError || e instanceof Error ? e.message : '出错了';
+  e instanceof ApiError || e instanceof Error ? e.message : tr('出错了');
 
 /** 人物画像：参考照片 + 分段档案 + AI 描述 / Polish（FR-18） */
 export function PortraitPanel({ projectId, entry }: { projectId: string; entry: BibleEntryDTO }) {
@@ -82,7 +83,7 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
       post<PortraitTaskResultDTO>(`${base}/describe`, keys ? { section_keys: keys } : {}),
     onSuccess: (r) => {
       setP(r.portrait);
-      setNotice(resultNotice(r, '描述'));
+      setNotice(resultNotice(r, tr('描述')));
     },
   });
   const polish = useMutation({
@@ -95,14 +96,14 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
       }),
     onSuccess: (r) => {
       setP(r.portrait);
-      setNotice(resultNotice(r, '润色'));
+      setNotice(resultNotice(r, tr('润色')));
     },
   });
   const split = useMutation({
     mutationFn: () => post<PortraitTaskResultDTO>(`${base}/split`),
     onSuccess: async (r) => {
       setP(r.portrait);
-      setNotice(resultNotice(r, '拆分'));
+      setNotice(resultNotice(r, tr('拆分')));
       await qc.invalidateQueries({ queryKey: qk.bible(projectId) });
     },
   });
@@ -113,18 +114,18 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
   const busy = describe.isPending || polish.isPending || split.isPending;
   const error = describe.error ?? polish.error ?? split.error;
 
-  if (!p) return <p className="text-sm text-stone-500">载入人物画像…</p>;
+  if (!p) return <p className="text-sm text-stone-500">{tr('载入人物画像…')}</p>;
   const visible = p.sections.filter((s) => !s.hidden);
   const hidden = p.sections.filter((s) => s.hidden);
   const withContent = visible.filter((s) => s.content.trim()).map((s) => s.key);
   const describeBlocked = !vision?.available
-    ? vision?.reason || '没有可用的视觉模型'
+    ? vision?.reason || tr('没有可用的视觉模型')
     : p.images.length === 0
-      ? '先上传参考照片'
+      ? tr('先上传参考照片')
       : '';
 
   return (
-    <section className="space-y-4" aria-label="人物画像">
+    <section className="space-y-4" aria-label={tr('人物画像')}>
       <Photos projectId={projectId} entry={entry} portrait={p} />
 
       <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-3 dark:border-stone-800 dark:bg-stone-900/40">
@@ -136,15 +137,15 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
             onClick={() => describe.mutate(undefined)}
             tip={
               describeBlocked
-                ? `${HELP.portrait_describe}\n\n现在不能用：${describeBlocked}`
+                ? tr('{0}\n\n现在不能用：{1}', HELP.portrait_describe, describeBlocked)
                 : HELP.portrait_describe
             }
           >
-            {describe.isPending ? 'AI 描述中…' : '✨ AI 按照片描述'}
+            {describe.isPending ? tr('AI 描述中…') : tr('✨ AI 按照片描述')}
           </Button>
           <span className="mx-1 h-5 w-px bg-stone-300 dark:bg-stone-700" />
           <Select
-            aria-label="润色方式"
+            aria-label={tr('润色方式')}
             className="!w-auto !py-1 text-xs"
             value={preset}
             onChange={(e) => setPreset(e.target.value as Preset)}
@@ -158,7 +159,7 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
           {preset === 'custom' && (
             <Input
               className="!w-48 !py-1 text-xs"
-              placeholder="例如：语气更冷一点"
+              placeholder={tr('例如：语气更冷一点')}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
             />
@@ -169,7 +170,7 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
               checked={allowDetails}
               onChange={(e) => setAllowDetails(e.target.checked)}
             />
-            允许补充细节
+            {tr('允许补充细节')}
             <HelpTip content={HELP.portrait_allow_details} />
           </label>
           <Button
@@ -178,9 +179,11 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
               busy || withContent.length === 0 || (preset === 'custom' && !instruction.trim())
             }
             onClick={() => polish.mutate(withContent)}
-            tip={withContent.length ? HELP.portrait_polish : '分段都还是空的，先写一点或让 AI 描述'}
+            tip={
+              withContent.length ? HELP.portrait_polish : tr('分段都还是空的，先写一点或让 AI 描述')
+            }
           >
-            {polish.isPending ? '润色中…' : '✨ 润色全部分段'}
+            {polish.isPending ? tr('润色中…') : tr('✨ 润色全部分段')}
           </Button>
         </div>
         {(notice || error) && (
@@ -197,7 +200,7 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
 
       {p.legacy_content.trim() && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 p-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-          下方"其他内容"里还有没分段的文字（写作时作为「其他」一起发给 AI）。
+          {tr('下方"其他内容"里还有没分段的文字（写作时作为「其他」一起发给 AI）。')}
           <Button
             size="sm"
             className="ml-auto"
@@ -205,14 +208,14 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
             onClick={() => split.mutate()}
             tip={HELP.portrait_split}
           >
-            {split.isPending ? '拆分中…' : '✨ AI 拆分到分段'}
+            {split.isPending ? tr('拆分中…') : tr('✨ AI 拆分到分段')}
           </Button>
         </div>
       )}
 
       <div className="space-y-3">
         <div className="flex items-center gap-1 text-sm font-medium">
-          人物档案
+          {tr('人物档案')}
           <HelpTip content={HELP.portrait_sections} />
         </div>
         {visible.map((s) => (
@@ -234,7 +237,7 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
         {hidden.length > 0 && (
           <div className="text-xs text-stone-500">
             <button className="underline" onClick={() => setShowHidden(!showHidden)}>
-              已隐藏 {hidden.length} 个分段
+              {tr('已隐藏')} {hidden.length} {tr('个分段')}
             </button>
             {showHidden && (
               <ul className="mt-1 flex flex-wrap gap-2">
@@ -247,7 +250,9 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
                         setP(await put<PortraitDTO>(`${base}/sections/${s.key}`, { hidden: false }))
                       }
                     >
-                      ↺ 恢复「{s.label}」
+                      {tr('↺ 恢复「')}
+                      {trData(s.label)}
+                      {tr('」')}
                     </Button>
                   </li>
                 ))}
@@ -262,9 +267,10 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
 
 function resultNotice(r: PortraitTaskResultDTO, verb: string): string {
   const parts: string[] = [];
-  if (r.filled.length) parts.push(`已填入 ${r.filled.length} 段`);
-  if (r.pending.length) parts.push(`${r.pending.length} 段的${verb}结果等你确认（见下方对比）`);
-  return `${parts.join('，')}。（${r.model}）`;
+  if (r.filled.length) parts.push(tr('已填入 {0} 段', r.filled.length));
+  if (r.pending.length)
+    parts.push(tr('{0} 段的{1}结果等你确认（见下方对比）', r.pending.length, verb));
+  return tr('{0}。（{1}）', parts.join(tr('，')), r.model);
 }
 
 function AddSection({ onAdd }: { onAdd: (label: string) => void }) {
@@ -281,12 +287,12 @@ function AddSection({ onAdd }: { onAdd: (label: string) => void }) {
     >
       <Input
         className="!w-56 !py-1 text-xs"
-        placeholder="给这个人物加一个分段，例如：口头禅"
+        placeholder={tr('给这个人物加一个分段，例如：口头禅')}
         value={label}
         onChange={(e) => setLabel(e.target.value)}
       />
       <Button size="sm" type="submit" disabled={!label.trim()}>
-        + 分段
+        {tr('+ 分段')}
       </Button>
     </form>
   );
@@ -335,14 +341,14 @@ function SectionCard({
     <div
       className="rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-950"
       role="group"
-      aria-label={`分段 ${s.label}`}
+      aria-label={tr('分段 {0}', s.label)}
     >
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
         {s.custom ? (
           <input
             className="w-32 rounded border border-transparent bg-transparent px-1 text-sm font-medium hover:border-stone-300 focus:border-stone-400 focus:outline-none"
             defaultValue={s.label}
-            aria-label="分段名称"
+            aria-label={tr('分段名称')}
             onBlur={(e) =>
               e.target.value.trim() &&
               e.target.value.trim() !== s.label &&
@@ -350,7 +356,7 @@ function SectionCard({
             }
           />
         ) : (
-          <span className="text-sm font-medium">{s.label}</span>
+          <span className="text-sm font-medium">{trData(s.label)}</span>
         )}
         {s.revision_count > 0 && (
           <Tip content={HELP.portrait_history}>
@@ -358,23 +364,25 @@ function SectionCard({
               className="text-[11px] text-stone-500 hover:underline"
               onClick={() => setHistory(!history)}
             >
-              历史 {s.revision_count}
+              {tr('历史')} {s.revision_count}
             </button>
           </Tip>
         )}
-        {dirty && <span className="text-[11px] text-amber-600">未保存（离开输入框自动保存）</span>}
+        {dirty && (
+          <span className="text-[11px] text-amber-600">{tr('未保存（离开输入框自动保存）')}</span>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <Tip content={HELP.portrait_inject}>
             <span>
               <Select
-                aria-label={`${s.label} 写作时注入`}
+                aria-label={tr('{0} 写作时注入', s.label)}
                 className="!w-auto !py-0.5 text-[11px]"
                 value={s.inject}
                 onChange={(e) => save.mutate({ inject: e.target.value })}
               >
                 {Object.entries(INJECT).map(([k, v]) => (
                   <option key={k} value={k}>
-                    {k === 'inherit' ? `${v}（${INJECT[s.effective_inject]}）` : v}
+                    {k === 'inherit' ? tr('{0}（{1}）', v, INJECT[s.effective_inject]) : v}
                   </option>
                 ))}
               </Select>
@@ -386,9 +394,9 @@ function SectionCard({
               variant="ghost"
               disabled={busy}
               onClick={onDescribe}
-              tip="只为这一段按照片写描述"
+              tip={tr('只为这一段按照片写描述')}
             >
-              ✨ 描述
+              {tr('✨ 描述')}
             </Button>
           )}
           {s.content.trim() && (
@@ -406,18 +414,18 @@ function SectionCard({
             size="sm"
             variant="ghost"
             onClick={async () => onChange(await del<PortraitDTO>(url))}
-            tip={s.custom ? '删除这个分段（只在这个人物里）' : HELP.portrait_hide}
+            tip={s.custom ? tr('删除这个分段（只在这个人物里）') : HELP.portrait_hide}
           >
-            {s.custom ? '✕' : '隐藏'}
+            {s.custom ? '✕' : tr('隐藏')}
           </Button>
         </div>
       </div>
       <Textarea
         rows={Math.min(8, Math.max(2, Math.ceil(text.length / 40)))}
         value={text}
-        placeholder={s.hint || '在这里写……'}
+        placeholder={trData(s.hint) || tr('在这里写……')}
         className="font-serif leading-relaxed"
-        aria-label={`${s.label} 内容`}
+        aria-label={tr('{0} 内容', s.label)}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => dirty && save.mutate({ content: text })}
       />
@@ -425,12 +433,12 @@ function SectionCard({
         <div className="mt-2 rounded-md border border-sky-200 bg-sky-50 p-2 dark:border-sky-900 dark:bg-sky-950/30">
           <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-sky-800 dark:text-sky-300">
             <span>
-              {SOURCE[s.pending.source as SectionRevisionDTO['source']] ?? 'AI'} 的建议
-              {s.pending.model && `（${s.pending.model}）`}
+              {SOURCE[s.pending.source as SectionRevisionDTO['source']] ?? 'AI'} {tr('的建议')}
+              {s.pending.model && tr('（{0}）', s.pending.model)}
             </span>
             {!editingDiff && (
               <button className="ml-auto underline" onClick={() => setPlain(!plain)}>
-                {plain ? '看改动对比' : '只看新版本'}
+                {plain ? tr('看改动对比') : tr('只看新版本')}
               </button>
             )}
           </div>
@@ -440,7 +448,7 @@ function SectionCard({
             </p>
           )}
           {!editingDiff && !plain && (
-            <p className="mb-1 text-[11px] text-stone-500">删除线是原文，绿色是新内容</p>
+            <p className="mb-1 text-[11px] text-stone-500">{tr('删除线是原文，绿色是新内容')}</p>
           )}
           {editingDiff ? (
             <Textarea
@@ -448,7 +456,7 @@ function SectionCard({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               className="font-serif leading-relaxed"
-              aria-label={`${s.label} 建议（可修改）`}
+              aria-label={tr('{0} 建议（可修改）', s.label)}
             />
           ) : plain ? (
             <p className="font-serif text-sm leading-relaxed whitespace-pre-wrap">
@@ -466,15 +474,15 @@ function SectionCard({
                 act.mutate({ path: 'accept', body: editingDiff ? { content: draft } : {} })
               }
             >
-              {editingDiff ? '用改过的版本' : '接受'}
+              {editingDiff ? tr('用改过的版本') : tr('接受')}
             </Button>
             {!editingDiff && (
               <Button size="sm" onClick={() => setEditingDiff(true)}>
-                改一改再接受
+                {tr('改一改再接受')}
               </Button>
             )}
             <Button size="sm" variant="ghost" onClick={() => act.mutate({ path: 'reject' })}>
-              不要
+              {tr('不要')}
             </Button>
           </div>
         </div>
@@ -508,7 +516,7 @@ function Revisions({ url, onRestore }: { url: string; onRestore: (p: PortraitDTO
           </span>
           <span className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap">{r.content}</span>
           {r.current ? (
-            <span className="shrink-0 text-emerald-600">当前</span>
+            <span className="shrink-0 text-emerald-600">{tr('当前')}</span>
           ) : (
             <Button
               size="sm"
@@ -518,7 +526,7 @@ function Revisions({ url, onRestore }: { url: string; onRestore: (p: PortraitDTO
                 onRestore(await post<PortraitDTO>(`${url}/restore`, { revision_id: r.id }))
               }
             >
-              回到这一版
+              {tr('回到这一版')}
             </Button>
           )}
         </li>
@@ -589,7 +597,7 @@ function Photos({
   return (
     <div>
       <div className="mb-1.5 flex items-center gap-1 text-sm font-medium">
-        参考照片
+        {tr('参考照片')}
         <HelpTip content={HELP.portrait_upload} />
         <Button
           size="sm"
@@ -598,7 +606,7 @@ function Photos({
           onClick={() => exportCard(projectId, entry)}
           tip={HELP.portrait_card}
         >
-          ⇩ 导出角色卡 PNG
+          {tr('⇩ 导出角色卡 PNG')}
         </Button>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -610,11 +618,14 @@ function Photos({
               open === img.id ? 'border-stone-800 dark:border-stone-200' : 'border-transparent',
             )}
             onClick={() => setOpen(open === img.id ? null : img.id)}
-            aria-label={`照片：${img.label === 'custom' ? img.custom_label || '自定义' : IMAGE_LABELS[img.label]}`}
+            aria-label={tr(
+              '照片：{0}',
+              img.label === 'custom' ? img.custom_label || tr('自定义') : IMAGE_LABELS[img.label],
+            )}
           >
             <img src={`${img.url}`} alt="" className="h-full w-full object-cover" />
             <span className="absolute inset-x-0 bottom-0 bg-black/55 text-center text-[10px] text-white">
-              {img.label === 'custom' ? img.custom_label || '自定义' : IMAGE_LABELS[img.label]}
+              {img.label === 'custom' ? img.custom_label || tr('自定义') : IMAGE_LABELS[img.label]}
             </span>
           </button>
         ))}
@@ -624,8 +635,8 @@ function Photos({
             onClick={() => fileRef.current?.click()}
             disabled={upload.isPending}
           >
-            <span className="text-lg">＋</span>
-            {upload.isPending ? '上传中…' : '上传照片'}
+            <span className="text-lg">{tr('＋')}</span>
+            {upload.isPending ? tr('上传中…') : tr('上传照片')}
           </button>
         </Tip>
         <input
@@ -634,7 +645,7 @@ function Photos({
           accept="image/png,image/jpeg,image/webp,image/gif"
           multiple
           hidden
-          aria-label="选择参考照片"
+          aria-label={tr('选择参考照片')}
           onChange={(e) => {
             const files = [...(e.target.files ?? [])];
             e.target.value = '';
@@ -645,17 +656,18 @@ function Photos({
       {upload.error && <p className="mt-1 text-xs text-red-600">{errText(upload.error)}</p>}
       {portrait.images.length === 0 && (
         <p className="mt-1 text-xs text-stone-500">
-          有现实中的参考对象？上传几张照片（头像、全身、手部……），再点"AI 按照片描述"，AI
-          会按分段写出外貌等描述。
+          {tr(
+            '有现实中的参考对象？上传几张照片（头像、全身、手部……），再点"AI 按照片描述"，AI 会按分段写出外貌等描述。',
+          )}
         </p>
       )}
       {current && (
         <div
           className="mt-2 grid gap-2 rounded-lg border border-stone-200 p-3 text-xs sm:grid-cols-2 dark:border-stone-800"
-          aria-label="照片设置"
+          aria-label={tr('照片设置')}
         >
           <label className="flex items-center gap-2">
-            <span className="w-14 shrink-0">用途</span>
+            <span className="w-14 shrink-0">{tr('用途')}</span>
             <HelpTip content={HELP.portrait_label} />
             <Select
               className="!py-1 text-xs"
@@ -673,7 +685,7 @@ function Photos({
           </label>
           {current.label === 'custom' && (
             <label className="flex items-center gap-2">
-              <span className="w-14 shrink-0">名称</span>
+              <span className="w-14 shrink-0">{tr('名称')}</span>
               <Input
                 className="!py-1 text-xs"
                 defaultValue={current.custom_label}
@@ -682,12 +694,12 @@ function Photos({
             </label>
           )}
           <label className="flex items-center gap-2 sm:col-span-2">
-            <span className="w-14 shrink-0">说明</span>
+            <span className="w-14 shrink-0">{tr('说明')}</span>
             <HelpTip content={HELP.portrait_note} />
             <Input
               key={current.id}
               className="!py-1 text-xs"
-              placeholder="可选，例如：只参考手的形状"
+              placeholder={tr('可选，例如：只参考手的形状')}
               defaultValue={current.note}
               onBlur={(e) =>
                 e.target.value !== current.note && update(current, { note: e.target.value })
@@ -696,7 +708,7 @@ function Photos({
           </label>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-2">
             <span className="flex w-14 shrink-0 items-center gap-1">
-              描述 <HelpTip content={HELP.portrait_targets} />
+              {tr('描述')} <HelpTip content={HELP.portrait_targets} />
             </span>
             {sections.map((s) => (
               <label key={s.key} className="flex items-center gap-1">
@@ -711,7 +723,7 @@ function Photos({
                     })
                   }
                 />
-                {s.label}
+                {trData(s.label)}
               </label>
             ))}
           </div>
@@ -725,7 +737,7 @@ function Photos({
                 await refresh();
               }}
             >
-              删除这张照片
+              {tr('删除这张照片')}
             </Button>
           </div>
         </div>
@@ -766,7 +778,7 @@ async function exportCard(projectId: string, entry: BibleEntryDTO) {
     ctx.fillText(entry.name, 200, 310);
   }
   const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('无法生成 PNG'))), 'image/png'),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr('无法生成 PNG')))), 'image/png'),
   );
   const png = embedCharacterCard(new Uint8Array(await blob.arrayBuffer()), card);
   const a = document.createElement('a');

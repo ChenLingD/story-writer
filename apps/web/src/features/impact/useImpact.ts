@@ -4,6 +4,7 @@ import { del, get, post, put } from '../../api.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 /** 放在章节键下面：章节列表刷新时一起刷新 */
 export const impactKey = (pid: string) => [...qk.chapters(pid), 'impact'] as const;
 
@@ -44,10 +45,14 @@ export function useImpactActions(projectId: string) {
     (r) =>
       useUI.getState().setNotice({
         text: !r.changes.length
-          ? '检查完了：这次修改没有改变故事事实（只是措辞、节奏上的调整），不影响后文。'
+          ? tr('检查完了：这次修改没有改变故事事实（只是措辞、节奏上的调整），不影响后文。')
           : r.conflicts.length
-            ? `检查完了：这次修改改变了 ${r.changes.length} 处事实，后文有 ${r.conflicts.length} 处可能对不上。`
-            : `检查完了：这次修改改变了 ${r.changes.length} 处事实，后文没发现对不上的地方。`,
+            ? tr(
+                '检查完了：这次修改改变了 {0} 处事实，后文有 {1} 处可能对不上。',
+                r.changes.length,
+                r.conflicts.length,
+              )
+            : tr('检查完了：这次修改改变了 {0} 处事实，后文没发现对不上的地方。', r.changes.length),
         actions: r.conflicts.length ? ['timeline'] : [],
       }),
   );

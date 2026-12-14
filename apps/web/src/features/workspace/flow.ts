@@ -3,6 +3,7 @@ import { HELP } from '../../help.ts';
 import { useAgenda, useBeats, useChapters, useOutline, useProject } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 export type FlowStep = 1 | 2 | 3;
 
 /** 下一步建议：要么发起一次 AI 任务（mode），要么是一个界面动作（kind） */
@@ -56,9 +57,9 @@ export function useStoryFlow(projectId: string): StoryFlow {
         next: {
           kind: 'turn',
           mode: 'outline',
-          label: '整理成大纲',
+          label: tr('整理成大纲'),
           tip: brainstorm.ready
-            ? `构思必备项都定下来了，可以整理成大纲了。\n${HELP.act_outline}`
+            ? tr('构思必备项都定下来了，可以整理成大纲了。\n{0}', HELP.act_outline)
             : HELP.act_outline,
           emphasis: brainstorm.ready,
         },
@@ -71,8 +72,8 @@ export function useStoryFlow(projectId: string): StoryFlow {
       writeBlocked,
       brainstorm,
       next: o!.chapters.length
-        ? { kind: 'create_chapters', label: '按大纲创建章节', tip: HELP.act_create_chapters }
-        : { kind: 'turn', mode: 'outline', label: '更新大纲', tip: HELP.act_outline },
+        ? { kind: 'create_chapters', label: tr('按大纲创建章节'), tip: HELP.act_create_chapters }
+        : { kind: 'turn', mode: 'outline', label: tr('更新大纲'), tip: HELP.act_outline },
     };
   }
 
@@ -87,8 +88,13 @@ export function useStoryFlow(projectId: string): StoryFlow {
         ? {
             kind: 'goto_chapter',
             chapterId: after.id,
-            label: `开始第${no + 1}章`,
-            tip: `第${no}章已定稿。切换到第${no + 1}章《${after.title || '未命名'}》。`,
+            label: tr('开始第{0}章', no + 1),
+            tip: tr(
+              '第{0}章已定稿。切换到第{1}章《{2}》。',
+              no,
+              no + 1,
+              after.title || tr('未命名'),
+            ),
           }
         : null,
     };
@@ -107,8 +113,14 @@ export function useStoryFlow(projectId: string): StoryFlow {
       next: {
         kind: 'turn',
         mode: 'write',
-        label: `写第${k}个节拍`,
-        tip: `第${k}/${plan.beats.length}个节拍：${plan.beats[k - 1]!.text}\n${HELP.act_write_beat}`,
+        label: tr('写第{0}个节拍', k),
+        tip: tr(
+          '第{0}/{1}个节拍：{2}\n{3}',
+          k,
+          plan.beats.length,
+          plan.beats[k - 1]!.text,
+          HELP.act_write_beat,
+        ),
       },
     };
   }
@@ -116,12 +128,15 @@ export function useStoryFlow(projectId: string): StoryFlow {
   if (pace === 'cowrite' && chapter.word_count > 0) {
     return {
       ...base,
-      next: { kind: 'turn', mode: 'write', label: 'AI 接一段', tip: HELP.act_cowrite },
+      next: { kind: 'turn', mode: 'write', label: tr('AI 接一段'), tip: HELP.act_cowrite },
     };
   }
 
   if (chapter.word_count > 0) {
-    return { ...base, next: { kind: 'finalize', label: `第${no}章定稿`, tip: HELP.act_finalize } };
+    return {
+      ...base,
+      next: { kind: 'finalize', label: tr('第{0}章定稿', no), tip: HELP.act_finalize },
+    };
   }
 
   if (pace === 'cowrite') return { ...base, next: null };
@@ -132,19 +147,19 @@ export function useStoryFlow(projectId: string): StoryFlow {
         ...base,
         next: {
           kind: 'open_beats',
-          label: `确认第${no}章节拍`,
-          tip: '节拍已经有了，在右侧正文上方检查、修改后点"确认节拍"。',
+          label: tr('确认第{0}章节拍', no),
+          tip: tr('节拍已经有了，在右侧正文上方检查、修改后点"确认节拍"。'),
         },
       };
     }
     return {
       ...base,
-      next: { kind: 'turn', mode: 'beats', label: `规划第${no}章节拍`, tip: HELP.act_beats },
+      next: { kind: 'turn', mode: 'beats', label: tr('规划第{0}章节拍', no), tip: HELP.act_beats },
     };
   }
 
   return {
     ...base,
-    next: { kind: 'turn', mode: 'write', label: `写第${no}章`, tip: HELP.act_write },
+    next: { kind: 'turn', mode: 'write', label: tr('写第{0}章', no), tip: HELP.act_write },
   };
 }

@@ -9,12 +9,13 @@ import { qk, useAgenda } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { ProposalList } from '../chat/ProposalCards.tsx';
 
+import { tr, trData } from '../../i18n';
 const EVENT_LABEL: Record<AgendaEventDTO['action'], string> = {
-  created: '登记',
-  decided: '定下',
-  dropped: '搁置',
-  reopened: '重新打开',
-  edited: '修改',
+  created: tr('登记'),
+  decided: tr('定下'),
+  dropped: tr('搁置'),
+  reopened: tr('重新打开'),
+  edited: tr('修改'),
 };
 
 const fmtTime = (iso: string) =>
@@ -34,7 +35,7 @@ export function AgendaTab({ projectId }: { projectId: string }) {
   const [showDone, setShowDone] = useState(false);
   const [adding, setAdding] = useState(false);
 
-  if (!data) return <p className="p-6 text-sm text-stone-500">加载中…</p>;
+  if (!data) return <p className="p-6 text-sm text-stone-500">{tr('加载中…')}</p>;
   const { items, readiness, pending_proposals } = data;
   const required = items.filter((i) => i.required);
   const open = items.filter((i) => !i.required && i.status === 'open');
@@ -48,7 +49,7 @@ export function AgendaTab({ projectId }: { projectId: string }) {
       <div className="flex items-start gap-3">
         <p className="flex-1 text-stone-500">{HELP.agenda_intro}</p>
         <Button size="sm" onClick={() => setAdding(true)} tip={HELP.agenda_add}>
-          + 添加问题
+          {tr('+ 添加问题')}
         </Button>
       </div>
       {adding && <AddForm projectId={projectId} onDone={() => setAdding(false)} />}
@@ -56,7 +57,9 @@ export function AgendaTab({ projectId }: { projectId: string }) {
       {pending_proposals.length > 0 && (
         <section className="space-y-2">
           <h3 className="font-medium">
-            等你确认（{pending_proposals.length}）
+            {tr('等你确认（')}
+            {pending_proposals.length}
+            {tr('）')}
             <HelpTip content={HELP.agenda_pending} />
           </h3>
           <ProposalList proposals={pending_proposals} projectId={projectId} />
@@ -66,13 +69,13 @@ export function AgendaTab({ projectId }: { projectId: string }) {
       <section className="space-y-2">
         <div className="flex items-center gap-3">
           <h3 className="font-medium">
-            构思必备
+            {tr('构思必备')}
             <HelpTip content={HELP.agenda_required} />
           </h3>
           <div
             className="h-1.5 w-32 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800"
             role="progressbar"
-            aria-label="构思必备进度"
+            aria-label={tr('构思必备进度')}
             aria-valuenow={r.done}
             aria-valuemax={r.total}
           >
@@ -87,7 +90,7 @@ export function AgendaTab({ projectId }: { projectId: string }) {
         </div>
         {r.ready && (
           <p className="rounded-md bg-emerald-50 px-3 py-2 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            ✓ 构思必备项都定下来了，可以在左边点"▶ 整理成大纲"进入下一步。
+            {tr('✓ 构思必备项都定下来了，可以在左边点"▶ 整理成大纲"进入下一步。')}
           </p>
         )}
         <ul className="divide-y divide-stone-200 rounded-lg border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
@@ -98,7 +101,11 @@ export function AgendaTab({ projectId }: { projectId: string }) {
       </section>
 
       <section className="space-y-2">
-        <h3 className="font-medium">待定问题（{open.length}）</h3>
+        <h3 className="font-medium">
+          {tr('待定问题（')}
+          {open.length}
+          {tr('）')}
+        </h3>
         {open.length === 0 ? (
           <p className="text-xs text-stone-500">{HELP.agenda_empty}</p>
         ) : (
@@ -113,7 +120,9 @@ export function AgendaTab({ projectId }: { projectId: string }) {
       {closed.length > 0 && (
         <section className="space-y-2">
           <button className="font-medium" onClick={() => setShowDone(!showDone)}>
-            {showDone ? '▾' : '▸'} 已完成（{closed.length}）
+            {showDone ? '▾' : '▸'} {tr('已完成（')}
+            {closed.length}
+            {tr('）')}
           </button>
           {showDone && (
             <ul className="divide-y divide-stone-200 rounded-lg border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
@@ -175,19 +184,21 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
           <div className="flex flex-wrap items-center gap-x-2">
             <span className="text-xs text-stone-400">Q{item.ref_no}</span>
             <span className={cx('font-medium', item.status === 'dropped' && 'line-through')}>
-              {item.title}
+              {trData(item.title)}
             </span>
             {item.source === 'ai' && (
               <span className="rounded bg-sky-100 px-1 text-[10px] text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-                AI 登记
+                {tr('AI 登记')}
               </span>
             )}
             {item.status === 'dropped' && (
-              <span className="text-xs text-stone-400">{item.required ? '已跳过' : '已搁置'}</span>
+              <span className="text-xs text-stone-400">
+                {item.required ? tr('已跳过') : tr('已搁置')}
+              </span>
             )}
           </div>
           {item.detail && item.status === 'open' && (
-            <p className="text-xs text-stone-500">{item.detail}</p>
+            <p className="text-xs text-stone-500">{trData(item.detail)}</p>
           )}
           {item.status === 'decided' && draft === null && (
             <p className="mt-0.5 whitespace-pre-wrap text-stone-700 dark:text-stone-300">
@@ -204,7 +215,7 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
                 onClick={() => setDraft('')}
                 tip={HELP.agenda_decide}
               >
-                定下来
+                {tr('定下来')}
               </Button>
               <Button
                 size="sm"
@@ -213,7 +224,7 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
                 onClick={() => update.mutate({ status: 'dropped' })}
                 tip={item.required ? HELP.agenda_skip : HELP.agenda_shelve}
               >
-                {item.required ? '跳过' : '搁置'}
+                {item.required ? tr('跳过') : tr('搁置')}
               </Button>
               {item.source !== 'default' && (
                 <Button
@@ -221,8 +232,8 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
                   variant="ghost"
                   disabled={busy}
                   onClick={() => remove.mutate()}
-                  tip="删除这个问题（不留历史）。只是暂时不想讨论的话，用“搁置”。"
-                  aria-label="删除"
+                  tip={tr('删除这个问题（不留历史）。只是暂时不想讨论的话，用“搁置”。')}
+                  aria-label={tr('删除')}
                 >
                   ✕
                 </Button>
@@ -235,9 +246,9 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
               variant="ghost"
               disabled={busy}
               onClick={() => setDraft(item.resolution)}
-              tip="修改结论，修改会记入历史。"
+              tip={tr('修改结论，修改会记入历史。')}
             >
-              修改
+              {tr('修改')}
             </Button>
           )}
           {item.status !== 'open' && draft === null && (
@@ -248,16 +259,16 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
               onClick={() => update.mutate({ status: 'open' })}
               tip={HELP.agenda_reopen}
             >
-              重新打开
+              {tr('重新打开')}
             </Button>
           )}
           <Button
             size="sm"
             variant="ghost"
             onClick={() => setShowHistory(!showHistory)}
-            tip="这一项的登记、决定、修改记录。"
+            tip={tr('这一项的登记、决定、修改记录。')}
           >
-            历史
+            {tr('历史')}
           </Button>
         </div>
       </div>
@@ -268,8 +279,8 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
             rows={2}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="结论是什么？一两句话就行，之后每次都会发给 AI。"
-            aria-label={`Q${item.ref_no} 的结论`}
+            placeholder={tr('结论是什么？一两句话就行，之后每次都会发给 AI。')}
+            aria-label={tr('Q{0} 的结论', item.ref_no)}
             autoFocus
           />
           <div className="flex gap-1">
@@ -284,10 +295,10 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
                 )
               }
             >
-              保存结论
+              {tr('保存结论')}
             </Button>
             <Button size="sm" onClick={() => setDraft(null)}>
-              取消
+              {tr('取消')}
             </Button>
           </div>
         </div>
@@ -308,8 +319,13 @@ function History({ projectId, id }: { projectId: string; id: string }) {
       {data.map((e) => (
         <li key={e.id}>
           <span className="text-stone-400">{fmtTime(e.created_at)}</span> {EVENT_LABEL[e.action]}
-          {e.message_id && '（来自对话）'}
-          {e.note && <span className="text-stone-600 dark:text-stone-400">：{e.note}</span>}
+          {e.message_id && tr('（来自对话）')}
+          {e.note && (
+            <span className="text-stone-600 dark:text-stone-400">
+              {tr('：')}
+              {e.note}
+            </span>
+          )}
         </li>
       ))}
     </ol>
@@ -332,15 +348,15 @@ function AddForm({ projectId, onDone }: { projectId: string; onDone: () => void 
       <Input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="还没定的问题，例如：反派的动机是什么？"
-        aria-label="问题"
+        placeholder={tr('还没定的问题，例如：反派的动机是什么？')}
+        aria-label={tr('问题')}
         autoFocus
       />
       <Input
         value={detail}
         onChange={(e) => setDetail(e.target.value)}
-        placeholder="补充说明（可选）"
-        aria-label="补充说明"
+        placeholder={tr('补充说明（可选）')}
+        aria-label={tr('补充说明')}
       />
       <div className="flex gap-1">
         <Button
@@ -349,10 +365,10 @@ function AddForm({ projectId, onDone }: { projectId: string; onDone: () => void 
           disabled={!title.trim() || create.isPending}
           onClick={() => create.mutate()}
         >
-          添加
+          {tr('添加')}
         </Button>
         <Button size="sm" onClick={onDone}>
-          取消
+          {tr('取消')}
         </Button>
       </div>
     </div>

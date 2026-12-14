@@ -9,6 +9,7 @@ import { STATUS } from '../../labels.ts';
 import { qk, useChapters } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { tr } from '../../i18n';
 export function ChapterList({ projectId }: { projectId: string }) {
   const { data: chapters = [] } = useChapters(projectId);
   const chapterId = useUI((s) => s.chapterId);
@@ -48,11 +49,11 @@ export function ChapterList({ projectId }: { projectId: string }) {
   return (
     <aside className="flex min-h-0 flex-col border-r border-stone-200 text-sm dark:border-stone-800">
       <div className="px-3 pt-3 pb-1 text-xs font-medium tracking-wide text-stone-500">
-        章节目录
+        {tr('章节目录')}
       </div>
       {chapters.length === 0 && (
         <p className="px-3 py-2 text-xs leading-relaxed text-stone-400">
-          还没有章节。整理出大纲后，可以按大纲一键创建。
+          {tr('还没有章节。整理出大纲后，可以按大纲一键创建。')}
         </p>
       )}
       <ol className="min-h-0 flex-1 overflow-y-auto px-2 py-1">
@@ -90,14 +91,14 @@ export function ChapterList({ projectId }: { projectId: string }) {
                 />
               ) : (
                 <span className="min-w-0 flex-1 truncate">
-                  {c.title || <span className="text-stone-400">未命名</span>}
+                  {c.title || <span className="text-stone-400">{tr('未命名')}</span>}
                 </span>
               )}
               {c.impact_state && (
                 <Tip
                   content={
                     c.impact_state === 'checking'
-                      ? '正在检查这次修改对后文的影响'
+                      ? tr('正在检查这次修改对后文的影响')
                       : HELP.chapter_unchecked
                   }
                 >
@@ -106,14 +107,16 @@ export function ChapterList({ projectId }: { projectId: string }) {
                       'text-xs text-amber-600',
                       c.impact_state === 'checking' && 'animate-pulse',
                     )}
-                    aria-label="有修改未检查"
+                    aria-label={tr('有修改未检查')}
                   >
                     ◷
                   </span>
                 </Tip>
               )}
               {!!c.conflicts && (
-                <Tip content={`这一章有 ${c.conflicts} 处和前文的修改对不上，在"时间线"里处理`}>
+                <Tip
+                  content={tr('这一章有 {0} 处和前文的修改对不上，在"时间线"里处理', c.conflicts)}
+                >
                   <button
                     className="text-xs text-red-600"
                     onClick={(e) => {
@@ -128,11 +131,11 @@ export function ChapterList({ projectId }: { projectId: string }) {
               )}
               {c.summary_state === 'stale' && (
                 <Tip content={HELP.summaryStale}>
-                  <span className="text-[10px] text-amber-600">摘要过期</span>
+                  <span className="text-[10px] text-amber-600">{tr('摘要过期')}</span>
                 </Tip>
               )}
               {streaming?.chapterId === c.id && streaming.mode === 'write' ? (
-                <span className="animate-pulse text-xs text-amber-600">写作中</span>
+                <span className="animate-pulse text-xs text-amber-600">{tr('写作中')}</span>
               ) : (
                 <Tip content={STATUS[c.status].label}>
                   <span className="text-xs text-stone-400">{STATUS[c.status].icon}</span>
@@ -140,10 +143,10 @@ export function ChapterList({ projectId }: { projectId: string }) {
               )}
               <button
                 className="hidden text-xs text-stone-400 group-hover:inline hover:text-red-600"
-                title="删除章节"
+                title={tr('删除章节')}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (confirm(`删除第 ${i + 1} 章《${c.title || '未命名'}》？`))
+                  if (confirm(tr('删除第 {0} 章《{1}》？', i + 1, c.title || tr('未命名'))))
                     remove.mutate(c.id);
                 }}
               >
@@ -159,7 +162,7 @@ export function ChapterList({ projectId }: { projectId: string }) {
           onClick={() => create.mutate()}
           tip={HELP.newChapter}
         >
-          + 新章节
+          {tr('+ 新章节')}
         </Button>
         <p className="px-1 text-[11px] text-stone-400">{HELP.chapterRename}</p>
       </div>

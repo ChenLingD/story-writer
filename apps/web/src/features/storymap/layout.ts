@@ -1,5 +1,6 @@
 import type { ChapterDTO, StoryEdgeDTO, StoryNodeDTO } from '@sw/shared';
 
+import { tr } from '../../i18n';
 export type LaneMode = 'none' | 'plotline' | 'character';
 export type MapViewKind = 'narrative' | 'story_time';
 
@@ -14,10 +15,10 @@ export const LANE_GAP = 36;
 export const LANE_LABEL_X = -170;
 
 export const EDGE_KIND_LABEL: Record<StoryEdgeDTO['kind'], string> = {
-  sequence: '先后',
-  cause: '因果',
-  foreshadow: '伏笔 → 回收',
-  conflict: '冲突',
+  sequence: tr('先后'),
+  cause: tr('因果'),
+  foreshadow: tr('伏笔 → 回收'),
+  conflict: tr('冲突'),
 };
 
 /** 线上显示的说明最多这么多字，完整内容点线在详情里看 */
@@ -27,8 +28,8 @@ const clip = (t: string) => (t.length > LABEL_MAX ? `${t.slice(0, LABEL_MAX - 1)
 /** 连线上显示的文字（排版和显示共用，保证间距按实际文字留） */
 export function edgeLabel(e: StoryEdgeDTO): string | undefined {
   if (e.status === 'proposed')
-    return clip(`建议：${EDGE_KIND_LABEL[e.kind]}${e.label ? ` · ${e.label}` : ''}`);
-  if (e.status === 'remove') return '建议删除';
+    return clip(tr('建议：{0}{1}', EDGE_KIND_LABEL[e.kind], e.label ? ` · ${e.label}` : ''));
+  if (e.status === 'remove') return tr('建议删除');
   if (e.label) return clip(e.label);
   return e.kind === 'sequence' ? undefined : EDGE_KIND_LABEL[e.kind];
 }
@@ -192,7 +193,7 @@ export function autoLayout(
       ? [
           ...chapters.map((c, i) => ({
             chapterId: c.id as string | null,
-            label: `第${i + 1}章 ${c.title}`,
+            label: tr('第{0}章 {1}', i + 1, c.title),
             x: chapterX[i]!,
             width: chapterW[i]!,
           })),
@@ -200,7 +201,7 @@ export function autoLayout(
             ? [
                 {
                   chapterId: null,
-                  label: '未定章节',
+                  label: tr('未定章节'),
                   x: chapterX[chapters.length]!,
                   width: chapterW[chapters.length]!,
                 },

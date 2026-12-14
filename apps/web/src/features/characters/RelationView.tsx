@@ -20,6 +20,7 @@ import { HELP } from '../../help.ts';
 import { Avatar } from './CategoryView.tsx';
 import { REL, REL_TYPES, colorOf, tagOf, useChapterInfo } from './shared.ts';
 
+import { tr } from '../../i18n';
 type CharData = { c: CharacterSummaryDTO; color: string; dim: boolean; selected: boolean };
 type CharNode = Node<CharData, 'char'>;
 
@@ -208,7 +209,7 @@ function Inner({
             sourceHandle: `s-${s}`,
             targetHandle: `t-${e}`,
             type: 'straight',
-            label: `${r.label || t.label}${r.status === 'proposed' ? '（建议）' : ''}`,
+            label: `${r.label || t.label}${r.status === 'proposed' ? tr('（建议）') : ''}`,
             labelStyle: { fontSize: 11, fill: t.color },
             labelBgStyle: { fill: 'white', fillOpacity: 0.85 },
             style: {
@@ -228,33 +229,34 @@ function Inner({
         {total > 0 && (
           <Tip content={HELP.ch_rel_chapter}>
             <label className="flex items-center gap-2">
-              看到
+              {tr('看到')}
               <input
                 type="range"
                 min={0}
                 max={total}
                 value={upto}
                 onChange={(e) => setAt(Number(e.target.value))}
-                aria-label="章节"
+                aria-label={tr('章节')}
                 className="!w-40"
               />
-              <span className="w-16">{upto === 0 ? '故事开始前' : `第${upto}章`}</span>
+              <span className="w-16">{upto === 0 ? tr('故事开始前') : tr('第{0}章', upto)}</span>
             </label>
           </Tip>
         )}
         {ov.dimensions.length > 0 && (
           <Tip content={HELP.ch_rel_color}>
             <label className="flex items-center gap-1">
-              上色
+              {tr('上色')}
               <Select
                 className="!w-auto py-0.5 text-xs"
                 value={dim?.id ?? ''}
                 onChange={(e) => setColorDim(e.target.value)}
-                aria-label="上色维度"
+                aria-label={tr('上色维度')}
               >
                 {ov.dimensions.map((d) => (
                   <option key={d.id} value={d.id}>
-                    按{d.name}
+                    {tr('按')}
+                    {d.name}
                   </option>
                 ))}
               </Select>
@@ -263,7 +265,7 @@ function Inner({
         )}
         <Tip content={HELP.ch_rel_focus}>
           <span className="flex items-center gap-1">
-            聚焦
+            {tr('聚焦')}
             {([0, 1, 2] as const).map((d) => (
               <button
                 key={d}
@@ -276,7 +278,7 @@ function Inner({
                     : 'border-stone-300 dark:border-stone-700',
                 )}
               >
-                {d === 0 ? '全部' : `${d} 层`}
+                {d === 0 ? tr('全部') : tr('{0} 层', d)}
               </button>
             ))}
           </span>
@@ -288,7 +290,7 @@ function Inner({
               {t.label}
             </span>
           ))}
-          {rels.some((r) => r.status === 'proposed') && <span>虚线 = AI 建议</span>}
+          {rels.some((r) => r.status === 'proposed') && <span>{tr('虚线 = AI 建议')}</span>}
         </span>
       </div>
       <div className="relative min-h-0 flex-1" data-testid="relation-graph">
@@ -312,8 +314,8 @@ function Inner({
         {!rels.length && (
           <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm text-stone-500">
             {ov.relations.length
-              ? '这一章为止还没有关系。拖动上方的章节滑块看看。'
-              : '还没有人物关系。定稿章节后 AI 会建议关系，也可以在右侧人物详情里手动添加。'}
+              ? tr('这一章为止还没有关系。拖动上方的章节滑块看看。')
+              : tr('还没有人物关系。定稿章节后 AI 会建议关系，也可以在右侧人物详情里手动添加。')}
           </p>
         )}
       </div>

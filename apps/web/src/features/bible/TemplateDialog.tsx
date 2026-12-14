@@ -8,9 +8,14 @@ import { HELP } from '../../help.ts';
 import { BIBLE_TYPES } from '../../labels.ts';
 import { qk } from '../../queries.ts';
 
+import { tr } from '../../i18n';
 type Suggestion = TemplateSection & { reason: string };
 
-const INJECT = { always: '总是注入', on_keyword: '提到关键词时', never: '不注入' } as const;
+const INJECT = {
+  always: tr('总是注入'),
+  on_keyword: tr('提到关键词时'),
+  never: tr('不注入'),
+} as const;
 
 /** 分段模板编辑：所有同类型条目共用（FR-18） */
 export function TemplateDialog({
@@ -70,11 +75,11 @@ export function TemplateDialog({
   const taken = new Set(list.map((s) => s.key));
 
   return (
-    <Dialog open={open} onClose={close} title="分段模板" wide>
+    <Dialog open={open} onClose={close} title={tr('分段模板')} wide>
       <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <Select
-            aria-label="条目类型"
+            aria-label={tr('条目类型')}
             className="!w-auto"
             value={type}
             onChange={(e) => {
@@ -90,17 +95,17 @@ export function TemplateDialog({
             ))}
           </Select>
           <span className="text-xs text-stone-500">
-            这类条目共用的分段。单个条目还可以自己加分段或隐藏某段。
+            {tr('这类条目共用的分段。单个条目还可以自己加分段或隐藏某段。')}
           </span>
           <HelpTip content={HELP.portrait_template} />
         </div>
 
         {list.length === 0 && (
           <p className="text-xs text-stone-500">
-            这一类条目还没有分段，写作时用整段内容。需要的话可以在下面添加。
+            {tr('这一类条目还没有分段，写作时用整段内容。需要的话可以在下面添加。')}
           </p>
         )}
-        <ol className="space-y-2" aria-label="模板分段">
+        <ol className="space-y-2" aria-label={tr('模板分段')}>
           {list.map((s, i) => (
             <li
               key={s.key}
@@ -111,7 +116,7 @@ export function TemplateDialog({
                   className="text-xs text-stone-500 disabled:opacity-30"
                   disabled={i === 0}
                   onClick={() => move(i, -1)}
-                  aria-label={`上移 ${s.label}`}
+                  aria-label={tr('上移 {0}', s.label)}
                 >
                   ▲
                 </button>
@@ -119,28 +124,28 @@ export function TemplateDialog({
                   className="text-xs text-stone-500 disabled:opacity-30"
                   disabled={i === list.length - 1}
                   onClick={() => move(i, 1)}
-                  aria-label={`下移 ${s.label}`}
+                  aria-label={tr('下移 {0}', s.label)}
                 >
                   ▼
                 </button>
               </div>
               <Input
-                aria-label="分段名称"
+                aria-label={tr('分段名称')}
                 className="!py-1 text-xs"
                 value={s.label}
                 onChange={(e) => edit(i, { label: e.target.value })}
               />
               <div className="space-y-1">
                 <Input
-                  aria-label={`${s.label} 写什么`}
+                  aria-label={tr('{0} 写什么', s.label)}
                   className="!py-1 text-xs"
-                  placeholder="提示：这一段写什么"
+                  placeholder={tr('提示：这一段写什么')}
                   value={s.hint}
                   onChange={(e) => edit(i, { hint: e.target.value })}
                 />
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <Select
-                    aria-label={`${s.label} 写作时注入`}
+                    aria-label={tr('{0} 写作时注入', s.label)}
                     className="!w-auto !py-0.5 text-xs"
                     value={s.inject}
                     onChange={(e) =>
@@ -156,8 +161,8 @@ export function TemplateDialog({
                   {s.inject === 'on_keyword' && (
                     <Input
                       className="!w-48 !py-0.5 text-xs"
-                      placeholder="关键词，逗号分隔，例如：手，手指"
-                      defaultValue={s.keywords.join('，')}
+                      placeholder={tr('关键词，逗号分隔，例如：手，手指')}
+                      defaultValue={s.keywords.join(tr('，'))}
                       onBlur={(e) =>
                         edit(i, {
                           keywords: e.target.value
@@ -168,14 +173,14 @@ export function TemplateDialog({
                       }
                     />
                   )}
-                  {s.origin === 'world' && <span className="text-sky-600">AI 建议</span>}
+                  {s.origin === 'world' && <span className="text-sky-600">{tr('AI 建议')}</span>}
                 </div>
               </div>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => setDraft(list.filter((_, j) => j !== i))}
-                tip="从模板里删除。已经写的内容会保留，加回同名分段后还能看到。"
+                tip={tr('从模板里删除。已经写的内容会保留，加回同名分段后还能看到。')}
               >
                 ✕
               </Button>
@@ -197,12 +202,12 @@ export function TemplateDialog({
         >
           <Input
             className="!w-56"
-            placeholder="新分段名称，例如：种族"
+            placeholder={tr('新分段名称，例如：种族')}
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
           />
           <Button type="submit" disabled={!newLabel.trim()}>
-            + 添加
+            {tr('+ 添加')}
           </Button>
           <Button
             type="button"
@@ -211,7 +216,7 @@ export function TemplateDialog({
             onClick={() => suggest.mutate()}
             tip={HELP.portrait_suggest}
           >
-            {suggest.isPending ? 'AI 思考中…' : '✨ AI 建议本世界的分段'}
+            {suggest.isPending ? tr('AI 思考中…') : tr('✨ AI 建议本世界的分段')}
           </Button>
         </form>
 
@@ -219,21 +224,26 @@ export function TemplateDialog({
         {suggest.data && (
           <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/30">
             {suggest.data.length === 0 ? (
-              <p className="text-xs text-stone-600">AI 觉得现在的分段已经够用了。</p>
+              <p className="text-xs text-stone-600">{tr('AI 觉得现在的分段已经够用了。')}</p>
             ) : (
-              <ul className="space-y-2" aria-label="AI 建议的分段">
+              <ul className="space-y-2" aria-label={tr('AI 建议的分段')}>
                 {suggest.data.map((s) => (
                   <li key={s.key} className="flex items-start gap-2 text-xs">
                     <div className="min-w-0 flex-1">
                       <span className="font-medium">{s.label}</span>
                       {s.hint && <span className="text-stone-600"> —— {s.hint}</span>}
-                      {s.reason && <div className="text-stone-500">理由：{s.reason}</div>}
+                      {s.reason && (
+                        <div className="text-stone-500">
+                          {tr('理由：')}
+                          {s.reason}
+                        </div>
+                      )}
                     </div>
                     {taken.has(s.key) ? (
-                      <span className="text-emerald-600">已加入</span>
+                      <span className="text-emerald-600">{tr('已加入')}</span>
                     ) : (
                       <Button size="sm" onClick={() => add({ ...s, origin: 'world' })}>
-                        加入
+                        {tr('加入')}
                       </Button>
                     )}
                   </li>
@@ -249,11 +259,11 @@ export function TemplateDialog({
             disabled={!dirty || save.isPending}
             onClick={() => save.mutate()}
           >
-            {save.isPending ? '保存中…' : '保存模板'}
+            {save.isPending ? tr('保存中…') : tr('保存模板')}
           </Button>
           {dirty && (
             <Button variant="ghost" onClick={() => setDraft(null)}>
-              放弃修改
+              {tr('放弃修改')}
             </Button>
           )}
           {save.error && <span className="text-xs text-red-600">{save.error.message}</span>}

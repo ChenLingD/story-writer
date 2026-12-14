@@ -21,7 +21,8 @@
     "typecheck": "tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web",
     "lint": "eslint . && npm run typecheck",
     "format": "prettier --write .",
-    "docs:screens": "playwright test -c playwright.guide.config.ts"
+    "docs:screens": "playwright test -c playwright.guide.config.ts",
+    "i18n:check": "vitest run apps/web/src/i18n.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

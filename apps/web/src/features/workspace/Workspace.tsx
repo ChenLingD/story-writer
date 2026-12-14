@@ -13,6 +13,8 @@ import { IoMenu } from '../io/IoMenu.tsx';
 import { StoryMapPage } from '../storymap/StoryMapPage.tsx';
 import { CharactersPage } from '../characters/CharactersPage.tsx';
 
+import { LangToggle } from '../../components/LangToggle.tsx';
+import { tr } from '../../i18n';
 /** 小于这个宽度时一次只显示一栏（对话 / 作品切换） */
 const NARROW = 1024;
 /** 小于这个宽度时目录默认收起 */
@@ -81,7 +83,7 @@ export function Workspace({ projectId }: { projectId: string }) {
   }
 
   const chatRoute = routes.find((r) => r.task_kind === 'chat');
-  const modelLabel = chatRoute?.model ?? providers[0]?.default_model ?? '未配置模型';
+  const modelLabel = chatRoute?.model ?? providers[0]?.default_model ?? tr('未配置模型');
 
   // 拖动对话 / 作品之间的分隔条
   const splitRef = useRef<HTMLDivElement>(null);
@@ -110,7 +112,7 @@ export function Workspace({ projectId }: { projectId: string }) {
   };
 
   const listButton = (
-    <Tip content={listOpen ? '收起章节目录' : '展开章节目录'}>
+    <Tip content={listOpen ? tr('收起章节目录') : tr('展开章节目录')}>
       <button
         className={cx(
           'rounded px-2 py-1 text-xs hover:bg-stone-200 dark:hover:bg-stone-800',
@@ -119,7 +121,7 @@ export function Workspace({ projectId }: { projectId: string }) {
         onClick={() => toggleList(!listOpen)}
         aria-pressed={listOpen}
       >
-        📑 目录
+        {tr('📑 目录')}
       </button>
     </Tip>
   );
@@ -144,24 +146,28 @@ export function Workspace({ projectId }: { projectId: string }) {
           <button
             className="px-1 text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
             onClick={() => setProject(null)}
-            aria-label="返回项目列表"
+            aria-label={tr('返回项目列表')}
           >
             ☰
           </button>
         </Tip>
-        <span className="min-w-0 truncate font-semibold">《{project?.title ?? '…'}》</span>
+        <span className="min-w-0 truncate font-semibold">
+          {tr('《')}
+          {project?.title ?? '…'}
+          {tr('》')}
+        </span>
         <BranchMenu projectId={projectId} />
         {listButton}
         {narrow && (
           <div
             role="tablist"
-            aria-label="显示"
+            aria-label={tr('显示')}
             className="flex shrink-0 rounded-md border border-stone-300 p-0.5 text-xs dark:border-stone-700"
           >
             {(
               [
-                ['chat', '对话'],
-                ['work', '作品'],
+                ['chat', tr('对话')],
+                ['work', tr('作品')],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -184,7 +190,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             className="shrink-0 rounded px-2 py-1 text-sm hover:bg-stone-200 dark:hover:bg-stone-800"
             onClick={() => setView('map')}
           >
-            🗺 故事图
+            {tr('🗺 故事图')}
           </button>
         </Tip>
         <Tip content={HELP.ch_open}>
@@ -192,7 +198,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             className="shrink-0 rounded px-2 py-1 text-sm hover:bg-stone-200 dark:hover:bg-stone-800"
             onClick={() => setView('characters')}
           >
-            👥 人物
+            {tr('👥 人物')}
           </button>
         </Tip>
         <IoMenu projectId={projectId} />
@@ -202,7 +208,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             className="hidden truncate rounded px-2 py-1 text-xs text-stone-500 hover:bg-stone-200 sm:block dark:hover:bg-stone-800"
             onClick={() => setSettingsOpen(true)}
           >
-            模型: {modelLabel}
+            {tr('模型:')} {modelLabel}
           </button>
         </Tip>
         <Tip content={HELP.settings}>
@@ -210,9 +216,10 @@ export function Workspace({ projectId }: { projectId: string }) {
             className="shrink-0 rounded px-2 py-1 hover:bg-stone-200 dark:hover:bg-stone-800"
             onClick={() => setSettingsOpen(true)}
           >
-            ⚙ 设置
+            {tr('⚙ 设置')}
           </button>
         </Tip>
+        <LangToggle />
       </header>
 
       <main className="relative flex min-h-0 flex-1">
@@ -248,14 +255,14 @@ export function Workspace({ projectId }: { projectId: string }) {
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label="拖动调整对话和作品的宽度"
+              aria-label={tr('拖动调整对话和作品的宽度')}
               onPointerDown={startDrag}
               onDoubleClick={() => {
                 setChatPct(42);
                 localStorage.removeItem('sw.chatPct');
               }}
               className="w-1 shrink-0 cursor-col-resize bg-stone-200 transition-colors hover:bg-sky-400 dark:bg-stone-800"
-              title="拖动调整宽度，双击恢复默认"
+              title={tr('拖动调整宽度，双击恢复默认')}
             />
           )}
           <div

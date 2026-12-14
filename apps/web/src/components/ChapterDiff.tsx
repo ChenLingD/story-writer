@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { diffChars, diffLines } from 'diff';
 
+import { tr } from '../i18n';
 type Part = { kind: 'same' | 'add' | 'del'; text: string };
 type Block =
   { kind: 'same'; text: string } | { kind: 'change'; before: string; after: string; parts: Part[] };
@@ -54,7 +55,7 @@ function Same({ text }: { text: string }) {
     <span className="text-stone-500">
       {text.slice(0, 80)}
       <span className="mx-1 rounded bg-stone-200 px-1 text-[11px] dark:bg-stone-800">
-        …未改动 {text.length - 160} 字…
+        {tr('…未改动')} {text.length - 160} {tr('字…')}
       </span>
       {text.slice(-80)}
     </span>
@@ -63,14 +64,19 @@ function Same({ text }: { text: string }) {
 
 export function ChapterDiff({ before, after }: { before: string; after: string }) {
   const { blocks, added, removed } = useMemo(() => diffChapter(before, after), [before, after]);
-  if (before === after) return <p className="text-sm text-stone-500">两个版本内容相同。</p>;
+  if (before === after) return <p className="text-sm text-stone-500">{tr('两个版本内容相同。')}</p>;
   return (
     <div>
       <p className="mb-2 text-xs text-stone-500">
-        <span className="text-emerald-700 dark:text-emerald-400">+{added} 字</span>
+        <span className="text-emerald-700 dark:text-emerald-400">
+          +{added} {tr('字')}
+        </span>
         {' · '}
-        <span className="text-red-700 dark:text-red-400">−{removed} 字</span>
-        {' · '}删除线是旧版本，绿色是新版本
+        <span className="text-red-700 dark:text-red-400">
+          −{removed} {tr('字')}
+        </span>
+        {' · '}
+        {tr('删除线是旧版本，绿色是新版本')}
       </p>
       <div className="prose-story font-serif text-sm leading-relaxed whitespace-pre-wrap">
         {blocks.map((b, i) =>
