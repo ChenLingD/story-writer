@@ -47,6 +47,7 @@ docs/           需求、架构、数据模型、界面、里程碑
 - [数据模型](docs/data-model.md)
 - [提示词设计](docs/prompts.md)
 - [里程碑与验收清单](docs/milestones.md)
+- [人工核查清单](docs/acceptance.md)（验收结果、发现的问题都记在这里）
 - [架构决策记录](docs/adr/)
 
 ## 许可证
