@@ -848,7 +848,6 @@ export const en: Record<string, string> = {
     "No edits to check and no unresolved conflicts. When you go back and edit an earlier chapter, you'll be prompted here to check its impact on later chapters.",
   '改过，后面还有已写的章节，还没检查对后文的影响。':
     ' was edited and later chapters are already written; impact not checked yet.',
-  '上次检查出错：': 'Last check failed: ',
   不用检查: 'No need to check',
   的修改: ' edit',
   '把{0}恢复到修改前的版本？（修改后的版本仍在历史里）':
@@ -885,12 +884,6 @@ export const en: Record<string, string> = {
   事件: 'Events',
   '故事图里还没有事件。': 'No events on the story map yet.',
   // features/impact/useImpact.ts
-  '检查完了：这次修改没有改变故事事实（只是措辞、节奏上的调整），不影响后文。':
-    "Check complete: this edit doesn't change any story facts (only wording or pacing), so later chapters are unaffected.",
-  '检查完了：这次修改改变了 {0} 处事实，后文有 {1} 处可能对不上。':
-    'Check complete: this edit changes {0} facts; {1} places in later chapters may no longer fit.',
-  '检查完了：这次修改改变了 {0} 处事实，后文没发现对不上的地方。':
-    'Check complete: this edit changes {0} facts; nothing in later chapters conflicts.',
   // features/io/DraftImportDialog.tsx
   自动识别: 'Auto-detect',
   '按"第X章 / 第X回 / 楔子"等标题': 'By headings like "Chapter X" / "第X章" / "Prologue"',
@@ -975,7 +968,6 @@ export const en: Record<string, string> = {
   获取模型列表: 'Fetch model list',
   '温度 temperature（可选）': 'Temperature (optional)',
   '单次最大输出 max_tokens（可选）': 'Max output tokens per call (optional)',
-  '默认 8192': 'Default 8192',
   '测试中…': 'Testing…',
   '✓ 连接成功（{0} ms）{1}': '✓ Connected ({0} ms){1}',
   ' · 支持图片输入': ' · accepts image input',
@@ -1983,4 +1975,21 @@ export const en: Record<string, string> = {
   '{0}：全书约 {1}，每章约 {2}': '{0}: about {1} in total, about {2} per chapter',
   '中文故事数的是汉字：一个汉字算 1，标点和空格不算，数字和夹着的英文单词各算 1。\n英文故事数的是单词（words）。都不是 token 数。\n有些统计工具按英文规则数中文，会把一整句算成一个词，数出来会小很多。':
     "Chinese stories are counted in Chinese characters: each character counts as 1, punctuation and spaces don't count, and each number or English word counts as 1.\nEnglish stories are counted in words. Neither is a token count.\nSome tools count Chinese by English rules and treat a whole phrase as one word, so their number comes out much smaller.",
+  // 检查影响的进度和结果
+  '上次没检查成：': "Last check didn't finish: ",
+  '🔍 再试一次': '🔍 Try again',
+  'AI 正在检查…通常要 1–3 分钟，可以先做别的':
+    'AI is checking… usually 1–3 minutes; feel free to do something else',
+  '✓ {0}检查完了：这次修改没有改变故事事实（只是措辞、节奏上的调整），不影响后文。':
+    "✓ {0} checked: this edit doesn't change any story facts (only wording or pacing), so later chapters are unaffected.",
+  '⚠ {0}检查完了：这次修改改变了 {1} 处事实，后文有 {2} 处可能对不上。':
+    '⚠ {0} checked: this edit changes {1} facts; {2} places in later chapters may no longer fit.',
+  '✓ {0}检查完了：这次修改改变了 {1} 处事实，后文没发现对不上的地方。':
+    '✓ {0} checked: this edit changes {1} facts; nothing in later chapters conflicts.',
+  关闭检查结果: 'Close check result',
+  看看改变了什么: 'See what changed',
+  '逐条列在下面，每条都可以选怎么处理。正文不会自动改。':
+    'Each one is listed below with options for handling it. The text is never changed automatically.',
+  '默认 32768。DeepSeek 这类会先思考的模型，思考也算在里面，设得太小会写不出结果。':
+    'Default 32768. For models that think first, like DeepSeek, thinking counts toward this limit; too small a value leaves no room for the result.',
 };

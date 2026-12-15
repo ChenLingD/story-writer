@@ -8,6 +8,7 @@ import { Button, Textarea, cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { useChapters } from '../../queries.ts';
 import { useUI } from '../../store.ts';
+import { ImpactResult } from './ImpactResult.tsx';
 import { useImpact, useImpactActions } from './useImpact.ts';
 
 import { tr, trMsg } from '../../i18n';
@@ -58,6 +59,7 @@ export function TimelineTab({ projectId }: { projectId: string }) {
   const [showDone, setShowDone] = useState(false);
   const [newBridge, setNewBridge] = useState('');
   const chapterId = useUI((s) => s.chapterId);
+  const result = useUI((s) => s.impactResult);
 
   const pending =
     data?.changes.filter((c) => c.status === 'unchecked' || c.status === 'checking') ?? [];
@@ -77,6 +79,7 @@ export function TimelineTab({ projectId }: { projectId: string }) {
           {tr('修改影响')}
           <HelpTip content={HELP.impact_section} />
         </h3>
+        {result && <ImpactResult projectId={projectId} label={label(result.chapterId)} />}
         {!pending.length && !open.length && (
           <p className="text-xs text-stone-500">
             {tr(
@@ -93,14 +96,16 @@ export function TimelineTab({ projectId }: { projectId: string }) {
               ◷ {label(c.chapter_id)} {tr('改过，后面还有已写的章节，还没检查对后文的影响。')}
               {c.error && (
                 <span className="block text-xs text-red-600">
-                  {tr('上次检查出错：')}
+                  {tr('上次没检查成：')}
                   {trMsg(c.error)}
                 </span>
               )}
             </span>
             {c.status === 'checking' ||
             (a.check.isPending && a.check.variables === c.chapter_id) ? (
-              <span className="animate-pulse text-xs text-amber-700">{tr('AI 正在检查…')}</span>
+              <span className="animate-pulse text-xs text-amber-700">
+                {tr('AI 正在检查…通常要 1–3 分钟，可以先做别的')}
+              </span>
             ) : (
               <>
                 <Button
@@ -110,7 +115,7 @@ export function TimelineTab({ projectId }: { projectId: string }) {
                   onClick={() => a.check.mutate(c.chapter_id)}
                   tip={HELP.impact_check}
                 >
-                  {tr('🔍 检查影响')}
+                  {c.error ? tr('🔍 再试一次') : tr('🔍 检查影响')}
                 </Button>
                 <Button
                   size="sm"

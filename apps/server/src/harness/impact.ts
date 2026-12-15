@@ -132,9 +132,10 @@ export async function checkImpact(
       ),
     ].slice(0, MAX_SUSPECTS);
 
-    const found: Parameters<typeof impact.finishCheck>[4] = [];
+    type Found = Parameters<typeof impact.finishCheck>[4];
     const changeList = changes.map((c, k) => `${k + 1}. ${c.what}`).join('\n');
-    for (const no of suspectNos) {
+    // 各章互不依赖，同时检查：推理模型一章就要几十秒，逐章排队会等好几分钟
+    const locate = async (no: number): Promise<Found> => {
       const { c } = later.find((l) => l.no === no)!;
       const text = projects.headVersion(projectId, c.id)?.content ?? '';
       const sys = render(prompts.get('impact.locate'), {
@@ -153,27 +154,29 @@ export async function checkImpact(
         '冲突定位',
         'consistency',
       );
-      for (const it of Array.isArray(v.conflicts) ? v.conflicts : []) {
-        if (!isObj(it)) continue;
+      return (Array.isArray(v.conflicts) ? v.conflicts : []).filter(isObj).flatMap((it) => {
         const problem = str(it.problem);
-        if (!problem) continue;
+        if (!problem) return [];
         let quote = str(it.quote).replace(/^\[第\d+段\]\s*/, '');
         const hit = quote ? locateQuote(text, quote) : null;
         quote = hit ? text.slice(hit.start, hit.end) : '';
         const sev = str(it.severity);
-        found.push({
-          source_chapter_id: chapterId,
-          chapter_id: c.id,
-          change: str(it.change),
-          quote,
-          problem,
-          severity: (SEVERITY.has(sev) ? sev : 'maybe') as ConflictDTO['severity'],
-          // 找不到原文就没法替换，只保留"圆回来"
-          rewrite: quote ? str(it.rewrite) : '',
-          bridge: str(it.bridge),
-        });
-      }
-    }
+        return [
+          {
+            source_chapter_id: chapterId,
+            chapter_id: c.id,
+            change: str(it.change),
+            quote,
+            problem,
+            severity: (SEVERITY.has(sev) ? sev : 'maybe') as ConflictDTO['severity'],
+            // 找不到原文就没法替换，只保留"圆回来"
+            rewrite: quote ? str(it.rewrite) : '',
+            bridge: str(it.bridge),
+          },
+        ];
+      });
+    };
+    const found = (await Promise.all(suspectNos.sort((x, y) => x - y).map(locate))).flat();
     const conflicts = impact.finishCheck(projectId, rec.id, head?.id ?? null, changes, found);
     return { changes, conflicts };
   } catch (e) {

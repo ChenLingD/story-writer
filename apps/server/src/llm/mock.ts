@@ -18,6 +18,9 @@ export class MockProvider implements LLMProvider {
       .join('\n');
     const last = messages.at(-1);
     const userText = typeof last?.content === 'string' ? last.content : '';
+    // 模拟推理模型把输出额度全用在思考上：一个字都没写出来
+    if (system.includes('[任务:修改影响') && system.includes('模拟额度用完'))
+      return { finish_reason: 'length' };
     const output = mockReply(system, userText);
     // 按小块输出，模拟流式
     for (let i = 0; i < output.length; i += 8) {

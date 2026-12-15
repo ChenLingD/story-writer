@@ -42,9 +42,25 @@ test('M5b：改前面的章节 → ◷ 提示 → 检查影响 → 改后文 / �
   const hints = page.getByTestId('chapter-hints');
   await expect(hints).toContainText('这一章改过');
 
-  // 2. 检查影响 → 第二章有冲突
+  // 2a. 检查失败：原因直接写在提示条上，可以再试
+  await body.getByText(/后来哥哥死了。/).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('模拟额度用完');
+  await expect(page.getByText('已保存').first()).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(1500);
   await hints.getByRole('button', { name: '🔍 检查影响' }).click();
-  await expect(page.getByText(/后文有 1 处可能对不上/)).toBeVisible({ timeout: 15_000 });
+  await expect(hints.getByRole('alert')).toContainText('输出额度用完', { timeout: 15_000 });
+  await expect(hints.getByRole('button', { name: '🔍 再试一次' })).toBeVisible();
+  await shot(page, 'm5b-00-failed');
+  await body.getByText(/后来哥哥死了。/).click();
+  await page.keyboard.press('End');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace');
+  await page.waitForTimeout(2500);
+
+  // 2. 再试一次 → 第二章有冲突，结果显示在同一个地方
+  await hints.getByRole('button', { name: '🔍 再试一次' }).click();
+  await expect(hints.getByText(/后文有 1 处可能对不上/)).toBeVisible({ timeout: 15_000 });
+  await shot(page, 'm5b-00-result');
   await expect(aside.getByLabel('有修改未检查')).toHaveCount(0);
   await expect(aside.getByRole('button', { name: '⚠1' })).toBeVisible();
   await page.getByRole('button', { name: '去看冲突' }).click();

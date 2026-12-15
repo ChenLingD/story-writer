@@ -26,5 +26,10 @@ export interface LLMProvider {
   listModels(): Promise<string[]>;
 }
 
-/** 单次请求的输出上限，防止失控生成（PRD 非功能需求） */
-export const DEFAULT_MAX_TOKENS = 8192;
+/**
+ * 单次请求的输出上限，防止失控生成（PRD 非功能需求）。
+ * 推理模型的思考过程也算在里面：给 8192 时，常常还没写出结果就用完了。
+ */
+export const DEFAULT_MAX_TOKENS = 32_768;
+/** 有的服务不接受这么大的上限，被拒绝时退回这个值 */
+export const FALLBACK_MAX_TOKENS = 8192;

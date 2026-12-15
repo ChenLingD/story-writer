@@ -31,6 +31,8 @@ export const enServer: Record<string, string> = {
     'All beats in this chapter are written. Keep editing, or mark it as final.',
   '模型没有按批注给出修改，请重试':
     "The model didn't produce edits from the comments; please retry",
+  'AI 想得太久，输出额度用完了还没写出完整结果。再试一次通常就行；反复出现时，在设置里把"单次最大输出"调大。':
+    'The AI spent its whole output limit thinking and never finished the result. Trying again usually works; if it keeps happening, raise "Max output tokens per call" in Settings.',
   模型没有按格式返回建议: "The model didn't return suggestions in the expected format",
   模型没有给出修改建议: "The model didn't suggest any changes",
   '模型没有给出改写后的文字，请重试': "The model didn't return rewritten text; please retry",

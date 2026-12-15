@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 import type { ChatMessage, LLMProvider, StreamOptions, StreamResult } from './types.ts';
-import { DEFAULT_MAX_TOKENS } from './types.ts';
+import { DEFAULT_MAX_TOKENS, FALLBACK_MAX_TOKENS } from './types.ts';
 
 /** 适配所有 OpenAI 兼容服务：DeepSeek、OpenRouter、Ollama、LM Studio、各类中转 */
 export class OpenAICompatibleProvider implements LLMProvider {
@@ -19,18 +19,29 @@ export class OpenAICompatibleProvider implements LLMProvider {
     messages: ChatMessage[],
     opts: StreamOptions,
   ): AsyncGenerator<string, StreamResult> {
-    const stream = await this.client.chat.completions.create(
-      {
-        model: opts.model,
-        messages: messages as OpenAI.Chat.ChatCompletionMessageParam[],
-        stream: true,
-        stream_options: { include_usage: true },
-        temperature: opts.temperature,
-        top_p: opts.top_p,
-        max_tokens: opts.max_tokens ?? DEFAULT_MAX_TOKENS,
-      },
-      { signal: opts.signal },
-    );
+    const open = (max_tokens: number) =>
+      this.client.chat.completions.create(
+        {
+          model: opts.model,
+          messages: messages as OpenAI.Chat.ChatCompletionMessageParam[],
+          stream: true,
+          stream_options: { include_usage: true },
+          temperature: opts.temperature,
+          top_p: opts.top_p,
+          max_tokens,
+        },
+        { signal: opts.signal },
+      );
+    const stream = await open(opts.max_tokens ?? DEFAULT_MAX_TOKENS).catch((e: unknown) => {
+      // 用户没有自己设上限，而服务嫌默认值太大：换小一点再发
+      const tooBig =
+        !opts.max_tokens &&
+        e instanceof OpenAI.APIError &&
+        (e.status === 400 || e.status === 422) &&
+        /max_tokens|max_completion_tokens|context length|maximum context/i.test(e.message);
+      if (!tooBig) throw e;
+      return open(FALLBACK_MAX_TOKENS);
+    });
     const result: StreamResult = {};
     for await (const chunk of stream) {
       const choice = chunk.choices[0];

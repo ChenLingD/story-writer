@@ -92,6 +92,17 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     await put(2, '第三章的正文。');
   });
 
+  it('思考用完输出额度：说清原因、可以重试，修改仍是未检查', async () => {
+    const before = await content(0);
+    await put(0, `${before}\n\n模拟额度用完。`);
+    await expect(check(0)).rejects.toThrow('输出额度用完');
+    const rec = (await overview()).changes[0]!;
+    expect(rec.status).toBe('unchecked');
+    expect(rec.error).toContain('输出额度用完');
+    await put(0, `${before}\n\n只改措辞。`);
+    expect((await check(0)).changes).toEqual([]);
+  });
+
   it('改前面的章节才记录；多次修改合并成一条；检查后定位到后文冲突；A 改后文', async () => {
     await put(2, '第三章的正文，改了一点。');
     expect((await overview()).changes).toHaveLength(0);

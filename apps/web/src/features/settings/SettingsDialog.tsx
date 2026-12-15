@@ -281,7 +281,12 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
             onChange={(e) => setTemperature(e.target.value)}
           />
         </Field>
-        <Field label={tr('单次最大输出 max_tokens（可选）')} hint={tr('默认 8192')}>
+        <Field
+          label={tr('单次最大输出 max_tokens（可选）')}
+          hint={tr(
+            '默认 32768。DeepSeek 这类会先思考的模型，思考也算在里面，设得太小会写不出结果。',
+          )}
+        >
           <Input
             type="number"
             min="1"

@@ -3,9 +3,10 @@ import { Tip } from '../../components/Tooltip.tsx';
 import { Button } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { useUI } from '../../store.ts';
+import { ImpactResult } from './ImpactResult.tsx';
 import { useImpact, useImpactActions } from './useImpact.ts';
 
-import { tr } from '../../i18n';
+import { tr, trMsg } from '../../i18n';
 /**
  * 正文上方的修改影响提示（FR-9a）：
  * - 这一章或前面的章节有修改还没检查 → 提示，可一键检查（不会自动分析）；
@@ -27,13 +28,16 @@ export function ChapterHints({
   const unchecked = (data?.changes ?? []).filter(
     (c) => (c.status === 'unchecked' || c.status === 'checking') && no(c.chapter_id) <= at,
   );
+  const result = useUI((s) => s.impactResult);
+  const resultAt = result?.projectId === projectId ? no(result.chapterId) : -1;
+  const showResult = resultAt >= 0 && resultAt <= at;
   const bridges = (data?.bridges ?? []).filter(
     (b) => b.status === 'open' && no(b.after_chapter_id) < at,
   );
   const conflicts = (data?.conflicts ?? []).filter(
     (c) => c.status === 'open' && c.chapter_id === chapter.id,
   );
-  if (!unchecked.length && !bridges.length && !conflicts.length) return null;
+  if (!unchecked.length && !bridges.length && !conflicts.length && !showResult) return null;
   const goTimeline = () => useUI.getState().setTab('timeline');
 
   return (
@@ -51,10 +55,18 @@ export function ChapterHints({
               <span className="flex-1">
                 ◷ {n === at ? tr('这一章') : tr('第{0}章', n + 1)}
                 {tr('改过，还没检查对后面已写章节的影响。')}
+                {c.error && !checking && (
+                  <span className="block text-xs text-red-600" role="alert">
+                    {tr('上次没检查成：')}
+                    {trMsg(c.error)}
+                  </span>
+                )}
               </span>
             </Tip>
             {checking ? (
-              <span className="animate-pulse text-xs text-amber-700">{tr('AI 正在检查…')}</span>
+              <span className="animate-pulse text-xs text-amber-700">
+                {tr('AI 正在检查…通常要 1–3 分钟，可以先做别的')}
+              </span>
             ) : (
               <Button
                 size="sm"
@@ -63,12 +75,13 @@ export function ChapterHints({
                 onClick={() => a.check.mutate(c.chapter_id)}
                 tip={HELP.impact_check}
               >
-                {tr('🔍 检查影响')}
+                {c.error ? tr('🔍 再试一次') : tr('🔍 检查影响')}
               </Button>
             )}
           </div>
         );
       })}
+      {showResult && <ImpactResult projectId={projectId} label={tr('第{0}章', resultAt + 1)} />}
       {conflicts.length > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 dark:border-red-900 dark:bg-red-950/40">
           <span className="flex-1">

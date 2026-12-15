@@ -20,6 +20,7 @@ export async function callModel(
 ): Promise<{ value: Obj; model: string }> {
   const route = repos.providers.resolve(task);
   let out = '';
+  let cut: boolean;
   const gen = route.client.stream(
     [
       { role: 'system', content: system },
@@ -34,10 +35,18 @@ export async function callModel(
   );
   for (;;) {
     const r = await gen.next();
-    if (r.done) break;
+    if (r.done) {
+      cut = r.value?.finish_reason === 'length';
+      break;
+    }
     out += r.value;
   }
   const block = splitSwBlocks(out).blocks.find((b) => b.kind === kind);
+  if (cut && (!block || block.truncated))
+    throw new HttpError(
+      502,
+      'AI 想得太久，输出额度用完了还没写出完整结果。再试一次通常就行；反复出现时，在设置里把"单次最大输出"调大。',
+    );
   if (!block || !isObj(block.value))
     throw new HttpError(502, `模型没有按格式返回${label}${block?.error ? `：${block.error}` : ''}`);
   return { value: block.value, model: route.model };

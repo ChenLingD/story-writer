@@ -38,6 +38,8 @@ interface UIState {
   mapFocus: { chapterId: string; quote: string } | null;
   /** 非错误的提示（例如定稿后故事图有新建议） */
   notice: Notice | null;
+  /** 最近一次"检查影响"的结果 */
+  impactResult: ImpactResultState | null;
   setView: (v: View) => void;
   /** 打开人物页并选中某人（null = 只打开人物页） */
   openCharacter: (id: string | null) => void;
@@ -57,6 +59,13 @@ interface UIState {
   ) => void;
   setError: (e: string | null) => void;
 }
+
+export type ImpactResultState = {
+  projectId: string;
+  chapterId: string;
+  changes: { what: string }[];
+  conflicts: number;
+};
 
 export type View = 'write' | 'map' | 'characters';
 /** 提示条；actions 是提示里可以直接跳过去的页面 */
@@ -80,6 +89,7 @@ export const useUI = create<UIState>((set) => ({
   textFocus: null,
   mapFocus: null,
   notice: null,
+  impactResult: null,
   setView: (view) => set({ view }),
   openCharacter: (characterId) => set({ view: 'characters', characterId }),
   setTextFocus: (textFocus) => set({ textFocus }),

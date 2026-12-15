@@ -4,7 +4,6 @@ import { del, get, post, put } from '../../api.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
-import { tr } from '../../i18n';
 /** 放在章节键下面：章节列表刷新时一起刷新 */
 export const impactKey = (pid: string) => [...qk.chapters(pid), 'impact'] as const;
 
@@ -12,6 +11,9 @@ export function useImpact(projectId: string) {
   return useQuery({
     queryKey: impactKey(projectId),
     queryFn: () => get<ImpactDTO>(`/projects/${projectId}/impact`),
+    // 检查时间较长，期间可能刷新过页面：隔几秒看一次有没有结果
+    refetchInterval: (q) =>
+      q.state.data?.changes.some((c) => c.status === 'checking') ? 4000 : false,
   });
 }
 
@@ -37,23 +39,30 @@ export function useImpactActions(projectId: string) {
         await done();
         onSuccess?.(r, a);
       },
-      onError,
+      // 失败原因记在修改记录里，也要刷新才看得到
+      onError: async (e: unknown) => {
+        onError(e);
+        await done();
+      },
     });
 
   const check = m(
-    (chapterId: string) => post<CheckResult>(`${base}/chapters/${chapterId}/impact/check`),
-    (r) =>
-      useUI.getState().setNotice({
-        text: !r.changes.length
-          ? tr('检查完了：这次修改没有改变故事事实（只是措辞、节奏上的调整），不影响后文。')
-          : r.conflicts.length
-            ? tr(
-                '检查完了：这次修改改变了 {0} 处事实，后文有 {1} 处可能对不上。',
-                r.changes.length,
-                r.conflicts.length,
-              )
-            : tr('检查完了：这次修改改变了 {0} 处事实，后文没发现对不上的地方。', r.changes.length),
-        actions: r.conflicts.length ? ['timeline'] : [],
+    (chapterId: string) => {
+      setError(null);
+      useUI.setState({ impactResult: null });
+      const run = post<CheckResult>(`${base}/chapters/${chapterId}/impact/check`);
+      // 让"正在检查"的状态尽快出现在所有地方，切换章节或标签页后也看得到
+      setTimeout(() => void qc.invalidateQueries({ queryKey: impactKey(projectId) }), 400);
+      return run;
+    },
+    (r, chapterId) =>
+      useUI.setState({
+        impactResult: {
+          projectId,
+          chapterId,
+          changes: r.changes,
+          conflicts: r.conflicts.length,
+        },
       }),
   );
   return {
