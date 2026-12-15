@@ -57,7 +57,7 @@
 > bible_entries.content 保留为"未分段的旧内容/导入原文"，实际内容以 bible_sections 为准；上下文组装时按分段拼接。
 
 **section_templates**：(project_id, entry_type) 主键, sections JSON（`[{key, label, hint, origin: default|world|user, inject: always|on_keyword|never, keywords}]`，数组顺序即显示顺序）, updated_at
-**custom_templates**：id, project_id（空 = 所有项目）, name, mode, usage(`button|always`), content, enabled, created_at, updated_at —— 作者自己的模板，附加在任务指令后面。篇幅：projects.target_words / chapter_words，chapters.target_words（单章优先）。
+**custom_templates**：id, project_id（空 = 所有项目）, name, mode, usage(`button|always`), content, enabled, created_at, updated_at —— 作者自己的模板，附加在任务指令后面。篇幅：projects.target_words / chapter_words / length_unit（zh 中文字 / en 英文单词），chapters.target_words（单章优先）。
 
 > 每个项目、每种条目类型一份模板；没有行时用内置默认（人物：外貌 / 体态与穿着 / 说话方式 / 性格 / 背景 / 人际关系；其他类型默认不分段）。AI 建议的新分段由作者挑选后加入，origin=world。
 

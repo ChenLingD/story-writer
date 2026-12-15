@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ProjectDTO, WritingPace } from '@sw/shared';
+import type { LengthUnit, ProjectDTO, WritingPace } from '@sw/shared';
 import { LENGTH_PRESETS } from '@sw/shared';
 import { PRESET_LABEL } from '../artifact/LengthBar.tsx';
 import { del, post } from '../../api.ts';
@@ -14,6 +14,7 @@ import { restoreFromFile } from '../io/IoMenu.tsx';
 
 import { HelpButton } from '../help/HelpGuide.tsx';
 import { LangToggle } from '../../components/LangToggle.tsx';
+import { defaultUnit, unitLabel, withUnit } from '../../wordUnit.ts';
 import { tr } from '../../i18n';
 export function ProjectHome() {
   const { data: projects = [], isLoading } = useProjects();
@@ -157,14 +158,16 @@ function NewProjectDialog({
   const [description, setDescription] = useState('');
   const [pace, setPace] = useState<WritingPace>('planned');
   const [size, setSize] = useState('');
+  const [unit, setUnit] = useState<LengthUnit>(defaultUnit);
   const qc = useQueryClient();
   const create = useMutation({
     mutationFn: () => {
-      const p = LENGTH_PRESETS.find((x) => x.key === size);
+      const p = LENGTH_PRESETS[unit].find((x) => x.key === size);
       return post<ProjectDTO>('/projects', {
         title,
         description,
         default_pace: pace,
+        length_unit: unit,
         ...(p ? { target_words: p.total, chapter_words: p.chapter } : {}),
       });
     },
@@ -199,18 +202,27 @@ function NewProjectDialog({
           <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <Field
+          label={tr('正文用什么语言写')}
+          hint={tr('决定长度怎么算：中文数汉字，英文数单词。和界面语言无关，之后可以改。')}
+        >
+          <Select value={unit} onChange={(e) => setUnit(e.target.value as LengthUnit)}>
+            <option value="zh">{tr('中文（按{0}计）', unitLabel('zh'))}</option>
+            <option value="en">{tr('英文（按{0}计）', unitLabel('en'))}</option>
+          </Select>
+        </Field>
+        <Field
           label={tr('打算写多长')}
           hint={tr('AI 写正文时按每章字数来。之后在大纲页随时能改，也可以和 AI 商量着定。')}
         >
           <Select value={size} onChange={(e) => setSize(e.target.value)}>
             <option value="">{tr('还没想好')}</option>
-            {LENGTH_PRESETS.map((p) => (
+            {LENGTH_PRESETS[unit].map((p) => (
               <option key={p.key} value={p.key}>
                 {tr(
-                  '{0}：全书约 {1} 字，每章约 {2} 字',
+                  '{0}：全书约 {1}，每章约 {2}',
                   PRESET_LABEL[p.key],
-                  p.total.toLocaleString(),
-                  p.chapter.toLocaleString(),
+                  withUnit(p.total, unit),
+                  withUnit(p.chapter, unit),
                 )}
               </option>
             ))}

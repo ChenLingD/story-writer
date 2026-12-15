@@ -28,6 +28,7 @@ import { ProposalList } from './ProposalCards.tsx';
 import { ToChapterDialog } from './ToChapterDialog.tsx';
 import { WriteCard, type PendingWrite } from './WriteCard.tsx';
 
+import { countText } from '../../wordUnit.ts';
 import { tr, trData } from '../../i18n';
 export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: conv } = useConversation(projectId);
@@ -156,7 +157,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               </div>
             ) : streaming.mode === 'write' ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950">
-                {tr('正在写入正文…')} {streaming.text.length} {tr('字（右侧实时显示）')}
+                {tr('正在写入正文…')} {countText(streaming.text)} {tr('（右侧实时显示）')}
               </div>
             ) : (
               <div>
@@ -672,7 +673,7 @@ function Message({
           <span className="flex-1">
             {tr('✎ 已写入')}
             {chapterIdx >= 0 ? tr('第{0}章', chapterIdx + 1) : tr('章节')} {tr('· 约')}{' '}
-            {countWords(m.content)} {tr('字')}
+            {countText(m.content)}
           </span>
           {chapterIdx >= 0 && (
             <Button

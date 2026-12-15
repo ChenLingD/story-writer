@@ -59,7 +59,7 @@ test('M3：分出故事线 → 新线上改写 → 版本对比 → 切回原线
   await page.getByRole('button', { name: /🌿 林夏没回来/ }).click();
   const menu = page.getByRole('menu', { name: '故事线' });
   await expect(menu.getByText('从「主线」《归来》处分出')).toBeVisible();
-  await expect(menu.getByText(/1 章 · 22 字/)).toBeVisible();
+  await expect(menu.getByText(/1 章 · 22 中文字/)).toBeVisible();
   await shot(page, 'm3-02-menu');
   await menu.getByRole('menuitemradio', { name: /^主线/ }).click();
   await expect(page.getByRole('button', { name: /🌿 主线/ })).toBeVisible();

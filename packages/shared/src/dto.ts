@@ -30,6 +30,8 @@ export interface ProjectDTO {
   /** 全书目标字数 / 每章默认字数；null = 没定 */
   target_words: number | null;
   chapter_words: number | null;
+  /** 字数按什么计：zh = 中文字，en = 英文单词 */
+  length_unit: 'zh' | 'en';
   current_branch_id: string;
   created_at: string;
   updated_at: string;

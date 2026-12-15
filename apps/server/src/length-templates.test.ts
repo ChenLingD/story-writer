@@ -74,6 +74,19 @@ describe('篇幅与自己的模板', { timeout: 30_000 }, () => {
     expect(n).toBeLessThan(3900);
   });
 
+  it('长度单位随项目：中文字或英文单词，写清楚后发给模型', async () => {
+    await call('PUT', `/api/projects/${p.id}/chapters/${ch.id}`, { target_words: 300 });
+    const go = async () =>
+      sent(await turn({ mode: 'write', write_action: 'direct', input: '写', chapter_id: ch.id }));
+    expect(p.length_unit).toBe('zh');
+    expect(await go()).toContain('约 300 个中文字');
+    await call('PUT', `/api/projects/${p.id}`, { length_unit: 'en' });
+    const s = await go();
+    expect(s).toContain('约 300 个英文单词');
+    expect(s).toContain('正文用英文写');
+    expect(s).not.toContain('个中文字');
+  });
+
   it('单章目标优先于项目的每章字数', async () => {
     await call('PUT', `/api/projects/${p.id}/chapters/${ch.id}`, { target_words: 1000 });
     await turn({ mode: 'write', write_action: 'direct', input: '写', chapter_id: ch.id });

@@ -25,6 +25,7 @@ import { SummaryPanel } from './SummaryPanel.tsx';
 import { useFinalize } from './useFinalize.ts';
 import { VersionHistory } from './VersionHistory.tsx';
 
+import { useUnit, withUnit } from '../../wordUnit.ts';
 import { tr } from '../../i18n';
 /** 稳定的空数组：默认值每次渲染都新建会让批注高亮反复刷新 */
 const NO_COMMENTS: ChapterCommentDTO[] = [];
@@ -111,6 +112,7 @@ export function ChapterView({ projectId }: { projectId: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
   });
 
+  const unit = useUnit(projectId);
   const setTarget = useMutation({
     mutationFn: (target_words: number | null) =>
       put(`/projects/${projectId}/chapters/${chapterId}`, { target_words }),
@@ -150,15 +152,18 @@ export function ChapterView({ projectId }: { projectId: string }) {
           {idx + 1}
           {tr('章')} {chapter.title || tr('未命名')}
         </h2>
-        <span className="text-xs text-stone-500">
-          {STATUS[chapter.status].icon} {STATUS[chapter.status].label} ·{' '}
-          {chapter.word_count.toLocaleString()} {tr('字')}
-        </span>
+        <Tip content={HELP.word_count}>
+          <span className="text-xs text-stone-500">
+            {STATUS[chapter.status].icon} {STATUS[chapter.status].label} ·{' '}
+            {withUnit(chapter.word_count, unit)}
+          </span>
+        </Tip>
         <Tip content={HELP.chapter_length}>
           <label className="flex items-center gap-1 text-xs text-stone-500">
             {tr('目标')}
             <LengthSelect
               label={tr('本章目标字数')}
+              unit={unit}
               value={chapter.target_words}
               inherited={project?.chapter_words}
               onChange={(v) => setTarget.mutate(v)}

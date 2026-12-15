@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { diffChars, diffLines } from 'diff';
 
+import { countWords, detectLengthUnit } from '@sw/shared';
+import { countText, withUnit } from '../wordUnit.ts';
 import { tr } from '../i18n';
 type Part = { kind: 'same' | 'add' | 'del'; text: string };
 type Block =
@@ -40,8 +42,8 @@ export function diffChapter(before: string, after: string) {
             ...(add ? [{ kind: 'add' as const, text: add }] : []),
           ];
     for (const p of parts) {
-      if (p.kind === 'add') added += p.text.length;
-      if (p.kind === 'del') removed += p.text.length;
+      if (p.kind === 'add') added += countWords(p.text);
+      if (p.kind === 'del') removed += countWords(p.text);
     }
     blocks.push({ kind: 'change', before: del, after: add, parts });
   }
@@ -55,7 +57,7 @@ function Same({ text }: { text: string }) {
     <span className="text-stone-500">
       {text.slice(0, 80)}
       <span className="mx-1 rounded bg-stone-200 px-1 text-[11px] dark:bg-stone-800">
-        {tr('…未改动')} {text.length - 160} {tr('字…')}
+        {tr('…未改动')} {countText(text.slice(80, -80))}…
       </span>
       {text.slice(-80)}
     </span>
@@ -64,17 +66,14 @@ function Same({ text }: { text: string }) {
 
 export function ChapterDiff({ before, after }: { before: string; after: string }) {
   const { blocks, added, removed } = useMemo(() => diffChapter(before, after), [before, after]);
+  const unit = detectLengthUnit(after || before);
   if (before === after) return <p className="text-sm text-stone-500">{tr('两个版本内容相同。')}</p>;
   return (
     <div>
       <p className="mb-2 text-xs text-stone-500">
-        <span className="text-emerald-700 dark:text-emerald-400">
-          +{added} {tr('字')}
-        </span>
+        <span className="text-emerald-700 dark:text-emerald-400">+{withUnit(added, unit)}</span>
         {' · '}
-        <span className="text-red-700 dark:text-red-400">
-          −{removed} {tr('字')}
-        </span>
+        <span className="text-red-700 dark:text-red-400">−{withUnit(removed, unit)}</span>
         {' · '}
         {tr('删除线是旧版本，绿色是新版本')}
       </p>

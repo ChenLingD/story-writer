@@ -8,6 +8,7 @@ import { HELP } from '../../help.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { countText, useUnit, withUnit } from '../../wordUnit.ts';
 import { tr } from '../../i18n';
 /**
  * 把对话里的一段稿子放进某一章正文。
@@ -25,6 +26,7 @@ export function ToChapterDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const unit = useUnit(projectId);
   const current = useUI((s) => s.chapterId);
   const [initial] = useState(() => {
     const sel = window.getSelection()?.toString().trim() ?? '';
@@ -68,9 +70,9 @@ export function ToChapterDialog({
       ui.setTab('text');
       ui.setNotice({
         text: tr(
-          '已放进「{0}」正文（{1} 字）。在右边检查、修改，满意后点"✔ 标记定稿"。',
+          '已放进「{0}」正文（{1}）。在右边检查、修改，满意后点"✔ 标记定稿"。',
           target?.title ?? '',
-          countWords(text),
+          countText(text, unit),
         ),
       });
       onClose();
@@ -102,7 +104,7 @@ export function ToChapterDialog({
                   {tr('第')}
                   {i + 1}
                   {tr('章')} {c.title}
-                  {c.word_count ? tr('（已有 {0} 字）', c.word_count) : tr('（空）')}
+                  {c.word_count ? tr('（已有 {0}）', withUnit(c.word_count, unit)) : tr('（空）')}
                 </option>
               ))}
             </Select>
@@ -135,9 +137,9 @@ export function ToChapterDialog({
         {hasContent && mode === 'replace' && countWords(text) < target!.word_count / 2 && (
           <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
             {tr(
-              '要放进去的只有 {0} 字，比现有正文（{1} 字）短很多。确认一下内容是不是完整的。',
-              countWords(text),
-              target!.word_count,
+              '要放进去的只有 {0}，比现有正文（{1}）短很多。确认一下内容是不是完整的。',
+              countText(text, unit),
+              withUnit(target!.word_count, unit),
             )}
           </p>
         )}
@@ -149,7 +151,7 @@ export function ToChapterDialog({
         />
         <div className="flex items-center gap-2">
           <span className="text-xs text-stone-500">
-            {tr('约')} {countWords(text)} {tr('字')}
+            {tr('约')} {countText(text, unit)}
           </span>
           {save.error && <span className="text-xs text-red-600">{save.error.message}</span>}
           <Button className="ml-auto" variant="ghost" onClick={onClose}>

@@ -57,6 +57,8 @@ export const projectInputSchema = z.object({
   /** 全书目标字数 / 每章默认字数；null = 没定 */
   target_words: wordTargetSchema.default(null),
   chapter_words: wordTargetSchema.default(null),
+  /** 字数按什么计：zh = 中文字，en = 英文单词 */
+  length_unit: z.enum(['zh', 'en']).default('zh'),
 });
 export type ProjectInput = z.input<typeof projectInputSchema>;
 

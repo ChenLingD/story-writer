@@ -8,9 +8,11 @@ import { HELP } from '../../help.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { useUnit, withUnit } from '../../wordUnit.ts';
 import { tr, trData } from '../../i18n';
 /** 顶栏的故事线菜单：切换、分出新线、改名、删除（M3） */
 export function BranchMenu({ projectId }: { projectId: string }) {
+  const unit = useUnit(projectId);
   const qc = useQueryClient();
   const chapterId = useUI((s) => s.chapterId);
   const setChapter = useUI((s) => s.setChapter);
@@ -151,7 +153,7 @@ export function BranchMenu({ projectId }: { projectId: string }) {
                         <span className="truncate font-medium">{trData(b.name)}</span>
                       </div>
                       <div className="pl-[18px] text-[11px] text-stone-500">
-                        {b.chapter_count} {tr('章 ·')} {b.word_count.toLocaleString()} {tr('字')}
+                        {b.chapter_count} {tr('章 ·')} {withUnit(b.word_count, unit)}
                         {b.parent_name &&
                           tr(
                             ' · 从「{0}」{1}分出',

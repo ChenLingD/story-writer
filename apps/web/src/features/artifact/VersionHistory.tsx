@@ -9,6 +9,7 @@ import { HELP } from '../../help.ts';
 import { SOURCE_LABEL } from '../../labels.ts';
 import { qk, useContent } from '../../queries.ts';
 
+import { useUnit, withUnit } from '../../wordUnit.ts';
 import { tr } from '../../i18n';
 type VersionMeta = Omit<ChapterVersionDTO, 'content'>;
 
@@ -33,6 +34,7 @@ export function VersionHistory({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const unit = useUnit(projectId);
   const base = `/projects/${projectId}/chapters/${chapterId}`;
   const { data: head } = useContent(projectId, chapterId);
   const headId = head && 'id' in head ? head.id : null;
@@ -147,7 +149,7 @@ export function VersionHistory({
                           </span>
                         ))}
                         <span className="ml-auto text-xs text-stone-500">
-                          {v.word_count.toLocaleString()} {tr('字')}
+                          {withUnit(v.word_count, unit)}
                         </span>
                       </div>
                       <div className="text-xs text-stone-500">

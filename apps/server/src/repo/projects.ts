@@ -77,8 +77,8 @@ export class ProjectRepo {
     this.tx(() => {
       this.db
         .prepare(
-          `INSERT INTO projects (id, title, description, default_pace, custom_system_prompt, target_words, chapter_words, current_branch_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO projects (id, title, description, default_pace, custom_system_prompt, target_words, chapter_words, length_unit, current_branch_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -88,6 +88,7 @@ export class ProjectRepo {
           p.custom_system_prompt,
           p.target_words,
           p.chapter_words,
+          p.length_unit,
           branchId,
           t,
           t,
@@ -111,7 +112,7 @@ export class ProjectRepo {
     const p = presentOnly(projectInputSchema.partial().parse(input), input);
     this.db
       .prepare(
-        `UPDATE projects SET title=?, description=?, default_pace=?, custom_system_prompt=?, target_words=?, chapter_words=?, updated_at=? WHERE id=?`,
+        `UPDATE projects SET title=?, description=?, default_pace=?, custom_system_prompt=?, target_words=?, chapter_words=?, length_unit=?, updated_at=? WHERE id=?`,
       )
       .run(
         p.title ?? cur.title,
@@ -120,6 +121,7 @@ export class ProjectRepo {
         p.custom_system_prompt ?? cur.custom_system_prompt,
         p.target_words === undefined ? cur.target_words : p.target_words,
         p.chapter_words === undefined ? cur.chapter_words : p.chapter_words,
+        p.length_unit ?? cur.length_unit,
         now(),
         id,
       );

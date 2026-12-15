@@ -8,6 +8,7 @@ import { qk, useProject } from '../../queries.ts';
 import { useSetLength } from '../artifact/LengthBar.tsx';
 import { useUI } from '../../store.ts';
 
+import { withUnit } from '../../wordUnit.ts';
 import { tr } from '../../i18n';
 export function BlockCard({
   block,
@@ -175,9 +176,9 @@ function LengthCard({ value, projectId }: { value: unknown; projectId: string })
     >
       <p>
         {[
-          total && tr('全书约 {0} 字', total.toLocaleString()),
+          total && tr('全书约 {0}', withUnit(total, project.length_unit)),
           v.chapters && tr('{0} 章', v.chapters),
-          per && tr('每章约 {0} 字', per.toLocaleString()),
+          per && tr('每章约 {0}', withUnit(per, project.length_unit)),
         ]
           .filter(Boolean)
           .join(' · ')}

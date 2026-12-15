@@ -52,7 +52,7 @@
 ### 作者自己的模板与篇幅
 
 - `custom_templates`：接在任务指令后面，标题为【作者的附加要求：名称】；可用变量 `{{title}}` `{{chapter_no}}` `{{chapter_title}}` `{{input}}`。
-- 篇幅：构思时 AI 用 `sw:length` 块给出建议（total_words / chapters / chapter_words / reason）。写整章时把【篇幅要求】附在用户消息后；目标超过约 2000 字时分几次接着写，每次带上剩余字数。
+- 篇幅：构思时 AI 用 `sw:length` 块给出建议（total_words / chapters / chapter_words / reason）。写整章时把【篇幅要求】附在用户消息后；单位由项目的 `length_unit` 决定（中文字 / 英文单词），并写明不是字符数或 token 数。每次约写 600，分几次接着写；每次带上剩余长度，并按前几次的偏差调整要求。
 
 ## 5. 上下文片段模板
 ```

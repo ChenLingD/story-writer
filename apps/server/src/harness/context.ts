@@ -11,7 +11,7 @@ import type {
   WorkMode,
   WritingPace,
 } from '@sw/shared';
-import { estimateTokens, numberParagraphs, tailText } from '@sw/shared';
+import { countWords, estimateTokens, numberParagraphs, tailText } from '@sw/shared';
 import type { ChatMessage } from '../llm/types.ts';
 
 export interface ContextInput {
@@ -184,7 +184,7 @@ function pushAgenda(
 
 function historyText(m: ContextInput['history'][number]): string {
   if (m.role === 'assistant' && m.mode === 'write') {
-    return `（已按要求写出章节正文，约 ${m.content.length} 字，正文见章节内容）`;
+    return `（已按要求写出章节正文，约 ${countWords(m.content)} 字，正文见章节内容）`;
   }
   return m.content.length > HISTORY_MSG_MAX_CHARS
     ? m.content.slice(0, HISTORY_MSG_MAX_CHARS) + '……'

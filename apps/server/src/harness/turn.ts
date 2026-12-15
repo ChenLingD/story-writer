@@ -331,6 +331,7 @@ export async function runTurn(
   let status: 'done' | 'stopped' | 'error' = 'done';
   const usages: NonNullable<StreamResult['usage']>[] = [];
   let errorMsg: string | null = null;
+  let asked = 0;
   for (let part = 1; part <= parts && status === 'done'; part++) {
     let messages = ctx.messages;
     let maxTokens = route.params.max_tokens;
@@ -340,8 +341,11 @@ export async function runTurn(
         part,
         parts,
         written: countWords(output),
+        bias: asked ? countWords(output) / asked : 1,
         beats: beatPlan?.confirmed ? beats : [],
+        unit: project.length_unit,
       });
+      asked += ask.words;
       const head = ctx.messages.slice(0, -1);
       messages =
         part === 1

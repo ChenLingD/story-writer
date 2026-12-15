@@ -8,6 +8,7 @@ import { HELP } from '../../help.ts';
 import { qk, useProject, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { defaultUnit, withUnit } from '../../wordUnit.ts';
 import { tr } from '../../i18n';
 
 export interface PendingWrite {
@@ -44,6 +45,7 @@ export function WriteCard({
   const setError = useUI((s) => s.setError);
   const { data: project } = useProject(projectId);
   const chapter = chapters[pending.no - 1] ?? null;
+  const unit = project?.length_unit ?? defaultUnit;
   const [words, setWords] = useState<number | null>(pending.words ?? chapter?.target_words ?? null);
   const [starting, setStarting] = useState(false);
 
@@ -85,13 +87,17 @@ export function WriteCard({
       <p className="text-xs text-stone-600 dark:text-stone-400">
         {tr('正文会直接写进右边的章节，不会写在聊天里。')}
         {!!chapter?.word_count &&
-          tr(' 这一章已有 {0} 字，会被新版本替换，旧的随时能撤销回来。', chapter.word_count)}
+          tr(
+            ' 这一章已有 {0}，会被新版本替换，旧的随时能撤销回来。',
+            withUnit(chapter.word_count, unit),
+          )}
         {chapter?.beats_confirmed && tr(' 会按你确认过的节拍写。')}
       </p>
       <label className="flex items-center gap-2 text-xs">
         {tr('写多长')}
         <LengthSelect
           label={tr('这一章写多长')}
+          unit={unit}
           value={words}
           inherited={project?.chapter_words}
           onChange={setWords}

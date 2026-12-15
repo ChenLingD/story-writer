@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Input, Select, cx } from './ui.tsx';
 
+import type { LengthUnit } from '@sw/shared';
+import { unitLabel, withUnit } from '../wordUnit.ts';
 import { tr } from '../i18n';
 
 const OPTIONS = [500, 800, 1000, 1500, 2000, 3000, 4000, 5000, 8000, 10000];
@@ -11,6 +13,7 @@ export function LengthSelect({
   inherited,
   onChange,
   label,
+  unit,
   className,
 }: {
   value: number | null;
@@ -18,6 +21,7 @@ export function LengthSelect({
   inherited?: number | null;
   onChange: (v: number | null) => void;
   label: string;
+  unit: LengthUnit;
   className?: string;
 }) {
   const [custom, setCustom] = useState<string | null>(null);
@@ -47,7 +51,7 @@ export function LengthSelect({
             if (e.key === 'Escape') setCustom(null);
           }}
         />
-        {tr('字')}
+        {unitLabel(unit)}
       </span>
     );
   const list =
@@ -63,11 +67,11 @@ export function LengthSelect({
       }}
     >
       <option value="">
-        {inherited ? tr('每章默认（约 {0} 字）', inherited) : tr('不限字数')}
+        {inherited ? tr('每章默认（约 {0}）', withUnit(inherited, unit)) : tr('不限字数')}
       </option>
       {list.map((n) => (
         <option key={n} value={n}>
-          {tr('约 {0} 字', n)}
+          {tr('约 {0}', withUnit(n, unit))}
         </option>
       ))}
       <option value="custom">{tr('自定义…')}</option>

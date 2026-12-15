@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { DraftImportDTO, MessageDTO, ProjectDTO, SplitRule } from '@sw/shared';
-import { splitDraft, titleFromFileName } from '@sw/shared';
+import { countWords, detectLengthUnit, splitDraft, titleFromFileName } from '@sw/shared';
 import { post } from '../../api.ts';
 import { HelpTip } from '../../components/Tooltip.tsx';
 import { Button, Dialog, Field, Input, Select } from '../../components/ui.tsx';
@@ -9,6 +9,7 @@ import { HELP } from '../../help.ts';
 import { qk, useProviders } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { countText, withUnit } from '../../wordUnit.ts';
 import { tr, trMsg } from '../../i18n';
 const RULES: { value: SplitRule; label: string }[] = [
   { value: 'auto', label: tr('自动识别') },
@@ -64,7 +65,8 @@ export function DraftImportDialog({
       ? [{ title: tr('序'), content: split.preface }, ...list]
       : list;
   }, [split, keepPreface]);
-  const total = chapters.reduce((n, c) => n + c.content.replace(/\s/g, '').length, 0);
+  const total = chapters.reduce((n, c) => n + countWords(c.content), 0);
+  const unit = detectLengthUnit(chapters.map((c) => c.content).join('\n'));
 
   const close = () => {
     if (stage !== 'idle') return;
@@ -89,7 +91,10 @@ export function DraftImportDialog({
     try {
       let pid = projectId;
       if (!pid) {
-        const p = await post<ProjectDTO>('/projects', { title: title.trim() || tr('未命名') });
+        const p = await post<ProjectDTO>('/projects', {
+          title: title.trim() || tr('未命名'),
+          length_unit: unit,
+        });
         pid = p.id;
       }
       const r = await post<DraftImportDTO>(`/projects/${pid}/import-draft`, {
@@ -208,15 +213,15 @@ export function DraftImportDialog({
                   onChange={(e) => setKeepPreface(e.target.checked)}
                 />
                 <span>
-                  {tr('第一个章节标题之前还有')} {split.preface.replace(/\s/g, '').length}{' '}
-                  {tr('字（')}
+                  {tr('第一个章节标题之前还有')} {countText(split.preface, unit)}
+                  {tr('（')}
                   {split.preface.replace(/\s+/g, ' ').slice(0, 40)}
                   {tr('…），作为"序"单独导入')}
                 </span>
               </label>
             )}
             <p className="font-medium" data-testid="draft-summary">
-              {tr('将导入')} {chapters.length} {tr('章，共')} {total.toLocaleString()} {tr('字')}
+              {tr('将导入')} {chapters.length} {tr('章，共')} {withUnit(total, unit)}
             </p>
             <ol className="max-h-72 space-y-1 overflow-y-auto rounded border border-stone-200 p-2 dark:border-stone-800">
               {chapters.map((c, i) => (
@@ -232,9 +237,7 @@ export function DraftImportDialog({
                   <span className="min-w-0 flex-1 truncate text-stone-500">
                     {c.content.replace(/\s+/g, ' ').slice(0, 80)}
                   </span>
-                  <span className="shrink-0 text-stone-400">
-                    {c.content.replace(/\s/g, '').length} {tr('字')}
-                  </span>
+                  <span className="shrink-0 text-stone-400">{countText(c.content, unit)}</span>
                 </li>
               ))}
             </ol>

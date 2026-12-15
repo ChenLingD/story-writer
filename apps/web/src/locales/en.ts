@@ -7,9 +7,7 @@ export const en: Record<string, string> = {
   '请求失败 ({0})': 'Request failed ({0})',
   // components/ChapterDiff.tsx
   '…未改动': '…unchanged',
-  '字…': 'words…',
   '两个版本内容相同。': 'The two versions are identical.',
-  字: 'words',
   '删除线是旧版本，绿色是新版本': 'Strikethrough is the old version, green is the new one',
   // components/ui.tsx
   关闭: 'Close',
@@ -686,7 +684,6 @@ export const en: Record<string, string> = {
   '采用这组节拍（可再编辑）': 'Use these beats (still editable)',
   // features/chat/ChatPanel.tsx
   '正在写入正文…': 'Writing into the text…',
-  '字（右侧实时显示）': 'words (shown live on the right)',
   去故事图看看: 'Open story map',
   去人物页看看: 'Open characters',
   去看冲突: 'View conflicts',
@@ -811,8 +808,6 @@ export const en: Record<string, string> = {
   '这类提议暂不支持自动应用，可以手动参考。':
     "This kind of proposal can't be applied automatically yet; use it as a reference.",
   // features/chat/ToChapterDialog.tsx
-  '已放进「{0}」正文（{1} 字）。在右边检查、修改，满意后点"✔ 标记定稿"。':
-    'Put into the text of "{0}" ({1} words). Check and edit it on the right, then click "✔ Mark as final" when you\'re happy.',
   放进章节正文: 'Put into chapter text',
   '只放你在消息里选中的部分。': 'Only the part you selected in the message.',
   '已自动去掉开场白、夹在中间的【这一场的关键】之类的说明，以及结尾给你的备注。请检查一下，可以直接在框里改。':
@@ -821,7 +816,6 @@ export const en: Record<string, string> = {
     "Didn't find obvious opening remarks or notes. Below is the whole reply; delete whatever isn't part of the story.",
   '加粗、标题符号已去掉。': 'Bold and heading marks were removed.',
   放进哪一章: 'Which chapter',
-  '（已有 {0} 字）': '({0} words already)',
   已有正文时: 'If the chapter has text',
   '替换（旧的留在历史里）': 'Replace (old text stays in history)',
   接在后面: 'Append',
@@ -919,7 +913,6 @@ export const en: Record<string, string> = {
     'e.g. ^===(.+)===$ (the part in parentheses becomes the title)',
   自定义规则: 'Custom rule',
   第一个章节标题之前还有: 'Before the first chapter heading there are',
-  '字（': 'words (',
   '…），作为"序"单独导入': '…), imported separately as "Preface"',
   将导入: 'Will import',
   '章，共': 'chapters,',
@@ -1588,9 +1581,7 @@ export const en: Record<string, string> = {
   'ST 角色卡': 'ST character card',
   草稿抽取: 'Draft extraction',
   // 使用指引、篇幅、模板、导入导出
-  '每章默认（约 {0} 字）': 'Chapter default (about {0} words)',
   不限字数: 'No limit',
-  '约 {0} 字': 'About {0} words',
   从列表选: 'Pick from list',
   请选择模型: 'Choose a model',
   '{0}（不在服务商的列表里）': "{0} (not in the provider's list)",
@@ -1605,15 +1596,11 @@ export const en: Record<string, string> = {
   长篇: 'Long',
   篇幅: 'Length',
   '📏 篇幅': '📏 Length',
-  '全书约 {0} 字，每章约 {1} 字，共 {2} 章左右。选了之后还可以再调。':
-    'About {0} words in total, about {1} per chapter, around {2} chapters. You can adjust it afterwards.',
   全书约: 'Whole book: about',
   没定: 'Not set',
   每章: 'Per chapter',
   每章字数: 'Words per chapter',
   '大约 {0} 章': 'About {0} chapters',
-  '已写 {0} 字（{1}%）': '{0} words written ({1}%)',
-  '已写 {0} 字': '{0} words written',
   '把文件拖到这里，或者点这里选文件': 'Drag files here, or click to choose',
   '世界书是 .json 文件；角色卡是一张 .png 图片（或 .json）。可以一次选多个。':
     'A world book is a .json file; a character card is a .png image (or .json). You can pick several at once.',
@@ -1650,9 +1637,7 @@ export const en: Record<string, string> = {
   '✓ 已采用，之后写正文按这个字数来': '✓ In use; text will be written to this length',
   去调整: 'Adjust',
   采用: 'Use this',
-  '全书约 {0} 字': 'About {0} words in total',
   '{0} 章': '{0} chapters',
-  '每章约 {0} 字': 'About {0} words per chapter',
   '按「{0}」来做。': 'Follow "{0}".',
   '下一步：': 'Next: ',
   我的模板: 'My templates',
@@ -1662,15 +1647,11 @@ export const en: Record<string, string> = {
   '❓ 看看每个部分是做什么的': '❓ See what each part is for',
   '这条回复像是一整章正文。它现在只在聊天里，要放进章节才算数。':
     'This reply looks like a whole chapter. Right now it is only in the chat; put it into a chapter to keep it in your book.',
-  '要放进去的只有 {0} 字，比现有正文（{1} 字）短很多。确认一下内容是不是完整的。':
-    'You are about to put in only {0} words, much shorter than the current text ({1} words). Check that nothing is missing.',
   写正文: 'Write text',
   '写第{0}章《{1}》': 'Write chapter {0}, "{1}"',
   '新建第{0}章并开始写': 'Create chapter {0} and start writing',
   '正文会直接写进右边的章节，不会写在聊天里。':
     'The text goes straight into the chapter on the right, not into the chat.',
-  ' 这一章已有 {0} 字，会被新版本替换，旧的随时能撤销回来。':
-    ' This chapter already has {0} words. They will be replaced by the new version; you can undo back to them at any time.',
   ' 会按你确认过的节拍写。': ' It will follow the beats you confirmed.',
   写多长: 'Length',
   这一章写多长: 'Length of this chapter',
@@ -1775,7 +1756,6 @@ export const en: Record<string, string> = {
   'AI 写正文时按每章字数来。之后在大纲页随时能改，也可以和 AI 商量着定。':
     'The AI writes each chapter to this length. You can change it any time in the Outline tab, or work it out with the AI.',
   还没想好: 'Not decided yet',
-  '{0}：全书约 {1} 字，每章约 {2} 字': '{0}: about {1} words in total, about {2} per chapter',
   '聊天（AI 在对话里回答）': 'Chat (the AI answers in the conversation)',
   整理大纲: 'Build outline',
   规划节拍: 'Plan beats',
@@ -1974,4 +1954,33 @@ export const en: Record<string, string> = {
     'Save requests you often make to the AI, then use them with one click or have them included every time.',
   '改的是发给 AI 的原文。改坏了可以随时恢复默认。':
     'This changes the exact text sent to the AI. If something goes wrong, you can restore the default at any time.',
+  // 字数单位
+  中文字: 'Chinese characters',
+  英文单词: 'words',
+  '（右侧实时显示）': '(shown live on the right)',
+  '每章默认（约 {0}）': 'Chapter default (about {0})',
+  '约 {0}': 'About {0}',
+  '全书约 {0}，每章约 {1}，共 {2} 章左右。选了之后还可以再调。':
+    'About {0} in total, about {1} per chapter, around {2} chapters. You can adjust it afterwards.',
+  '已写 {0}（{1}%）': '{0} written ({1}%)',
+  '已写 {0}': '{0} written',
+  长度按: 'Count in',
+  长度单位: 'Length unit',
+  '全书约 {0}': 'About {0} in total',
+  '每章约 {0}': 'About {0} per chapter',
+  '（已有 {0}）': '({0} already)',
+  '已放进「{0}」正文（{1}）。在右边检查、修改，满意后点"✔ 标记定稿"。':
+    'Put into the text of "{0}" ({1}). Check and edit it on the right, then click "✔ Mark as final" when you\'re happy.',
+  '要放进去的只有 {0}，比现有正文（{1}）短很多。确认一下内容是不是完整的。':
+    'You are about to put in only {0}, much shorter than the current text ({1}). Check that nothing is missing.',
+  ' 这一章已有 {0}，会被新版本替换，旧的随时能撤销回来。':
+    ' This chapter already has {0}. They will be replaced by the new version; you can undo back to them at any time.',
+  正文用什么语言写: 'Language of the story',
+  '决定长度怎么算：中文数汉字，英文数单词。和界面语言无关，之后可以改。':
+    'Decides how length is counted: Chinese characters for Chinese, words for English. Independent of the interface language; you can change it later.',
+  '中文（按{0}计）': 'Chinese (counted in {0})',
+  '英文（按{0}计）': 'English (counted in {0})',
+  '{0}：全书约 {1}，每章约 {2}': '{0}: about {1} in total, about {2} per chapter',
+  '中文故事数的是汉字：一个汉字算 1，标点和空格不算，数字和夹着的英文单词各算 1。\n英文故事数的是单词（words）。都不是 token 数。\n有些统计工具按英文规则数中文，会把一整句算成一个词，数出来会小很多。':
+    "Chinese stories are counted in Chinese characters: each character counts as 1, punctuation and spaces don't count, and each number or English word counts as 1.\nEnglish stories are counted in words. Neither is a token count.\nSome tools count Chinese by English rules and treat a whole phrase as one word, so their number comes out much smaller.",
 };

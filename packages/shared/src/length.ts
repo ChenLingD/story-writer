@@ -99,18 +99,35 @@ export function detectWriteIntent(input: string): WriteIntent | null {
   };
 }
 
-/** 模型一次能写得比较扎实的长度；更长的章节分几次接着写 */
-const PART_WORDS = 1500;
+/**
+ * 每次写多少。模型一次写出来的长度常常偏差三成，分得细一些，后面几次才有机会补回来。
+ */
+const PART_WORDS = 600;
 
 /** 目标字数要分几次写 */
 export function writingParts(target: number | null): number {
   if (!target) return 1;
-  return Math.min(12, Math.max(1, Math.round(target / PART_WORDS)));
+  return Math.min(20, Math.max(1, Math.round(target / PART_WORDS)));
 }
 
-/** 常见篇幅：全书字数 + 每章字数（章数由两者相除得出） */
-export const LENGTH_PRESETS = [
-  { key: 'short', total: 12_000, chapter: 2000 },
-  { key: 'medium', total: 60_000, chapter: 3000 },
-  { key: 'long', total: 240_000, chapter: 4000 },
-] as const;
+export type LengthUnit = 'zh' | 'en';
+
+/**
+ * 常见篇幅：全书字数 + 每章字数（章数由两者相除得出）。
+ * 中文按中文字、英文按单词，两边的习惯不同，不能直接用同一组数。
+ */
+export const LENGTH_PRESETS = {
+  zh: [
+    { key: 'short', total: 12_000, chapter: 2000 },
+    { key: 'medium', total: 60_000, chapter: 3000 },
+    { key: 'long', total: 240_000, chapter: 4000 },
+  ],
+  en: [
+    { key: 'short', total: 7500, chapter: 1500 },
+    { key: 'medium', total: 30_000, chapter: 2500 },
+    { key: 'long', total: 90_000, chapter: 3000 },
+  ],
+} as const satisfies Record<
+  LengthUnit,
+  readonly { key: 'short' | 'medium' | 'long'; total: number; chapter: number }[]
+>;

@@ -475,7 +475,7 @@ function mockReply(system: string, user: string): string {
   }
   if (system.includes('[任务:写作]')) {
     // 定了字数时，按要求的字数写够
-    const want = Number(/写约 (\d+) 字/.exec(user)?.[1] ?? 0);
+    const want = Number(/写约 (\d+) 个/.exec(user)?.[1] ?? 0);
     const text = [
       '雨还没有停。',
       '',

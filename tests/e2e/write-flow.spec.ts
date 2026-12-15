@@ -27,6 +27,15 @@ test('说"可以写了吗" → 确认条 → 正文写到右边，并且写够�
   await expect(page.getByLabel('每章字数')).toHaveValue('3000');
   await page.screenshot(shot('flow-01-length'));
 
+  // 单位写清楚，换成英文单词时档位跟着换
+  const length = page.getByRole('region', { name: '篇幅' });
+  await expect(length.getByText('已写 0 中文字（0%）')).toBeVisible();
+  await length.getByLabel('长度单位').selectOption('en');
+  await expect(length.getByText('已写 0 英文单词（0%）')).toBeVisible();
+  await expect(page.getByLabel('每章字数')).toHaveValue('2500');
+  await length.getByLabel('长度单位').selectOption('zh');
+  await expect(page.getByLabel('每章字数')).toHaveValue('3000');
+
   // 还没有章节也能直接说"写第一章"
   await input.fill('那第一章可以写了吗');
   await input.press('Enter');
