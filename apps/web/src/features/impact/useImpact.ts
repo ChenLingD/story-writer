@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ChangeRecordDTO, ConflictDTO, ConsistencyResultDTO, ImpactDTO } from '@sw/shared';
+import type {
+  ChangeRecordDTO,
+  ConflictDTO,
+  ConflictFixDTO,
+  ConsistencyResultDTO,
+  ImpactDTO,
+} from '@sw/shared';
 import { del, get, post, put } from '../../api.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
@@ -69,8 +75,9 @@ export function useImpactActions(projectId: string) {
     check,
     dismiss: m((changeId: string) => post<ChangeRecordDTO>(`${base}/changes/${changeId}/dismiss`)),
     revert: m((changeId: string) => post(`${base}/changes/${changeId}/revert`)),
-    rewrite: m((a: { id: string; replacement?: string }) =>
-      post(`${base}/conflicts/${a.id}/rewrite`, { replacement: a.replacement }),
+    /** 应用改法（改后文或改前文） */
+    apply: m((a: { id: string; chapter_id: string; edits: ConflictFixDTO['edits'] }) =>
+      post(`${base}/conflicts/${a.id}/apply`, { chapter_id: a.chapter_id, edits: a.edits }),
     ),
     bridge: m((a: { id: string; text?: string }) =>
       post(`${base}/conflicts/${a.id}/bridge`, { text: a.text }),

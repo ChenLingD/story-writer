@@ -837,7 +837,6 @@ export const en: Record<string, string> = {
   可能不一致: 'Possibly inconsistent',
   留意: 'Watch',
   未处理: 'Unresolved',
-  已改后文: 'Later text revised',
   在后续圆回来: 'Tie up later',
   保留: 'Keep',
   已撤回修改: 'Edit reverted',
@@ -852,7 +851,7 @@ export const en: Record<string, string> = {
   的修改: ' edit',
   '把{0}恢复到修改前的版本？（修改后的版本仍在历史里）':
     'Restore {0} to the version before the edit? (The edited version stays in history.)',
-  'D ↶ 撤回这次修改': 'D ↶ Revert this edit',
+  '↶ 撤回这次修改': '↶ Revert this edit',
   '已处理的冲突（': 'Resolved conflicts (',
   待圆事项: 'Loose ends',
   '没有待圆事项。处理冲突时选"在后续圆回来"，或者在下面手动添加。':
@@ -868,9 +867,7 @@ export const en: Record<string, string> = {
   已圆回来: 'Tied up',
   件: 'items',
   跳到原文: 'Jump to text',
-  'A 改后文': 'A Revise later text',
-  'B 在后续圆回来': 'B Tie up later',
-  'C 保留': 'C Keep',
+  改后文: 'Revise later text',
   改成: 'Change to',
   应用到: 'Apply',
   怎么圆回来: 'How to tie it up',
@@ -1360,12 +1357,10 @@ export const en: Record<string, string> = {
     'Restore this chapter to the version before the edit; all conflicts caused by this edit are closed. The edited version stays in history and can be restored later.',
   '前面的章节改过，可能和后面已经写好的内容对不上。检查一下会更放心，也可以不理会。':
     "An earlier chapter was edited and may no longer fit what's already written later. Checking gives peace of mind, but you can also ignore it.",
-  'A 改后文：把后面这段原文换成和新内容一致的写法。可以先在框里改，看过对比再应用；应用后成为那一章的新版本。':
-    'A Revise later text: replace this passage in the later chapter with wording consistent with the new content. Edit it in the box first and review the comparison before applying; it becomes a new version of that chapter.',
-  'B 在后续圆回来：不改已经写好的这段，而是在后面的章节里交代清楚。采纳后记为"待圆事项"，之后规划节拍和写作时会提醒 AI，处理完再标记。':
-    'B Tie up later: don\'t change this passage; explain it in a later chapter instead. Once adopted it\'s recorded as a "loose end", and the AI is reminded when planning beats and writing later; mark it when done.',
-  'C 保留：这是有意为之或者无关紧要，标记为已知差异，以后不再提示。':
-    "C Keep: it's intentional or doesn't matter. Mark it as a known difference and stop flagging it.",
+  '在后续圆回来：不改已经写好的这段，而是在后面的章节里交代清楚。采纳后记为"待圆事项"，之后规划节拍和写作时会提醒 AI，处理完再标记。':
+    'Tie up later: don\'t change this passage; explain it in a later chapter instead. Once adopted it\'s recorded as a "loose end", and the AI is reminded when planning beats and writing later; mark it when done.',
+  '保留：这是有意为之或者无关紧要，标记为已知差异，以后不再提示。':
+    "Keep: it's intentional or doesn't matter. Mark it as a known difference and stop flagging it.",
   '前文改过后，决定在后面的章节里交代的事。规划节拍、写作、修订后面的章节时，AI 会看到这些事项并找合适的地方圆回来；圆好后点"✓ 已圆回来"。':
     'Things to explain in later chapters after an earlier chapter changed. When planning beats, writing or revising later chapters, the AI sees these items and finds a good place to tie them up; click "✓ Tied up" when done.',
   '故事图里的伏笔。有"伏笔→回收"连线的算已回收。点伏笔跳到原文。':
@@ -1736,8 +1731,8 @@ export const en: Record<string, string> = {
     'Settle or skip them one by one. The AI keeps settled decisions in mind, even after a long chat.',
   '改了前面的章节之后，后面有没有对不上的地方，在这里检查和处理。':
     'After you change an earlier chapter, check here whether later parts still fit, and fix them.',
-  '平时不用管。改过已写好的章节后来看一眼，AI 会列出冲突，你决定改后文还是圆回来。':
-    'You can ignore it most of the time. After changing a finished chapter, take a look: the AI lists the conflicts, and you decide whether to change the later text or explain it later in the story.',
+  '平时不用管。改过已写好的章节后来看一眼，AI 会列出冲突，你决定改后文、改前文，还是以后圆回来。':
+    'You can ignore it most of the time. After changing a finished chapter, take a look: the AI lists the conflicts, and you decide whether to change the later text, change the earlier text, or explain it later in the story.',
   'ⓘ 这一页是做什么的？': 'ⓘ What is this tab for?',
   '这是什么：': 'What it is: ',
   '怎么用：': 'How to use it: ',
@@ -2016,4 +2011,31 @@ export const en: Record<string, string> = {
     'Jot down the effect you want and AI turns it into specific, actionable instructions, keeping every point you wrote. The result goes into the box first; it takes effect only when you click "Save template".',
   '还是根据你原来写的内容，换一个写法。觉得上一次更好，点"撤销"就能回去。':
     'Rewrites your original text a different way. If you preferred the last one, click "Undo" to go back.',
+  // 冲突：改后文 / 改前文
+  改前文: 'Revise earlier text',
+  已改正文: 'Text revised',
+  改哪一章: 'Chapter to change',
+  '后面这段原文保持不动。': 'The later passage stays as it is.',
+  '改成（第 {0} 处）': 'Change to (edit {0})',
+  这一处不改: 'Skip this edit',
+  '不满意？告诉 AI 想怎么改': 'Not happy? Tell AI how to change it',
+  '想怎么改（可以不写，让 AI 判断）': 'How to change it (optional; AI decides if left blank)',
+  '例如：把这一章里提前说破的那句删掉': 'e.g. cut the line that gives it away too early',
+  '例如：语气再犹豫一点；只改称呼，其他别动':
+    'e.g. make the tone more hesitant; change only the form of address',
+  '没有成功，正文没有变。原因：': "That didn't work; the text is unchanged. Reason: ",
+  'AI 正在想怎么改…': 'AI is working out a fix…',
+  '🔄 让 AI 重新改': '🔄 Ask AI to redo it',
+  '✨ 让 AI 给出改法': '✨ Ask AI for a fix',
+  '应用后，这一章会提示"改过，还没检查"。把要改的都改完，再检查一次就行。':
+    'After applying, this chapter will be marked as edited but not checked. Finish all your changes, then check once.',
+  '改有冲突的这一章，让它和前面的新内容一致。可以直接用现成的建议，自己再改，或者写明想怎么改让 AI 重写。看过对比、点"应用"后才写进正文。':
+    'Change the conflicting chapter to match the new earlier content. Use the suggestion as is, edit it yourself, or tell AI how to redo it. Nothing is written until you review the diff and click "Apply".',
+  '后面的写法留着不动，改前面的章节来配合它。可以选改哪一章，写明想怎么改，AI 给出改法。看过对比、点"应用"后才写进正文。':
+    'Keep the later passage and change an earlier chapter to match it. Pick the chapter, say how you want it changed, and AI suggests a fix. Nothing is written until you review the diff and click "Apply".',
+  'AI 会读前后两章和你写的说明，给出改法。只是建议，点"应用"之前正文不会变。':
+    'AI reads both chapters and your note, then suggests a fix. It\'s only a suggestion; the text doesn\'t change until you click "Apply".',
+  给出冲突的改法: 'Suggest a fix for a conflict',
+  '在时间线的冲突上点"改后文"或"改前文"，让 AI 给出改法时。':
+    'When you click "Revise later text" or "Revise earlier text" on a conflict in the Timeline and ask AI for a fix.',
 };

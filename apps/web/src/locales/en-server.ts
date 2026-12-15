@@ -38,6 +38,9 @@ export const enServer: Record<string, string> = {
     "The AI didn't return any polished text. Your original is unchanged; you can try again.",
   'AI 用了不存在的变量，这次结果不能用。你的原文没有变，可以再试一次。':
     "The AI used a variable that doesn't exist, so this result can't be used. Your original is unchanged; you can try again.",
+  '只能改有冲突的这一章，或者它前面的章节':
+    'You can only change the conflicting chapter or one before it',
+  没有要应用的改动: 'There are no changes to apply',
   模型没有按格式返回建议: "The model didn't return suggestions in the expected format",
   模型没有给出修改建议: "The model didn't suggest any changes",
   '模型没有给出改写后的文字，请重试': "The model didn't return rewritten text; please retry",
@@ -151,6 +154,11 @@ export const enServerPatterns: [RegExp, string][] = [
   [
     /^暂不支持自动应用「(.*)」类提议$/s,
     'Proposals of kind "$1" can\'t be applied automatically yet',
+  ],
+  [/^改了第(\d+)章$/, 'Changed chapter $1'],
+  [
+    /^AI 没有给出能用的改法(?:：(.*))?。可以写明想怎么改，再试一次。$/s,
+    "The AI didn't give a usable fix. Say how you want it changed and try again. $1",
   ],
   [/^模型没有按格式返回(.*)$/s, "The model didn't return $1 in the expected format"],
   [/^正在为第(\d+)章《(.*)》生成摘要…$/s, 'Generating summary for chapter $1 "$2"…'],

@@ -33,7 +33,9 @@ const INTRO: Record<ArtifactTab, { what: string; todo: string }> = {
   },
   timeline: {
     what: tr('改了前面的章节之后，后面有没有对不上的地方，在这里检查和处理。'),
-    todo: tr('平时不用管。改过已写好的章节后来看一眼，AI 会列出冲突，你决定改后文还是圆回来。'),
+    todo: tr(
+      '平时不用管。改过已写好的章节后来看一眼，AI 会列出冲突，你决定改后文、改前文，还是以后圆回来。',
+    ),
   },
 };
 

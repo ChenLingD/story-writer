@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ChapterDTO, ConflictDTO, StoryMapDTO } from '@sw/shared';
 import { get } from '../../api.ts';
-import { TextDiff } from '../../components/TextDiff.tsx';
 import { HelpTip, Tip } from '../../components/Tooltip.tsx';
 import { Button, Textarea, cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { useChapters } from '../../queries.ts';
 import { useUI } from '../../store.ts';
+import { ConflictFix } from './ConflictFix.tsx';
 import { ImpactResult } from './ImpactResult.tsx';
 import { useImpact, useImpactActions } from './useImpact.ts';
 
@@ -25,7 +25,7 @@ const SEVERITY: Record<ConflictDTO['severity'], { label: string; cls: string }> 
 };
 const STATUS_LABEL: Record<ConflictDTO['status'], string> = {
   open: tr('未处理'),
-  rewritten: tr('已改后文'),
+  rewritten: tr('已改正文'),
   bridged: tr('在后续圆回来'),
   kept: tr('保留'),
   reverted: tr('已撤回修改'),
@@ -163,7 +163,7 @@ export function TimelineTab({ projectId }: { projectId: string }) {
                   }}
                   tip={HELP.impact_revert}
                 >
-                  {tr('D ↶ 撤回这次修改')}
+                  {tr('↶ 撤回这次修改')}
                 </Button>
               )}
             </div>
@@ -191,7 +191,11 @@ export function TimelineTab({ projectId }: { projectId: string }) {
                       {tr('：')}
                       {c.problem}
                     </span>
-                    <span>{STATUS_LABEL[c.status]}</span>
+                    <span>
+                      {c.status === 'rewritten' && c.resolution
+                        ? trMsg(c.resolution)
+                        : STATUS_LABEL[c.status]}
+                    </span>
                     {c.status === 'kept' && (
                       <button className="hover:underline" onClick={() => a.reopen.mutate(c.id)}>
                         {tr('重新打开')}
@@ -288,8 +292,7 @@ function ConflictCard({
   label: (id: string | null) => string;
 }) {
   const a = useImpactActions(projectId);
-  const [mode, setMode] = useState<'rewrite' | 'bridge' | null>(null);
-  const [rewrite, setRewrite] = useState(c.rewrite);
+  const [mode, setMode] = useState<'later' | 'earlier' | 'bridge' | null>(null);
   const [bridge, setBridge] = useState(c.bridge);
   const sev = SEVERITY[c.severity];
   return (
@@ -314,23 +317,29 @@ function ConflictCard({
       )}
       <p>{c.problem}</p>
       <div className="flex flex-wrap gap-1.5">
-        {c.quote && c.rewrite && (
-          <Button
-            size="sm"
-            variant={mode === 'rewrite' ? 'primary' : undefined}
-            onClick={() => setMode(mode === 'rewrite' ? null : 'rewrite')}
-            tip={HELP.conflict_rewrite}
-          >
-            {tr('A 改后文')}
-          </Button>
-        )}
+        <Button
+          size="sm"
+          variant={mode === 'later' ? 'primary' : undefined}
+          onClick={() => setMode(mode === 'later' ? null : 'later')}
+          tip={HELP.conflict_rewrite}
+        >
+          {tr('改后文')}
+        </Button>
+        <Button
+          size="sm"
+          variant={mode === 'earlier' ? 'primary' : undefined}
+          onClick={() => setMode(mode === 'earlier' ? null : 'earlier')}
+          tip={HELP.conflict_earlier}
+        >
+          {tr('改前文')}
+        </Button>
         <Button
           size="sm"
           variant={mode === 'bridge' ? 'primary' : undefined}
           onClick={() => setMode(mode === 'bridge' ? null : 'bridge')}
           tip={HELP.conflict_bridge}
         >
-          {tr('B 在后续圆回来')}
+          {tr('在后续圆回来')}
         </Button>
         <Button
           size="sm"
@@ -338,30 +347,11 @@ function ConflictCard({
           onClick={() => a.keep.mutate(c.id)}
           tip={HELP.conflict_keep}
         >
-          {tr('C 保留')}
+          {tr('保留')}
         </Button>
       </div>
-      {mode === 'rewrite' && (
-        <div className="space-y-1.5">
-          <div className="rounded border border-stone-200 p-2 font-serif dark:border-stone-800">
-            <TextDiff before={c.quote} after={rewrite} />
-          </div>
-          <Textarea
-            rows={3}
-            value={rewrite}
-            onChange={(e) => setRewrite(e.target.value)}
-            aria-label={tr('改成')}
-          />
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={a.rewrite.isPending || !rewrite.trim()}
-            onClick={() => a.rewrite.mutate({ id: c.id, replacement: rewrite })}
-          >
-            {tr('应用到')}
-            {label(c.chapter_id)}
-          </Button>
-        </div>
+      {(mode === 'later' || mode === 'earlier') && (
+        <ConflictFix key={mode} projectId={projectId} conflict={c} side={mode} label={label} />
       )}
       {mode === 'bridge' && (
         <div className="space-y-1.5">

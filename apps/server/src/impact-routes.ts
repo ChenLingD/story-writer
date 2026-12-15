@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
-import { applyEdits } from '@sw/shared';
 import { HttpError } from './db/util.ts';
+import { applyFix, suggestFix } from './harness/conflict-fix.ts';
 import { checkConsistency, checkImpact } from './harness/impact.ts';
 import type { Repos } from './repo/index.ts';
 
@@ -29,39 +29,22 @@ export function registerImpactRoutes(app: Hono, repos: Repos) {
     );
     return c.json(impact.change(pid(c), rec.id));
   });
-  /** D 撤回这次修改：恢复到修改前的版本 */
+  /** 撤回这次修改：恢复到修改前的版本 */
   app.post(`${base}/changes/:chid/revert`, (c) =>
     c.json({ version: impact.revert(pid(c), c.req.param('chid')) }),
   );
 
-  /** A 修改后文：把冲突原文换成建议的写法（可以先改再应用） */
-  app.post(`${base}/conflicts/:cid/rewrite`, async (c) => {
-    const p = pid(c);
-    const conflict = impact.conflict(p, c.req.param('cid'));
-    const body = (await c.req.json().catch(() => ({}))) as { replacement?: string };
-    const replacement = body.replacement ?? conflict.rewrite;
-    if (!conflict.quote || !replacement.trim())
-      throw new HttpError(422, '这条冲突没有可以直接替换的原文，可以选"圆回来"或手动修改');
-    const text = projects.headVersion(p, conflict.chapter_id)?.content ?? '';
-    const r = applyEdits(text, [{ quote: conflict.quote, replacement }]);
-    if (!r.applied[0])
-      throw new HttpError(409, '正文里找不到这段原文了（可能已经改过），没有应用。');
-    const no = projects.chapters(p).findIndex((x) => x.id === conflict.source_chapter_id) + 1;
-    const version = impact.quietly(() =>
-      projects.saveContent(
-        p,
-        conflict.chapter_id,
-        r.text,
-        'revise',
-        `按第${no}章的修改调整：${conflict.problem}`.slice(0, 120),
-      ),
-    );
-    return c.json({
-      conflict: impact.resolveConflict(p, conflict.id, 'rewritten', '改了后文'),
-      version,
-    });
-  });
-  /** B 在后续圆回来：变成待圆事项 */
+  /** 让 AI 按作者的说明给出改法（改后文或改前文），不写入正文 */
+  app.post(`${base}/conflicts/:cid/suggest`, async (c) =>
+    c.json(
+      await suggestFix(repos, pid(c), c.req.param('cid'), await c.req.json(), c.req.raw.signal),
+    ),
+  );
+  /** 应用作者确认过的改法 */
+  app.post(`${base}/conflicts/:cid/apply`, async (c) =>
+    c.json(applyFix(repos, pid(c), c.req.param('cid'), await c.req.json())),
+  );
+  /** 在后续圆回来：变成待圆事项 */
   app.post(`${base}/conflicts/:cid/bridge`, async (c) => {
     const p = pid(c);
     const conflict = impact.conflict(p, c.req.param('cid'));
@@ -76,7 +59,7 @@ export function registerImpactRoutes(app: Hono, repos: Repos) {
       bridge,
     });
   });
-  /** C 保留不处理 / 重新打开 */
+  /** 保留不处理 / 重新打开 */
   app.post(`${base}/conflicts/:cid/keep`, (c) =>
     c.json(impact.resolveConflict(pid(c), c.req.param('cid'), 'kept', '保留，不处理')),
   );

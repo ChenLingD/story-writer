@@ -4,6 +4,7 @@ import type {
   ChapterDTO,
   ChapterVersionDTO,
   ConflictDTO,
+  ConflictFixDTO,
   ConsistencyResultDTO,
   ConversationDTO,
   FinalizeResultDTO,
@@ -103,7 +104,7 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     expect((await check(0)).changes).toEqual([]);
   });
 
-  it('改前面的章节才记录；多次修改合并成一条；检查后定位到后文冲突；A 改后文', async () => {
+  it('改前面的章节才记录；多次修改合并成一条；检查后定位到后文冲突；改后文', async () => {
     await put(2, '第三章的正文，改了一点。');
     expect((await overview()).changes).toHaveLength(0);
 
@@ -135,9 +136,11 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     const applied = await call<{ conflict: ConflictDTO; version: ChapterVersionDTO }>(
       app,
       'POST',
-      `${base}/conflicts/${c.id}/rewrite`,
+      `${base}/conflicts/${c.id}/apply`,
+      { edits: [{ quote: c.quote, replacement: c.rewrite }] },
     );
     expect(applied.conflict.status).toBe('rewritten');
+    expect(applied.conflict.resolution).toBe('改了第2章');
     expect(applied.version.source).toBe('revise');
     expect(await content(1)).toBe('哥哥的遗像推门进来，说了一句话。\n\n雨停了。');
     expect((await chapters())[1]!.conflicts).toBe(0);
@@ -146,7 +149,43 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     await expect(check(0)).rejects.toThrow(/没有还没检查的修改/);
   });
 
-  it('B 圆回来变成待圆事项并进入后续章节的上下文；C 保留；D 撤回修改', async () => {
+  it('按作者的说明给改法：可以改后文，也可以改前文；对不上就整个不应用', async () => {
+    await put(0, '林夏的哥哥三年前就死了。\n\n她没有告诉任何人。');
+    const c = (await check(0)).conflicts[0]!;
+    const suggest = (body: object) =>
+      call<ConflictFixDTO>(app, 'POST', `${base}/conflicts/${c.id}/suggest`, body);
+    const apply = (body: object) =>
+      call<{ conflict: ConflictDTO }>(app, 'POST', `${base}/conflicts/${c.id}/apply`, body);
+
+    // 改后文，带说明；只是建议，正文没有变
+    const a = await suggest({ instruction: '改成失踪' });
+    expect(a.understanding).toContain('改成失踪');
+    expect(a.edits[0]).toEqual({
+      quote: '哥哥推门进来，说了一句话。',
+      replacement: '失踪多年的哥哥推门进来，说了一句话。',
+    });
+    expect(await content(1)).toMatch(/^哥哥推门进来/);
+    await expect(suggest({ instruction: '模拟失败' })).rejects.toThrow('没有给出能用的改法');
+    await expect(suggest({ chapter_id: ch[2]!.id })).rejects.toThrow('或者它前面的章节');
+
+    // 改前文：后文不动。有一处对不上就整个不应用
+    const first = ch[0]!.id;
+    const b = await suggest({ chapter_id: first, instruction: '改成失踪' });
+    expect(b.edits[0]!.quote).toBe('林夏的哥哥三年前就死了。');
+    const bad = { quote: '这句话正文里根本没有出现过', replacement: 'x' };
+    await expect(apply({ chapter_id: first, edits: [...b.edits, bad] })).rejects.toThrow(
+      '找不到这段原文',
+    );
+    expect(await content(0)).toMatch(/^林夏的哥哥三年前/);
+    const r = await apply({ chapter_id: first, edits: b.edits });
+    expect(r.conflict).toMatchObject({ status: 'rewritten', resolution: '改了第1章' });
+    expect(await content(0)).toBe('林夏的失踪多年的哥哥三年前就死了。\n\n她没有告诉任何人。');
+    expect(await content(1)).toMatch(/^哥哥推门进来/);
+    // 前文又变了：提示可以再检查一次
+    expect((await chapters())[0]!.impact_state).toBe('unchecked');
+  });
+
+  it('圆回来变成待圆事项并进入后续章节的上下文；保留；撤回修改', async () => {
     await put(0, '林夏的哥哥三年前就死了。');
     let c = (await check(0)).conflicts[0]!;
     const b = await call<{ conflict: ConflictDTO; bridge: { id: string; text: string } }>(
@@ -166,14 +205,14 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     await call(app, 'PUT', `${base}/bridges/${b.bridge.id}`, { status: 'done' });
     expect((await overview()).bridges[0]!.status).toBe('done');
 
-    // C 保留
+    // 保留
     await put(0, '林夏的哥哥五年前就死了。');
     c = (await check(0)).conflicts[0]!;
     expect((await call<ConflictDTO>(app, 'POST', `${base}/conflicts/${c.id}/keep`)).status).toBe(
       'kept',
     );
 
-    // D 撤回：恢复修改前的版本，不再产生新的修改记录
+    // 撤回：恢复修改前的版本，不再产生新的修改记录
     await put(0, '林夏的哥哥昨天死了。');
     const r = await check(0);
     await call(app, 'POST', `${base}/changes/${r.conflicts[0]!.change_id}/revert`);

@@ -348,6 +348,17 @@ function mockImpact(system: string): string | null {
       ],
     });
   }
+  if (system.includes('[任务:修改影响·给出改法]')) {
+    const body = system.slice(system.lastIndexOf('正文】'));
+    const note = /【作者的说明】\n(.*)/.exec(system)?.[1] ?? '';
+    if (note.includes('模拟失败')) return fence('fix', { understanding: '没看懂', edits: [] });
+    const sentence = /[^。\n\]]*哥哥[^。\n]*。/.exec(body)?.[0].trim() ?? '';
+    const to = note.includes('失踪') ? '失踪多年的哥哥' : '双胞胎哥哥';
+    return fence('fix', {
+      understanding: `作者的说明：${note}`,
+      edits: [{ quote: sentence, replacement: sentence.replace('哥哥', to) }],
+    });
+  }
   if (system.includes('[任务:一致性检查]')) {
     const body = system.slice(system.indexOf('【本章正文】'));
     const sentence = /[^。\n]*蓝眼睛[^。\n]*。/.exec(body)?.[0];

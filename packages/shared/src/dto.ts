@@ -696,13 +696,19 @@ export interface ConflictDTO {
   quote: string;
   problem: string;
   severity: 'hard' | 'maybe' | 'note';
-  /** A 改后文：把 quote 换成这段 */
+  /** 改后文：把 quote 换成这段 */
   rewrite: string;
-  /** B 圆回来：在后续章节怎么交代 */
+  /** 圆回来：在后续章节怎么交代 */
   bridge: string;
   status: 'open' | 'rewritten' | 'bridged' | 'kept' | 'reverted';
   resolution: string;
   created_at: string;
+}
+/** AI 给出的冲突改法：只是建议，作者确认后才写进正文 */
+export interface ConflictFixDTO {
+  /** AI 对作者意图的理解、打算怎么改 */
+  understanding: string;
+  edits: { quote: string; replacement: string }[];
 }
 /** 待圆事项：写 after_chapter_id 之后的章节时加入上下文 */
 export interface BridgeDTO {

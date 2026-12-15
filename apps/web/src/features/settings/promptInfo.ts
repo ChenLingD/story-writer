@@ -137,6 +137,11 @@ export const PROMPT_INFO: Record<string, PromptInfo> = {
     group: G.check,
     when: tr('检查对后文的影响时（第二步，逐章查找）。'),
   },
+  'impact.fix': {
+    label: tr('给出冲突的改法'),
+    group: G.check,
+    when: tr('在时间线的冲突上点"改后文"或"改前文"，让 AI 给出改法时。'),
+  },
   'check.consistency': {
     label: tr('一致性检查'),
     group: G.check,

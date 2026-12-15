@@ -415,15 +415,18 @@ test('使用说明截图', async ({ page }) => {
   await expect(page.getByRole('button', { name: '去看冲突' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: '去看冲突' }).click();
   const conflict = page.getByTestId('conflict');
-  await conflict.getByRole('button', { name: 'A 改后文' }).click();
+  await conflict.getByRole('button', { name: '改前文' }).click();
+  await conflict.getByRole('button', { name: '✨ 让 AI 给出改法' }).click();
+  await expect(conflict.getByLabel('改成', { exact: true })).toBeVisible();
   await shot(page, '35-impact-conflict', [
     { at: aside.getByRole('button', { name: '⚠1' }), n: 1 },
-    { at: conflict.getByRole('button', { name: 'A 改后文' }), n: 2 },
-    { at: conflict.getByRole('button', { name: 'B 在后续圆回来' }), n: 3 },
-    { at: conflict.getByRole('button', { name: 'C 保留' }), n: 4 },
-    { at: page.getByRole('button', { name: /D ↶ 撤回这次修改/ }), n: 5 },
+    { at: conflict.getByRole('button', { name: '改后文' }), n: 2 },
+    { at: conflict.getByRole('button', { name: '改前文' }), n: 3 },
+    { at: conflict.getByRole('button', { name: '在后续圆回来' }), n: 4 },
+    { at: conflict.getByRole('button', { name: '保留' }), n: 5 },
+    { at: page.getByRole('button', { name: /↶ 撤回这次修改/ }), n: 6 },
   ]);
-  await conflict.getByRole('button', { name: 'B 在后续圆回来' }).click();
+  await conflict.getByRole('button', { name: '在后续圆回来' }).click();
   await page.getByLabel('怎么圆回来').fill('第三章交代：那天来的是双胞胎弟弟');
   await page.getByRole('button', { name: '采纳，记为待圆事项' }).click();
   await aside.getByText('灯').click();

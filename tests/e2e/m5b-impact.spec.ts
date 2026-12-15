@@ -70,16 +70,34 @@ test('M5b：改前面的章节 → ◷ 提示 → 检查影响 → 改后文 / �
   await expect(conflict).toContainText('哥哥推门进来，说了一句话。');
   await shot(page, 'm5b-01-conflict');
 
-  // 3. A 改后文：看对比、应用到第二章
-  await conflict.getByRole('button', { name: 'A 改后文' }).click();
-  await expect(conflict.getByLabel('改成')).toHaveValue('哥哥的遗像推门进来，说了一句话。');
+  // 3. 改后文：看对比、应用到第二章
+  await conflict.getByRole('button', { name: '改后文' }).click();
+  await expect(conflict.getByLabel('改成', { exact: true })).toHaveValue(
+    '哥哥的遗像推门进来，说了一句话。',
+  );
+  // 写明想怎么改，让 AI 重写；失败时说明原因，原来的改法还在
+  const note = conflict.getByPlaceholder(/语气再犹豫一点/);
+  await note.fill('模拟失败');
+  await conflict.getByRole('button', { name: '🔄 让 AI 重新改' }).click();
+  await expect(conflict.getByRole('alert')).toContainText('没有给出能用的改法');
+  await expect(conflict.getByLabel('改成', { exact: true })).toHaveValue(
+    '哥哥的遗像推门进来，说了一句话。',
+  );
+  await note.fill('改成失踪');
+  await conflict.getByRole('button', { name: '🔄 让 AI 重新改' }).click();
+  await expect(conflict.getByLabel('改成', { exact: true })).toHaveValue(
+    '失踪多年的哥哥推门进来，说了一句话。',
+  );
+  await expect(conflict.getByRole('alert')).toHaveCount(0);
+  await shot(page, 'm5b-01b-later');
+  await conflict.getByLabel('改成', { exact: true }).fill('哥哥的遗像推门进来，说了一句话。');
   await conflict.getByRole('button', { name: /应用到第2章/ }).click();
   await expect(tab.getByTestId('conflict')).toHaveCount(0);
   await expect(aside.getByRole('button', { name: '⚠1' })).toHaveCount(0);
   await aside.getByText('来客').click();
   await expect(body).toContainText('哥哥的遗像推门进来');
 
-  // 4. 再改一次第一章 → 这次选 B 圆回来 → 第三章正文上方显示待圆事项
+  // 4. 再改一次第一章 → 先看改前文，再选圆回来 → 第三章正文上方显示待圆事项
   await aside.getByText('归来').click();
   await body.getByText(/后来哥哥死了。/).click();
   await page.keyboard.press('End');
@@ -90,7 +108,14 @@ test('M5b：改前面的章节 → ◷ 提示 → 检查影响 → 改后文 / �
   await expect(tab.getByRole('button', { name: '🔍 检查影响' })).toHaveCount(1);
   await tab.getByRole('button', { name: '🔍 检查影响' }).click();
   await expect(tab.getByTestId('conflict')).toBeVisible({ timeout: 15_000 });
-  await tab.getByTestId('conflict').getByRole('button', { name: 'B 在后续圆回来' }).click();
+  await tab.getByTestId('conflict').getByRole('button', { name: '改前文' }).click();
+  await expect(tab.getByLabel('改哪一章').locator('option')).toHaveText(['第1章《归来》']);
+  await tab.getByPlaceholder(/提前说破/).fill('改成失踪');
+  await tab.getByRole('button', { name: '✨ 让 AI 给出改法' }).click();
+  await expect(tab.getByLabel('改成', { exact: true })).toHaveValue(/林夏的失踪多年的哥哥/);
+  await expect(tab.getByRole('button', { name: '应用到第1章《归来》' })).toBeVisible();
+  await shot(page, 'm5b-01c-earlier');
+  await tab.getByTestId('conflict').getByRole('button', { name: '在后续圆回来' }).click();
   await tab.getByLabel('怎么圆回来').fill('第三章交代：来的是双胞胎弟弟');
   await tab.getByRole('button', { name: '采纳，记为待圆事项' }).click();
   await expect(tab.getByText('第三章交代：来的是双胞胎弟弟')).toBeVisible();
