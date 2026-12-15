@@ -3,6 +3,9 @@ import { ApiError } from '../../api.ts';
 import { Tip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
 import { useUI } from '../../store.ts';
+import { useBible } from '../../queries.ts';
+import { ImportDialog } from '../bible/ImportDialog.tsx';
+import { StExportDialog } from '../bible/StExportDialog.tsx';
 import { DraftImportDialog } from './DraftImportDialog.tsx';
 
 import { tr } from '../../i18n';
@@ -40,6 +43,8 @@ export async function restoreFromFile(file: File): Promise<{ project_id: string;
 export function IoMenu({ projectId }: { projectId: string }) {
   const [open, setOpen] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [stDialog, setStDialog] = useState<'import' | 'export' | null>(null);
+  const { data: bible = [] } = useBible(projectId);
   const chapterId = useUI((s) => s.chapterId);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,6 +63,16 @@ export function IoMenu({ projectId }: { projectId: string }) {
         label: tr('📄 导入草稿（TXT / MD）…'),
         tip: HELP.draft_import,
         run: () => setImporting(true),
+      },
+      {
+        label: tr('📚 导入世界书 / 角色卡…'),
+        tip: HELP.bible_import,
+        run: () => setStDialog('import'),
+      },
+      {
+        label: tr('📚 导出世界书到 SillyTavern…'),
+        tip: HELP.bible_export,
+        run: () => setStDialog('export'),
       },
       {
         label: tr('⬇ 导出本章 · Markdown'),
@@ -129,6 +144,17 @@ export function IoMenu({ projectId }: { projectId: string }) {
             ))}
         </div>
       )}
+      <ImportDialog
+        projectId={projectId}
+        open={stDialog === 'import'}
+        onClose={() => setStDialog(null)}
+        existing={bible}
+      />
+      <StExportDialog
+        projectId={projectId}
+        open={stDialog === 'export'}
+        onClose={() => setStDialog(null)}
+      />
       <DraftImportDialog
         open={importing}
         onClose={() => setImporting(false)}

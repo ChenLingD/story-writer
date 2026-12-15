@@ -1,20 +1,30 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ProjectDTO, ProviderDTO, TaskKind, TaskRouteDTO, WritingPace } from '@sw/shared';
 import { del, get, post, put } from '../../api.ts';
 import { Button, Dialog, Field, Input, Select, Textarea, cx } from '../../components/ui.tsx';
+import { ModelPicker } from '../../components/ModelPicker.tsx';
 import { PACES } from '../../labels.ts';
-import { qk, useProject, useProviders, useRoutes } from '../../queries.ts';
+import { qk, useModels, useProject, useProviders, useRoutes } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
-import { tr } from '../../i18n';
+import { PromptsSection } from './PromptsSection.tsx';
+import { tr, trMsg } from '../../i18n';
 type Section = 'providers' | 'routes' | 'prompts' | 'project';
 
 export function SettingsDialog() {
   const open = useUI((s) => s.settingsOpen);
   const setOpen = useUI((s) => s.setSettingsOpen);
   const projectId = useUI((s) => s.projectId);
-  const [section, setSection] = useState<Section>('providers');
+  const wanted = useUI((s) => s.settingsSection) as Section | null;
+  const [picked, setSection] = useState<Section | null>(null);
+  // 从别处指定打开某一页时先显示那一页；之后用户点了哪页就显示哪页
+  const [lastOpen, setLastOpen] = useState(open);
+  if (lastOpen !== open) {
+    setLastOpen(open);
+    if (open && wanted) setSection(wanted);
+  }
+  const section = picked ?? 'providers';
 
   const sections: { key: Section; label: string }[] = [
     { key: 'providers', label: tr('模型服务') },
@@ -135,7 +145,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
   const [temperature, setTemperature] = useState(String(provider?.params.temperature ?? ''));
   const [maxTokens, setMaxTokens] = useState(String(provider?.params.max_tokens ?? ''));
   const [savedId, setSavedId] = useState(provider?.id ?? null);
-  const [models, setModels] = useState<string[]>([]);
+  const { data: models = [], isFetching: loadingModels } = useModels(savedId);
   const [testResult, setTestResult] = useState<string | null>(null);
   const [checkVision, setCheckVision] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -224,36 +234,42 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
           placeholder="sk-…"
         />
       </Field>
-      <Field
-        label={tr('默认模型')}
-        hint={tr('DeepSeek：deepseek-flash（支持图片输入）或 deepseek-v4-pro')}
-      >
+      <div className="space-y-1">
+        <span className="text-xs font-medium text-stone-600 dark:text-stone-400">
+          {tr('默认模型')}
+        </span>
         <div className="flex gap-2">
-          <Input list="model-list" value={model} onChange={(e) => setModel(e.target.value)} />
-          <datalist id="model-list">
-            {models.map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
+          <ModelPicker
+            label={tr('默认模型')}
+            models={models}
+            caps={provider?.model_capabilities}
+            value={model}
+            onChange={setModel}
+            live
+          />
           <Button
             type="button"
-            disabled={busy}
+            className="shrink-0"
+            disabled={busy || loadingModels}
             onClick={() =>
               run(async () => {
                 const id = await save();
-                setModels(await get<string[]>(`/providers/${id}/models`));
+                const list = await get<string[]>(`/providers/${id}/models`);
+                qc.setQueryData(qk.models(id), list);
+                // 还没填模型时直接选上第一个
+                if (!model && list[0]) setModel(list[0]);
               })
             }
           >
-            {tr('获取模型列表')}
+            {loadingModels ? tr('获取中…') : models.length ? tr('刷新列表') : tr('获取模型列表')}
           </Button>
         </div>
-        {models.length > 0 && (
-          <span className="text-xs text-emerald-600">
-            {tr('获取到')} {models.length} {tr('个模型，可在输入框中选择')}
-          </span>
-        )}
-      </Field>
+        <span className="block text-xs text-stone-500">
+          {models.length
+            ? tr('共 {0} 个可用模型，点开下拉框选一个。', models.length)
+            : tr('填好 API Key 后点"获取模型列表"，就能从下拉框里选。')}
+        </span>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label={tr('温度 temperature（可选）')}>
           <Input
@@ -301,7 +317,7 @@ function ProviderForm({ provider, onDone }: { provider: ProviderDTO | null; onDo
                           ? tr(' · 支持图片输入')
                           : tr(' · 不支持图片输入'),
                     )
-                  : `✕ ${r.error}`,
+                  : `✕ ${trMsg(r.error ?? '')}`,
               );
               await qc.invalidateQueries({ queryKey: qk.providers });
               await qc.invalidateQueries({ queryKey: qk.vision });
@@ -448,7 +464,7 @@ function RouteRow({
   providers: ProviderDTO[];
   onChange: (providerId: string, model: string) => void;
 }) {
-  const [model, setModel] = useState(route?.model ?? '');
+  const { data: models = [] } = useModels(route?.provider_id ?? null);
   return (
     <tr className="border-b border-stone-200 dark:border-stone-800">
       <td className="py-2 pr-3">
@@ -460,7 +476,7 @@ function RouteRow({
           value={route?.provider_id ?? ''}
           onChange={(e) => {
             const p = providers.find((x) => x.id === e.target.value);
-            onChange(e.target.value, model || p?.default_model || '');
+            onChange(e.target.value, p?.default_model || '');
           }}
         >
           <option value="">{task.kind === 'chat' ? tr('默认') : tr('跟随对话')}</option>
@@ -472,129 +488,16 @@ function RouteRow({
         </Select>
       </td>
       <td className="w-56 py-2">
-        <Input
-          value={model}
+        <ModelPicker
+          label={tr('{0}用的模型', task.label)}
+          models={models}
+          caps={providers.find((p) => p.id === route?.provider_id)?.model_capabilities}
+          value={route?.model ?? ''}
           disabled={!route}
-          placeholder={tr('模型名')}
-          onChange={(e) => setModel(e.target.value)}
-          onBlur={() =>
-            route && model && model !== route.model && onChange(route.provider_id, model)
-          }
+          onChange={(m) => route && m && onChange(route.provider_id, m)}
         />
       </td>
     </tr>
-  );
-}
-
-// ---------------- 提示词 ----------------
-
-interface PromptItem {
-  key: string;
-  content: string;
-  default: string;
-  is_custom: boolean;
-}
-
-const PROMPT_LABELS: Record<string, string> = {
-  'system.base': tr('基础系统提示（所有任务共用）'),
-  'mode.brainstorm': tr('构思'),
-  'mode.outline': tr('大纲'),
-  'mode.beats': tr('节拍'),
-  'mode.write': tr('写作（规划写作）'),
-  'mode.write_quick': tr('写作（快速）'),
-  'mode.write_freeform': tr('写作（自由续写）'),
-  'mode.summarize': tr('章节摘要'),
-  'portrait.describe': tr('人物画像 · 按照片描述'),
-  'portrait.polish': tr('人物画像 · 润色'),
-  'portrait.split': tr('人物画像 · 拆分到分段'),
-  'portrait.template': tr('人物画像 · 建议分段'),
-  'map.extract': tr('故事图 · 从章节提取事件'),
-  'map.revise': tr('故事图 · 按批注修订'),
-  'characters.track': tr('人物 · 定稿后跟踪经历和状态'),
-  'characters.classify': tr('人物 · 分类建议'),
-  'import.extract': tr('导入草稿 · 整理人物和设定'),
-  'impact.analyze': tr('修改影响 · 找出改了什么、哪些章可能受影响'),
-  'impact.locate': tr('修改影响 · 在受影响的章节里定位冲突'),
-  'check.consistency': tr('一致性检查'),
-};
-
-function PromptsSection() {
-  const qc = useQueryClient();
-  const { data = [] } = useQuery({
-    queryKey: qk.prompts,
-    queryFn: () => get<PromptItem[]>('/prompts'),
-  });
-  const [selected, setSelected] = useState('system.base');
-  const item = data.find((p) => p.key === selected);
-
-  return (
-    <div className="flex h-full gap-4">
-      <ul className="w-44 shrink-0 space-y-1 text-sm">
-        {data.map((p) => (
-          <li key={p.key}>
-            <button
-              className={cx(
-                'w-full rounded px-2 py-1 text-left',
-                selected === p.key
-                  ? 'bg-stone-200 dark:bg-stone-800'
-                  : 'hover:bg-stone-100 dark:hover:bg-stone-800',
-              )}
-              onClick={() => setSelected(p.key)}
-            >
-              {PROMPT_LABELS[p.key] ?? p.key}
-              {p.is_custom && <span className="ml-1 text-xs text-amber-600">{tr('已修改')}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {item && (
-        <PromptEditor
-          key={`${item.key}:${item.content}`}
-          item={item}
-          onSaved={(d) => qc.setQueryData(qk.prompts, d)}
-        />
-      )}
-    </div>
-  );
-}
-
-function PromptEditor({ item, onSaved }: { item: PromptItem; onSaved: (d: PromptItem[]) => void }) {
-  const [draft, setDraft] = useState(item.content);
-  const save = useMutation({
-    mutationFn: () => put<PromptItem[]>(`/prompts/${item.key}`, { content: draft }),
-    onSuccess: onSaved,
-  });
-  const reset = useMutation({
-    mutationFn: () => del<PromptItem[]>(`/prompts/${item.key}`),
-    onSuccess: onSaved,
-  });
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <p className="text-xs text-stone-500">
-        {tr('可用变量：')}
-        {'{{title}}'} {tr('书名、')}
-        {'{{chapter_no}}'} {tr('章节序号、')}
-        {'{{chapter_title}}'} {tr('章节标题。所有提示词完全由你决定。')}
-      </p>
-      <Textarea
-        rows={16}
-        className="font-mono text-xs"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-      />
-      <div className="flex gap-2">
-        <Button
-          variant="primary"
-          disabled={draft === item.content || save.isPending}
-          onClick={() => save.mutate()}
-        >
-          {tr('保存')}
-        </Button>
-        <Button disabled={!item.is_custom || reset.isPending} onClick={() => reset.mutate()}>
-          {tr('恢复默认')}
-        </Button>
-      </div>
-    </div>
   );
 }
 

@@ -1,20 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ChapterDTO, ConversationDTO, MessageDTO, WorkMode } from '@sw/shared';
-import { countWords, looksLikeChapterEdit } from '@sw/shared';
+import type {
+  ChapterDTO,
+  ConversationDTO,
+  CustomTemplateDTO,
+  MessageDTO,
+  WorkMode,
+} from '@sw/shared';
+import {
+  countWords,
+  detectWriteIntent,
+  looksLikeChapterDraft,
+  looksLikeChapterEdit,
+} from '@sw/shared';
 import { post } from '../../api.ts';
 import { Markdown } from '../../components/Markdown.tsx';
 import { Tip } from '../../components/Tooltip.tsx';
 import { Button, Textarea, cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { modeLabel } from '../../labels.ts';
-import { qk, useChapters, useConversation, useTurn } from '../../queries.ts';
+import { qk, useChapters, useConversation, useTemplates, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { useFinalize } from '../artifact/useFinalize.ts';
 import { useStoryFlow, type NextAction, type StoryFlow } from '../workspace/flow.ts';
 import { BlockCard } from './BlockCards.tsx';
 import { ProposalList } from './ProposalCards.tsx';
 import { ToChapterDialog } from './ToChapterDialog.tsx';
+import { WriteCard, type PendingWrite } from './WriteCard.tsx';
 
 import { tr, trData } from '../../i18n';
 export function ChatPanel({ projectId }: { projectId: string }) {
@@ -33,6 +45,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const flow = useStoryFlow(projectId);
   const finalize = useFinalize(projectId);
   const [input, setInput] = useState('');
+  const [pending, setPending] = useState<(PendingWrite & { fromChat: boolean }) | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const createChapters = useMutation({
@@ -68,7 +81,44 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     if (busy || !input.trim()) return;
     // 当前章有正文、话里是在要求改正文时，按"修改正文"处理（AI 给出可确认的修改卡片）
     const edit = !!flow.chapter && flow.chapter.word_count > 0 && looksLikeChapterEdit(input);
+    const intent = edit ? null : detectWriteIntent(input);
+    const no = intent && writeTarget(intent.chapter);
+    if (no) {
+      setPending({ no, text: input.trim(), words: intent.words, fromChat: true });
+      setInput('');
+      return;
+    }
     runMode(edit ? 'revise' : 'brainstorm');
+  };
+
+  /** 作者想写的是第几章；该先定稿当前章、或章号对不上时返回 null（按普通对话处理） */
+  const writeTarget = (which: number | 'next' | null): number | null => {
+    // 说"写下一章"、但当前章写了还没定稿：走对话，由定稿建议卡片接手
+    if (which === 'next' && flow.chapter?.word_count && flow.chapter.status !== 'final')
+      return null;
+    const no = which === 'next' ? flow.chapterNo + 1 : (which ?? (flow.chapterNo || 1));
+    return no <= chapters.length + 1 ? no : null;
+  };
+
+  /** 从菜单发起：写正文先过一下确认条（写多长、要不要先列场景） */
+  const runAction = (mode: WorkMode, writeAction?: 'continue') => {
+    if (mode !== 'write' || writeAction) return runMode(mode, writeAction);
+    setPending({ no: flow.chapterNo, text: input.trim(), words: null, fromChat: false });
+    setInput('');
+  };
+
+  const runTemplate = (t: CustomTemplateDTO) => {
+    if (busy) return;
+    const text = input.trim();
+    setInput('');
+    if (t.mode === 'write' || t.mode === 'beats') setTab('text');
+    void turn({
+      mode: t.mode,
+      input: text || tr('按「{0}」来做。', t.name),
+      chapter_id: flow.chapter?.id ?? null,
+      template_id: t.id,
+      ...(t.mode === 'write' ? { write_action: 'direct' as const } : {}),
+    });
   };
 
   const runNext = (a: NextAction) => {
@@ -163,6 +213,34 @@ export function ChatPanel({ projectId }: { projectId: string }) {
             {tr('），可以点"▶ 整理成大纲"进入下一步；想继续聊也没问题。')}
           </p>
         )}
+        {pending && (
+          <WriteCard
+            key={`${pending.no}:${pending.text}`}
+            projectId={projectId}
+            pending={pending}
+            chapters={chapters}
+            busy={busy}
+            onClose={() => setPending(null)}
+            onChat={
+              pending.fromChat
+                ? () => {
+                    setPending(null);
+                    void turn({
+                      mode: 'brainstorm',
+                      input: pending.text,
+                      chapter_id: flow.chapter?.id ?? null,
+                    });
+                  }
+                : undefined
+            }
+          />
+        )}
+        {!pending && !busy && flow.next && !!conv?.path.length && (
+          <p className="mb-2 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+            <b>{tr('下一步：')}</b>
+            {flow.next.tip.split('\n')[0]}
+          </p>
+        )}
         <Textarea
           rows={3}
           value={input}
@@ -196,7 +274,13 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               ▶ {flow.next.label}
             </Button>
           )}
-          <ActionsMenu flow={flow} disabled={busy} onRun={runMode} />
+          <ActionsMenu
+            projectId={projectId}
+            flow={flow}
+            disabled={busy}
+            onRun={runAction}
+            onTemplate={runTemplate}
+          />
           <span className="flex-1" />
           {streaming ? (
             <Button
@@ -281,14 +365,22 @@ function FlowSteps({ flow }: { flow: StoryFlow }) {
 
 /** "更多操作"：随时可以直接让 AI 做某件事，每项都写明作用 */
 function ActionsMenu({
+  projectId,
   flow,
   disabled,
   onRun,
+  onTemplate,
 }: {
+  projectId: string;
   flow: StoryFlow;
   disabled: boolean;
   onRun: (m: WorkMode, writeAction?: 'continue') => void;
+  onTemplate: (t: CustomTemplateDTO) => void;
 }) {
+  const { data: all = [] } = useTemplates();
+  const templates = all.filter(
+    (t) => t.enabled && t.usage === 'button' && (!t.project_id || t.project_id === projectId),
+  );
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -327,7 +419,7 @@ function ActionsMenu({
       mode: 'write',
       label: tr('✍ 写{0}', chLabel),
       desc: HELP.act_write,
-      blocked: !ch ? HELP.act_need_chapter : flow.writeBlocked ? HELP.act_write_blocked : undefined,
+      blocked: ch ? undefined : HELP.act_need_chapter,
     },
     {
       mode: 'write',
@@ -359,7 +451,7 @@ function ActionsMenu({
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-30 mb-1 w-80 overflow-hidden rounded-lg border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900"
+          className="absolute bottom-full left-0 z-30 mb-1 max-h-[70vh] w-80 overflow-y-auto rounded-lg border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900"
         >
           <p className="border-b border-stone-100 px-3 py-1.5 text-[11px] text-stone-500 dark:border-stone-800">
             {tr('输入框里的文字会作为补充要求一起发送，也可以留空。')}
@@ -381,6 +473,44 @@ function ActionsMenu({
               </span>
             </button>
           ))}
+          <p className="border-t border-stone-100 px-3 pt-2 pb-1 text-[11px] text-stone-500 dark:border-stone-800">
+            {tr('我的模板')}
+          </p>
+          {templates.map((t) => {
+            const needsChapter = t.mode === 'beats' || t.mode === 'write' || t.mode === 'revise';
+            const blocked =
+              needsChapter && !ch
+                ? HELP.act_need_chapter
+                : t.mode === 'revise'
+                  ? noText
+                  : undefined;
+            return (
+              <button
+                key={t.id}
+                role="menuitem"
+                disabled={!!blocked}
+                title={blocked}
+                onClick={() => {
+                  setOpen(false);
+                  onTemplate(t);
+                }}
+                className="block w-full px-3 py-1.5 text-left text-sm hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-stone-800"
+              >
+                {t.name}
+                <span className="ml-2 text-xs text-stone-500">{modeLabel(t.mode)}</span>
+              </button>
+            );
+          })}
+          <button
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              useUI.getState().openSettings('prompts');
+            }}
+            className="block w-full px-3 pt-1.5 pb-2 text-left text-sm text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
+          >
+            {tr('+ 添加自己的模板…')}
+          </button>
         </div>
       )}
     </div>
@@ -397,11 +527,14 @@ function EmptyChat() {
           {tr('聊得差不多了，点')} <b>{tr('▶ 整理成大纲')}</b>
           {tr('，AI 会把讨论整理成大纲和章节列表。')}
         </li>
-        <li>{tr('然后一章一章来：规划节拍 → 写正文 → 修改 → 定稿。')}</li>
+        <li>{tr('然后一章一章来：在这里说"写第1章"，正文会直接写到右边。')}</li>
       </ol>
       <p className="text-xs text-stone-500">
         {tr('不确定某个按钮做什么？把鼠标停在上面就会显示说明。每一步都可以随时回头修改。')}
       </p>
+      <Button size="sm" onClick={() => useUI.getState().setHelpOpen(true)}>
+        {tr('❓ 看看每个部分是做什么的')}
+      </Button>
     </div>
   );
 }
@@ -483,6 +616,8 @@ function Message({
                     input: draft,
                     parent_id: m.parent_id,
                     chapter_id: m.target?.chapter_id ?? null,
+                    write_action: m.target?.write_action,
+                    template_id: m.target?.template_id ?? undefined,
                   });
                 }}
               >
@@ -523,6 +658,7 @@ function Message({
   }
 
   const text = m.parsed ? m.parsed.text : m.content;
+  const isDraft = m.mode === 'brainstorm' && looksLikeChapterDraft(text);
   return (
     <div className="group space-y-1">
       <div className="text-xs text-stone-400">
@@ -593,6 +729,22 @@ function Message({
       {m.proposals && m.proposals.length > 0 && (
         <ProposalList proposals={m.proposals} projectId={projectId} />
       )}
+      {isDraft && chapters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs dark:border-emerald-800 dark:bg-emerald-950/50">
+          <span className="min-w-0 flex-1">
+            {tr('这条回复像是一整章正文。它现在只在聊天里，要放进章节才算数。')}
+          </span>
+          <Button
+            size="sm"
+            variant="primary"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setToChapter(true)}
+            tip={HELP.to_chapter}
+          >
+            {tr('📄 放进正文')}
+          </Button>
+        </div>
+      )}
       <div className="flex items-center gap-3 text-xs text-stone-400">
         {swipe}
         <Tip content={HELP.regenerate}>
@@ -611,7 +763,7 @@ function Message({
             {tr('↻ 重新生成')}
           </button>
         </Tip>
-        {m.mode !== 'write' && chapters.length > 0 && countWords(text) >= 200 && (
+        {m.mode !== 'write' && chapters.length > 0 && !isDraft && countWords(text) >= 200 && (
           <Tip content={HELP.to_chapter}>
             <button
               className="hover:text-stone-700"

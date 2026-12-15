@@ -42,6 +42,8 @@ import {
 import { MapActionsContext, nodeTypes, type EventData } from './MapNodes.tsx';
 import { Legend } from './Legend.tsx';
 
+import { LangToggle } from '../../components/LangToggle.tsx';
+import { HelpButton } from '../help/HelpGuide.tsx';
 import { tr, trData } from '../../i18n';
 const EDGE_STYLE: Record<string, { stroke: string; strokeWidth: number; dash?: string }> = {
   sequence: { stroke: '#a8a29e', strokeWidth: 1.5 },
@@ -571,6 +573,10 @@ function MapInner({ projectId }: { projectId: string }) {
             ))}
           </Select>
         )}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <HelpButton />
+          <LangToggle />
+        </span>
       </header>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-800 dark:bg-stone-900/40">

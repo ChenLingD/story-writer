@@ -1,3 +1,4 @@
+import { countWords } from '@sw/shared';
 import type { ChatMessage, LLMProvider, StreamOptions, StreamResult } from './types.ts';
 
 /**
@@ -55,7 +56,7 @@ function mockPortrait(system: string): string | null {
     // 系统提示里每段为"- key（标签）：\n内容"
     const out: Record<string, string> = {};
     for (const m of system.matchAll(
-      /^- ([\w一-鿿-]+)（[^）]*）：\n([\s\S]*?)(?=\n- |\n\n只输出)/gm,
+      /^- ([\w一-鿿-]+)（[^）]*）：\n([\s\S]*?)(?=\n- |\n\n(?:## 输出格式|只输出))/gm,
     ))
       out[m[1]!] = `${m[2]!.trim().replace(/[。.]$/, '')}，说话时总是先停顿半拍。`;
     return [
@@ -88,7 +89,11 @@ function mockPortrait(system: string): string | null {
     ].join('\n');
   }
   if (system.includes('[任务:画像拆分]')) {
-    const content = system.split('原文：\n')[1]?.split('\n\n只输出')[0]?.trim() ?? '';
+    const content =
+      system
+        .split('原文：\n')[1]
+        ?.split(/\n\n(?:## 输出格式|只输出)/)[0]
+        ?.trim() ?? '';
     return sectionsBlock({ personality: content, _rest: '' });
   }
   return null;
@@ -469,7 +474,9 @@ function mockReply(system: string, user: string): string {
     ].join('\n');
   }
   if (system.includes('[任务:写作]')) {
-    return [
+    // 定了字数时，按要求的字数写够
+    const want = Number(/写约 (\d+) 字/.exec(user)?.[1] ?? 0);
+    const text = [
       '雨还没有停。',
       '',
       '林夏站在旧宅门口，伸手摸向门框上方。钥匙还在那里，冰凉，带着铁锈的气味。',
@@ -478,11 +485,28 @@ function mockReply(system: string, user: string): string {
       '',
       '头顶忽然传来一声轻响。是阁楼。',
     ].join('\n');
+    let out = text;
+    while (countWords(out) < want) out += `\n\n${text}`;
+    return out;
   }
   if (system.includes('[任务:摘要]')) {
     const m = /^第(\d+)章/.exec(user);
     return `（模拟摘要）第${m?.[1] ?? '?'}章：林夏在雨夜回到旧宅，屋内陈设如旧，阁楼传来响动，悬念留到下一章。`;
   }
+  // 篇幅：作者说想写中篇时，给出一个可以直接采用的建议
+  if (/中篇/.test(user))
+    return [
+      '中篇比较合适：故事只有一条主线，六万字能写透，又不会拖。',
+      '',
+      '```sw:length',
+      JSON.stringify({
+        total_words: 60000,
+        chapters: 20,
+        chapter_words: 3000,
+        reason: '主线单一，二十章足够展开。',
+      }),
+      '```',
+    ].join('\n');
   const reply = `（模拟回复）我理解你的想法：「${user.slice(0, 40)}」。我们可以从主角的动机开始聊。`;
   // 待办：说到主角时登记一个新问题，并提议关闭"主角"必备项（Q2）
   if (/主角/.test(user)) {

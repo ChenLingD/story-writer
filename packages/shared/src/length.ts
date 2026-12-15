@@ -1,0 +1,116 @@
+/** 篇幅（字数）相关的纯函数：从作者的话里读出字数、写作意图，以及把长章节拆成几次写 */
+
+const CN_DIGIT: Record<string, number> = {
+  零: 0,
+  〇: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+
+/** 中文或阿拉伯数字 → 数值（支持到"九千九百""一万二""十二"）；读不懂返回 null */
+export function parseCnNumber(s: string): number | null {
+  const t = s.trim();
+  if (/^\d+(\.\d+)?$/.test(t)) return Number(t);
+  const m = /^(.*)万(.*)$/.exec(t);
+  if (m) {
+    const hi = parseCnNumber(m[1]!);
+    if (hi === null) return null;
+    if (!m[2]) return hi * 10000;
+    // "一万二" = 12000；"一万两千" = 12000
+    const lo = m[2].length === 1 && m[2] in CN_DIGIT ? CN_DIGIT[m[2]]! * 1000 : parseCnNumber(m[2]);
+    return lo === null ? null : hi * 10000 + lo;
+  }
+  let total = 0;
+  let digit: number | null = null;
+  let lastUnit = 0;
+  for (const c of t) {
+    if (c in CN_DIGIT) digit = CN_DIGIT[c]!;
+    else if (c === '千' || c === '百' || c === '十') {
+      const u = c === '千' ? 1000 : c === '百' ? 100 : 10;
+      total += (digit ?? 1) * u;
+      digit = null;
+      lastUnit = u;
+    } else return null;
+  }
+  if (digit !== null) total += lastUnit >= 100 ? digit * (lastUnit / 10) : digit;
+  return t ? total : null;
+}
+
+/** 从一句话里读出目标字数："3000字""三千字""1.5万字""3k words"；没有提到返回 null */
+export function parseWordTarget(text: string): number | null {
+  const cn =
+    /([\d.]+|[零〇一二两三四五六七八九十百千万]+)\s*([千万kK])?\s*(?:多|来)?\s*(?:个)?字/.exec(
+      text,
+    );
+  const en = /([\d][\d,.]*)\s*(k)?\s*-?\s*words?\b/i.exec(text);
+  const m = cn ?? en;
+  if (!m) return null;
+  const n = parseCnNumber(m[1]!.replace(/,/g, ''));
+  if (!n) return null;
+  const mul = m[2] === '万' ? 10000 : m[2] ? 1000 : 1;
+  const words = Math.round(n * mul);
+  return words >= 100 ? words : null;
+}
+
+const NUM = '[\\d零〇一二两三四五六七八九十百]+';
+const CHAPTER_NO_RE = new RegExp(
+  `第\\s*(${NUM})\\s*[章集回]|\\b(?:chapter|episode)\\s*(\\d+)`,
+  'i',
+);
+const THIS_CHAPTER_RE = /这一?[章集]|本[章集]|\bthis chapter\b/i;
+const NEXT_CHAPTER_RE = /下一?[章集]|\bnext chapter\b/i;
+const WRITE_VERB_RE = /写|动笔|生成|开工|开始(?:吧|了|$)|\bwrite\b|\bdraft\b|\bstart\b/i;
+/** 整句就是"开始写正文"的说法（没提哪一章） */
+const START_WRITING_RE =
+  /开始写(?!得|的)|(?:可以|直接|帮我|请|来)写(?:正文|了|吧)|写正文|动笔(?:写|吧|了)|\b(?:start|begin) writing\b/i;
+/** 在聊怎么写、聊大纲 / 设定，或者说的是已经写过的东西：不是要现在写正文 */
+const NOT_WRITE_RE =
+  /怎么写|如何写|写得|写的|写过|写到|写完|写好|写成|写进|写作(?!吧|了|$)|[不别]要?写|先不|大纲|节拍|梗概|摘要|人设|设定|为什么|建议|想法|聊聊|讨论|\bhow (?:to|should|do)\b|\boutline\b|\bwrote\b|\bwritten\b|\bdon'?t\b/i;
+
+export interface WriteIntent {
+  /** 第几章；next = 下一章；null = 没说，按当前章 */
+  chapter: number | 'next' | null;
+  /** 顺带提到的字数 */
+  words: number | null;
+}
+
+/**
+ * 作者在对话里是不是想现在就写某一章的正文（"那第一章可以写了吗""写第3章，三千字"）。
+ * 只用来弹出"写到右边正文"的确认条，作者确认后才真的写，所以可以稍微宽松。
+ */
+export function detectWriteIntent(input: string): WriteIntent | null {
+  const s = input.trim();
+  if (!s || s.length > 200 || NOT_WRITE_RE.test(s)) return null;
+  const no = CHAPTER_NO_RE.exec(s);
+  const ref = !!no || THIS_CHAPTER_RE.test(s) || NEXT_CHAPTER_RE.test(s);
+  if (!(ref && WRITE_VERB_RE.test(s)) && !START_WRITING_RE.test(s)) return null;
+  const n = no ? parseCnNumber((no[1] ?? no[2])!) : null;
+  return {
+    chapter: n && n > 0 ? n : NEXT_CHAPTER_RE.test(s) ? 'next' : null,
+    words: parseWordTarget(s),
+  };
+}
+
+/** 模型一次能写得比较扎实的长度；更长的章节分几次接着写 */
+const PART_WORDS = 1500;
+
+/** 目标字数要分几次写 */
+export function writingParts(target: number | null): number {
+  if (!target) return 1;
+  return Math.min(12, Math.max(1, Math.round(target / PART_WORDS)));
+}
+
+/** 常见篇幅：全书字数 + 每章字数（章数由两者相除得出） */
+export const LENGTH_PRESETS = [
+  { key: 'short', total: 12_000, chapter: 2000 },
+  { key: 'medium', total: 60_000, chapter: 3000 },
+  { key: 'long', total: 240_000, chapter: 4000 },
+] as const;

@@ -1,13 +1,22 @@
 import type { ChapterDTO, TurnEvent, WritingPace } from '@sw/shared';
-import { matchEntry, splitSwBlocks, tailText, turnRequestSchema } from '@sw/shared';
+import {
+  countWords,
+  matchEntry,
+  splitSwBlocks,
+  tailText,
+  turnRequestSchema,
+  writingParts,
+} from '@sw/shared';
 import { HttpError } from '../db/util.ts';
 import type { Repos } from '../repo/index.ts';
 import { cleanProse } from './clean.ts';
 import { agendaInput, applyAgendaBlocks } from './agenda.ts';
 import { assembleContext } from './context.ts';
+import { lengthSegment, partInstruction } from './length.ts';
 import { mapContextFor } from './storymap.ts';
 import { render, type PromptKey } from './prompts.ts';
 import { describeLLMError } from '../llm/errors.ts';
+import { DEFAULT_MAX_TOKENS, type ChatMessage, type StreamResult } from '../llm/types.ts';
 import { chaptersNeedingSummary, ensureSummary } from './summarize.ts';
 
 export { cleanProse };
@@ -85,10 +94,17 @@ export async function runTurn(
     throw new HttpError(422, '请先选择一个章节');
   }
   const cont = req.mode === 'write' && req.write_action === 'continue';
+  /** 直接写出整章：不受写作节奏限制，没确认节拍也可以 */
+  // 重新生成时沿用原来那次的方式和模板
+  const prior =
+    req.regenerate && req.parent_id ? conversations.message(req.parent_id).target : null;
+  const direct =
+    req.mode === 'write' && !cont && (req.write_action ?? prior?.write_action) === 'direct';
   const beatPlan = chapter ? projects.beats(projectId, chapter.id) : null;
   if (
     req.mode === 'write' &&
     !cont &&
+    !direct &&
     (pace === 'planned' || pace === 'beat_by_beat') &&
     !beatPlan?.confirmed
   ) {
@@ -98,7 +114,9 @@ export async function runTurn(
     );
   }
   const beatNo =
-    req.mode === 'write' && !cont && pace === 'beat_by_beat' ? (beatPlan?.progress ?? 0) + 1 : 0;
+    req.mode === 'write' && !cont && !direct && pace === 'beat_by_beat'
+      ? (beatPlan?.progress ?? 0) + 1
+      : 0;
   if (beatNo && beatNo > (beatPlan?.beats.length ?? 0))
     throw new HttpError(409, '本章的节拍都写完了。可以继续修改，或者标记定稿。');
   if (cont && !(chapter && projects.headVersion(projectId, chapter.id)?.content.trim()))
@@ -130,6 +148,7 @@ export async function runTurn(
   // ---- 1. 写入用户消息（重新生成时复用原用户消息） ----
   let userMessageId: string | null;
   let userText: string;
+  const templateId = req.template_id ?? prior?.template_id ?? null;
   if (req.regenerate) {
     if (!req.parent_id) throw new HttpError(400, '重新生成需要指定用户消息');
     const um = conversations.message(req.parent_id);
@@ -146,7 +165,11 @@ export async function runTurn(
       role: 'user',
       mode: req.mode,
       content: req.input,
-      target: { chapter_id: chapter?.id ?? null },
+      target: {
+        chapter_id: chapter?.id ?? null,
+        ...(templateId ? { template_id: templateId } : {}),
+        ...(direct ? { write_action: 'direct' } : {}),
+      },
     });
   }
 
@@ -170,9 +193,15 @@ export async function runTurn(
     beat_total: beatPlan?.beats.length ?? 0,
     beat_text: beat ? `${beat.text}${beat.notes ? `（${beat.notes}）` : ''}` : '',
   };
-  const append = req.mode === 'write' && appends(pace, cont);
+  const append = req.mode === 'write' && !direct && appends(pace, cont);
   const instructionKey: PromptKey =
-    req.mode === 'write' ? writePromptKey(pace, cont) : (`mode.${req.mode}` as PromptKey);
+    req.mode !== 'write'
+      ? (`mode.${req.mode}` as PromptKey)
+      : direct
+        ? beatPlan?.confirmed
+          ? 'mode.write'
+          : 'mode.write_quick'
+        : writePromptKey(pace, cont);
   const taskInstruction = render(prompts.get(instructionKey), vars);
   const outline = projects.outline(projectId).data;
   const chapterText = chapter ? (projects.headVersion(projectId, chapter.id)?.content ?? '') : '';
@@ -225,7 +254,20 @@ export async function runTurn(
     return row ? [{ no: chapters.indexOf(c) + 1, title: c.title, summary: row.summary }] : [];
   });
 
+  const chapterTarget = chapter ? projects.chapterTarget(projectId, chapter.id) : null;
+  const templates = repos.templates
+    .forTurn(projectId, req.mode, templateId)
+    .map((t) => ({ name: t.name, content: render(t.content, { ...vars, input: userText }) }));
+
   const ctx = assembleContext({
+    length: lengthSegment({
+      project,
+      mode: req.mode,
+      chapterTarget,
+      chapterNo: chNo,
+      writtenWords: chapters.reduce((s, c) => s + c.word_count, 0),
+    }),
+    templates,
     bridges: chapter ? repos.impact.openBridgesFor(projectId, chapter.id).map((b) => b.text) : [],
     systemBase: render(prompts.get('system.base'), vars),
     customSystemPrompt: project.custom_system_prompt,
@@ -277,40 +319,82 @@ export async function runTurn(
   });
 
   // ---- 4. 流式生成 ----
+  // 写整章且定了字数：长章节分几次接着写，每次带上剩余字数，才能真的写到目标长度
+  const target = req.mode === 'write' && !append ? chapterTarget : null;
+  const parts = writingParts(target);
+  const lastUser = ctx.messages[ctx.messages.length - 1]!;
+  const askWith = (extra: string): ChatMessage => ({
+    role: 'user',
+    content: `${String(lastUser.content)}\n\n${extra}`,
+  });
   let output = '';
   let status: 'done' | 'stopped' | 'error' = 'done';
-  let usage: object | undefined;
+  const usages: NonNullable<StreamResult['usage']>[] = [];
   let errorMsg: string | null = null;
-  try {
-    const gen = route.client.stream(ctx.messages, {
-      model: route.model,
-      temperature: route.params.temperature,
-      top_p: route.params.top_p,
-      max_tokens: route.params.max_tokens,
-      signal,
-    });
-    for (;;) {
-      const r = await gen.next();
-      if (r.done) {
-        usage = r.value?.usage;
-        break;
-      }
-      output += r.value;
-      await emit({ type: 'delta', text: r.value });
-      if (req.mode === 'write' && chapter)
-        await emit({ type: 'chapter_delta', chapter_id: chapter.id, text: r.value });
-      if (signal?.aborted) {
-        status = 'stopped';
-        break;
-      }
+  for (let part = 1; part <= parts && status === 'done'; part++) {
+    let messages = ctx.messages;
+    let maxTokens = route.params.max_tokens;
+    if (target) {
+      const ask = partInstruction({
+        target,
+        part,
+        parts,
+        written: countWords(output),
+        beats: beatPlan?.confirmed ? beats : [],
+      });
+      const head = ctx.messages.slice(0, -1);
+      messages =
+        part === 1
+          ? [...head, askWith(ask.text)]
+          : [
+              ...head,
+              lastUser,
+              { role: 'assistant', content: cleanProse(output) },
+              { role: 'user', content: ask.text },
+            ];
+      maxTokens ??= Math.max(DEFAULT_MAX_TOKENS, ask.words * 2 + 1000);
     }
-  } catch (e) {
-    if (signal?.aborted) status = 'stopped';
-    else {
-      status = 'error';
-      errorMsg = describeLLMError(e);
+    const send = async (text: string) => {
+      output += text;
+      await emit({ type: 'delta', text });
+      if (req.mode === 'write' && chapter)
+        await emit({ type: 'chapter_delta', chapter_id: chapter.id, text });
+    };
+    if (part > 1) await send('\n\n');
+    try {
+      const gen = route.client.stream(messages, {
+        model: route.model,
+        temperature: route.params.temperature,
+        top_p: route.params.top_p,
+        max_tokens: maxTokens,
+        signal,
+      });
+      for (;;) {
+        const r = await gen.next();
+        if (r.done) {
+          if (r.value?.usage) usages.push(r.value.usage);
+          break;
+        }
+        await send(r.value);
+        if (signal?.aborted) {
+          status = 'stopped';
+          break;
+        }
+      }
+    } catch (e) {
+      if (signal?.aborted) status = 'stopped';
+      else {
+        status = 'error';
+        errorMsg = describeLLMError(e);
+      }
     }
   }
+  const sum = (k: 'prompt_tokens' | 'completion_tokens') =>
+    usages.reduce((n, u) => n + (u[k] ?? 0), 0);
+  const usage =
+    usages.length > 1
+      ? { prompt_tokens: sum('prompt_tokens'), completion_tokens: sum('completion_tokens') }
+      : usages[0];
 
   // ---- 5. 解析与落库 ----
   let chapterVersionId: string | undefined;

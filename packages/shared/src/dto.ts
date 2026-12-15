@@ -27,6 +27,9 @@ export interface ProjectDTO {
   description: string;
   default_pace: WritingPace;
   custom_system_prompt: string;
+  /** 全书目标字数 / 每章默认字数；null = 没定 */
+  target_words: number | null;
+  chapter_words: number | null;
   current_branch_id: string;
   created_at: string;
   updated_at: string;
@@ -40,6 +43,8 @@ export interface ChapterDTO {
   pace: WritingPace | null;
   head_version_id: string | null;
   word_count: number;
+  /** 这一章单独设的目标字数；null = 跟随项目的每章字数 */
+  target_words: number | null;
   beats_confirmed: boolean;
   /** 摘要状态（章节列表接口返回）：没有 / 最新 / 正文改过后已过期 */
   summary_state?: 'none' | 'fresh' | 'stale';
@@ -63,6 +68,19 @@ export interface ChapterVersionDTO {
   branches?: string[];
 }
 
+/** 作者自己写的模板 */
+export interface CustomTemplateDTO {
+  id: string;
+  project_id: string | null;
+  name: string;
+  mode: WorkMode;
+  usage: 'button' | 'always';
+  content: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface OutlineDTO {
   version_id: string | null;
   data: Outline;
@@ -84,7 +102,11 @@ export interface MessageDTO {
   content: string;
   /** assistant 消息：拆出的结构化块 */
   parsed: { text: string; blocks: SwBlock[] } | null;
-  target: { chapter_id?: string | null } | null;
+  target: {
+    chapter_id?: string | null;
+    template_id?: string | null;
+    write_action?: 'direct';
+  } | null;
   model: string | null;
   status: 'streaming' | 'done' | 'stopped' | 'error';
   created_at: string;

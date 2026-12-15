@@ -9,7 +9,7 @@ import type {
 } from '@sw/shared';
 import { parseStFile } from '@sw/shared';
 import { post } from '../../api.ts';
-import { Button, Dialog, Select } from '../../components/ui.tsx';
+import { Button, Dialog, Select, cx } from '../../components/ui.tsx';
 import { BIBLE_TYPES } from '../../labels.ts';
 import { qk } from '../../queries.ts';
 import { useUI } from '../../store.ts';
@@ -44,6 +44,7 @@ export function ImportDialog({
     { file: string; preview: StImportPreview; avatar?: { data_base64: string; mime: string } }[]
   >([]);
   const [errors, setErrors] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [result, setResult] = useState<number | null>(null);
 
   const reset = () => {
@@ -135,20 +136,58 @@ export function ImportDialog({
   return (
     <Dialog open={open} onClose={close} title={tr('导入 SillyTavern 世界书 / 角色卡')} wide>
       <div className="space-y-4 text-sm">
-        <div className="rounded-lg border border-dashed border-stone-300 p-4 dark:border-stone-700">
+        <label
+          className={cx(
+            'flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center',
+            dragging
+              ? 'border-sky-500 bg-sky-50 dark:bg-sky-950'
+              : 'border-stone-300 hover:border-stone-500 dark:border-stone-700',
+          )}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            void onFiles(e.dataTransfer.files);
+          }}
+        >
+          <span className="font-medium">{tr('把文件拖到这里，或者点这里选文件')}</span>
+          <span className="text-xs text-stone-500">
+            {tr('世界书是 .json 文件；角色卡是一张 .png 图片（或 .json）。可以一次选多个。')}
+          </span>
           <input
             type="file"
             accept=".json,.png,application/json,image/png"
             multiple
+            className="sr-only"
             aria-label={tr('选择文件')}
             onChange={(e) => void onFiles(e.target.files)}
           />
-          <p className="mt-2 text-xs text-stone-500">
-            {tr(
-              '支持 ST 世界书 JSON、角色卡 PNG / JSON（V1/V2/V3，含内嵌世界书）。导入后的条目可以随意修改，不需要和原文件一致。',
-            )}
-          </p>
-        </div>
+        </label>
+        {rows.length === 0 && result === null && (
+          <div className="space-y-2 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+            <p className="font-medium text-stone-800 dark:text-stone-200">{tr('文件在哪里找？')}</p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>
+                {tr(
+                  '从 SillyTavern 导出：世界书面板里选中一本，点导出按钮；角色卡在角色面板里点导出，选 PNG 或 JSON。',
+                )}
+              </li>
+              <li>
+                {tr('直接在 SillyTavern 的文件夹里拿：')}
+                <code>data/default-user/worlds</code> {tr('（世界书）、')}
+                <code>data/default-user/characters</code> {tr('（角色卡）。')}
+              </li>
+              <li>{tr('从角色卡网站下载的 PNG 图片，直接拖进来就行。')}</li>
+            </ul>
+            <p>
+              {tr('选好后会先列出里面的内容，你勾选要哪些，点"导入"才会加进设定集。之后都能改。')}
+            </p>
+          </div>
+        )}
 
         {errors.map((e) => (
           <p key={e} className="text-xs text-red-600">

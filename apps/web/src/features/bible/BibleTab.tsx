@@ -3,12 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BibleEntryDTO, BibleType, SelectiveLogic, TemplateSection } from '@sw/shared';
 import { del, get, post, put } from '../../api.ts';
 import { Button, Field, Input, Select, Textarea, cx } from '../../components/ui.tsx';
-import { HelpTip, Tip } from '../../components/Tooltip.tsx';
+import { HelpTip } from '../../components/Tooltip.tsx';
 import { HELP } from '../../help.ts';
 import { BIBLE_SOURCE, BIBLE_TYPES, LOGIC_LABEL } from '../../labels.ts';
 import { qk, useBible } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { ImportDialog } from './ImportDialog.tsx';
+import { StExportDialog } from './StExportDialog.tsx';
 import { PortraitPanel } from './PortraitPanel.tsx';
 import { TemplateDialog } from './TemplateDialog.tsx';
 
@@ -27,6 +28,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
   const [q, setQ] = useState('');
   const [type, setType] = useState<BibleType | ''>('');
   const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [tplOpen, setTplOpen] = useState<false | 'open' | 'suggest'>(false);
 
   const filtered = useMemo(() => {
@@ -96,18 +98,14 @@ export function BibleTab({ projectId }: { projectId: string }) {
             >
               {tr('⇪ 导入世界书/角色卡')}
             </Button>
-            <Tip content={HELP.bible_export}>
-              <a
-                className={cx(
-                  'inline-flex items-center rounded-md border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800',
-                  entries.length === 0 && 'pointer-events-none opacity-50',
-                )}
-                href={`/api/projects/${projectId}/bible/export/worldbook`}
-                download
-              >
-                {tr('⇩ 导出')}
-              </a>
-            </Tip>
+            <Button
+              size="sm"
+              disabled={entries.length === 0}
+              onClick={() => setExportOpen(true)}
+              tip={HELP.bible_export}
+            >
+              {tr('⇩ 导出')}
+            </Button>
           </div>
           <Button
             size="sm"
@@ -171,6 +169,11 @@ export function BibleTab({ projectId }: { projectId: string }) {
         onClose={() => setImportOpen(false)}
         existing={entries}
         onSuggestSections={() => setTplOpen('suggest')}
+      />
+      <StExportDialog
+        projectId={projectId}
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
       />
       <TemplateDialog
         projectId={projectId}

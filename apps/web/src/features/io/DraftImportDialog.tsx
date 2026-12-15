@@ -9,7 +9,7 @@ import { HELP } from '../../help.ts';
 import { qk, useProviders } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
-import { tr } from '../../i18n';
+import { tr, trMsg } from '../../i18n';
 const RULES: { value: SplitRule; label: string }[] = [
   { value: 'auto', label: tr('自动识别') },
   { value: 'chapter', label: tr('按"第X章 / 第X回 / 楔子"等标题') },
@@ -196,7 +196,9 @@ export function DraftImportDialog({
                 />
               )}
             </div>
-            {split.error && <p className="text-amber-700 dark:text-amber-400">{split.error}</p>}
+            {split.error && (
+              <p className="text-amber-700 dark:text-amber-400">{trMsg(split.error)}</p>
+            )}
             {split.preface && (
               <label className="flex items-start gap-2 text-stone-600 dark:text-stone-400">
                 <input

@@ -1,0 +1,131 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ChapterDTO } from '@sw/shared';
+import { post, put } from '../../api.ts';
+import { LengthSelect } from '../../components/LengthSelect.tsx';
+import { Button } from '../../components/ui.tsx';
+import { HELP } from '../../help.ts';
+import { qk, useProject, useTurn } from '../../queries.ts';
+import { useUI } from '../../store.ts';
+
+import { tr } from '../../i18n';
+
+export interface PendingWrite {
+  /** 第几章（可以正好是最后一章的下一章：会先新建） */
+  no: number;
+  /** 作者的原话，作为写作要求一起发送 */
+  text: string;
+  /** 话里提到的字数 */
+  words: number | null;
+}
+
+/**
+ * 要写正文之前的确认条：写哪一章、写多长、直接写还是先列场景。
+ * 正文会写进右侧章节，不会留在聊天里。
+ */
+export function WriteCard({
+  projectId,
+  pending,
+  chapters,
+  busy,
+  onClose,
+  onChat,
+}: {
+  projectId: string;
+  pending: PendingWrite;
+  chapters: ChapterDTO[];
+  busy: boolean;
+  onClose: () => void;
+  /** 作者只是想聊聊：按普通对话发送 */
+  onChat?: () => void;
+}) {
+  const qc = useQueryClient();
+  const turn = useTurn(projectId);
+  const setError = useUI((s) => s.setError);
+  const { data: project } = useProject(projectId);
+  const chapter = chapters[pending.no - 1] ?? null;
+  const [words, setWords] = useState<number | null>(pending.words ?? chapter?.target_words ?? null);
+  const [starting, setStarting] = useState(false);
+
+  const start = async (how: 'write' | 'beats') => {
+    setStarting(true);
+    try {
+      const ch =
+        chapter ?? (await post<ChapterDTO>(`/projects/${projectId}/chapters`, { title: '' }));
+      if (words !== (ch.target_words ?? null))
+        await put(`/projects/${projectId}/chapters/${ch.id}`, { target_words: words });
+      await qc.invalidateQueries({ queryKey: qk.chapters(projectId) });
+      const ui = useUI.getState();
+      ui.setChapter(ch.id);
+      ui.setTab('text');
+      onClose();
+      void turn({
+        mode: how,
+        input: pending.text,
+        chapter_id: ch.id,
+        ...(how === 'write' ? { write_action: 'direct' as const } : {}),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setStarting(false);
+    }
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label={tr('写正文')}
+      className="mb-2 space-y-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/50"
+    >
+      <p className="font-medium">
+        {chapter
+          ? tr('写第{0}章《{1}》', pending.no, chapter.title || tr('未命名'))
+          : tr('新建第{0}章并开始写', pending.no)}
+      </p>
+      <p className="text-xs text-stone-600 dark:text-stone-400">
+        {tr('正文会直接写进右边的章节，不会写在聊天里。')}
+        {!!chapter?.word_count &&
+          tr(' 这一章已有 {0} 字，会被新版本替换，旧的随时能撤销回来。', chapter.word_count)}
+        {chapter?.beats_confirmed && tr(' 会按你确认过的节拍写。')}
+      </p>
+      <label className="flex items-center gap-2 text-xs">
+        {tr('写多长')}
+        <LengthSelect
+          label={tr('这一章写多长')}
+          value={words}
+          inherited={project?.chapter_words}
+          onChange={setWords}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busy || starting}
+          onClick={() => void start('write')}
+          tip={HELP.write_direct}
+        >
+          {tr('✍ 直接写正文')}
+        </Button>
+        {!chapter?.beats_confirmed && (
+          <Button
+            size="sm"
+            disabled={busy || starting}
+            onClick={() => void start('beats')}
+            tip={HELP.write_beats_first}
+          >
+            {tr('🎬 先列出这章的场景给我看')}
+          </Button>
+        )}
+        {onChat && (
+          <Button size="sm" variant="ghost" onClick={onChat} tip={HELP.write_just_chat}>
+            {tr('💬 只是聊聊')}
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={onClose}>
+          {tr('取消')}
+        </Button>
+      </div>
+    </div>
+  );
+}

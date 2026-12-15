@@ -8,6 +8,7 @@ import type {
   ChapterDTO,
   ChapterVersionDTO,
   ConversationDTO,
+  CustomTemplateDTO,
   OutlineDTO,
   ProjectDTO,
   ProviderDTO,
@@ -30,6 +31,8 @@ export const qk = {
   providers: ['providers'] as const,
   routes: ['routes'] as const,
   prompts: ['prompts'] as const,
+  templates: ['templates'] as const,
+  models: (id: string) => ['models', id] as const,
   bible: (id: string) => ['bible', id] as const,
   style: (id: string) => ['style', id] as const,
   summary: (pid: string, cid: string) => ['summary', pid, cid] as const,
@@ -60,6 +63,18 @@ export const useProviders = () =>
   useQuery({ queryKey: qk.providers, queryFn: () => get<ProviderDTO[]>('/providers') });
 export const useRoutes = () =>
   useQuery({ queryKey: qk.routes, queryFn: () => get<TaskRouteDTO[]>('/task-routes') });
+
+export const useTemplates = () =>
+  useQuery({ queryKey: qk.templates, queryFn: () => get<CustomTemplateDTO[]>('/templates') });
+/** 服务商的模型列表；拿不到（没填 key、连不上）时为空，界面退回手动填写 */
+export const useModels = (providerId: string | null) =>
+  useQuery({
+    queryKey: qk.models(providerId ?? ''),
+    queryFn: () => get<string[]>(`/providers/${providerId}/models`),
+    enabled: !!providerId,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
 
 export const useContent = (pid: string, cid: string | null) =>
   useQuery({

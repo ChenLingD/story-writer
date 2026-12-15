@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ProjectDTO, WritingPace } from '@sw/shared';
+import { LENGTH_PRESETS } from '@sw/shared';
+import { PRESET_LABEL } from '../artifact/LengthBar.tsx';
 import { del, post } from '../../api.ts';
-import { Button, Dialog, Field, Input, Textarea, cx } from '../../components/ui.tsx';
+import { Button, Dialog, Field, Input, Select, Textarea, cx } from '../../components/ui.tsx';
 import { PACES } from '../../labels.ts';
 import { qk, useProjects, useProviders } from '../../queries.ts';
 import { useUI } from '../../store.ts';
@@ -10,6 +12,7 @@ import { HELP } from '../../help.ts';
 import { DraftImportDialog } from '../io/DraftImportDialog.tsx';
 import { restoreFromFile } from '../io/IoMenu.tsx';
 
+import { HelpButton } from '../help/HelpGuide.tsx';
 import { LangToggle } from '../../components/LangToggle.tsx';
 import { tr } from '../../i18n';
 export function ProjectHome() {
@@ -49,6 +52,7 @@ export function ProjectHome() {
       <header className="mb-8 flex items-center gap-3">
         <h1 className="text-2xl font-semibold">Story Writer</h1>
         <span className="ml-auto" />
+        <HelpButton />
         <LangToggle />
         <Button variant="ghost" onClick={() => setSettingsOpen(true)}>
           {tr('⚙ 设置')}
@@ -152,14 +156,24 @@ function NewProjectDialog({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [pace, setPace] = useState<WritingPace>('planned');
+  const [size, setSize] = useState('');
   const qc = useQueryClient();
   const create = useMutation({
-    mutationFn: () => post<ProjectDTO>('/projects', { title, description, default_pace: pace }),
+    mutationFn: () => {
+      const p = LENGTH_PRESETS.find((x) => x.key === size);
+      return post<ProjectDTO>('/projects', {
+        title,
+        description,
+        default_pace: pace,
+        ...(p ? { target_words: p.total, chapter_words: p.chapter } : {}),
+      });
+    },
     onSuccess: (p) => {
       void qc.invalidateQueries({ queryKey: qk.projects });
       setTitle('');
       setDescription('');
       setPace('planned');
+      setSize('');
       onCreated(p);
     },
   });
@@ -183,6 +197,24 @@ function NewProjectDialog({
         </Field>
         <Field label={tr('简介（可选）')}>
           <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <Field
+          label={tr('打算写多长')}
+          hint={tr('AI 写正文时按每章字数来。之后在大纲页随时能改，也可以和 AI 商量着定。')}
+        >
+          <Select value={size} onChange={(e) => setSize(e.target.value)}>
+            <option value="">{tr('还没想好')}</option>
+            {LENGTH_PRESETS.map((p) => (
+              <option key={p.key} value={p.key}>
+                {tr(
+                  '{0}：全书约 {1} 字，每章约 {2} 字',
+                  PRESET_LABEL[p.key],
+                  p.total.toLocaleString(),
+                  p.chapter.toLocaleString(),
+                )}
+              </option>
+            ))}
+          </Select>
         </Field>
         <fieldset className="space-y-2">
           <legend className="text-xs font-medium text-stone-600 dark:text-stone-400">

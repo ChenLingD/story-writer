@@ -33,5 +33,5 @@ test('对话里写好的一集 → 📄 放进正文 → 自动去掉说明 → 
   await expect(editor).not.toContainText('这一场的关键');
   await page.screenshot({ path: 'tests/e2e/.results/screens/to-chapter.png' });
   await page.getByRole('button', { name: '✔ 标记定稿' }).click();
-  await expect(page.getByText(/已定稿/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/^已定稿。/)).toBeVisible({ timeout: 10_000 });
 });

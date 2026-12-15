@@ -53,6 +53,10 @@ export interface ContextInput {
   bridges?: string[];
   /** 前文章节摘要（按章节顺序） */
   summaries?: { no: number; title: string; summary: string }[];
+  /** 篇幅：全书 / 每章 / 本章的目标字数 */
+  length?: string;
+  /** 作者自己的模板：作为附加要求接在任务指令后面 */
+  templates?: { name: string; content: string }[];
   budgetTokens?: number;
   bibleBudgetTokens?: number;
   summaryBudgetTokens?: number;
@@ -197,6 +201,10 @@ export function assembleContext(input: ContextInput): AssembledContext {
   segments.push(seg('task', '任务指令', input.taskInstruction));
 
   if (input.premise?.trim()) segments.push(seg('premise', '作品简介', input.premise.trim()));
+
+  if (input.length?.trim()) segments.push(seg('length', '篇幅', input.length.trim()));
+  for (const t of input.templates ?? [])
+    segments.push(seg('template', `我的模板 · ${t.name}`, t.content));
 
   const ch = input.chapter;
   const chNo = ch ? input.chapters.findIndex((c) => c.id === ch.id) + 1 : 0;
@@ -366,7 +374,8 @@ export function assembleContext(input: ContextInput): AssembledContext {
   const contextBlocks: string[] = [];
   let bibleAdded = false;
   for (const s of segments) {
-    if (s.kind === 'system' || s.kind === 'task' || s.kind === 'history') continue;
+    if (s.kind === 'system' || s.kind === 'task' || s.kind === 'history' || s.kind === 'template')
+      continue;
     if (s.kind === 'bible') {
       if (bibleAdded) continue;
       bibleAdded = true;
@@ -378,7 +387,8 @@ export function assembleContext(input: ContextInput): AssembledContext {
     }
     contextBlocks.push(`【${s.label}】\n${s.content}`);
   }
-  const systemContent = [system, ...contextBlocks, input.taskInstruction].join('\n\n');
+  const extras = (input.templates ?? []).map((t) => `【作者的附加要求：${t.name}】\n${t.content}`);
+  const systemContent = [system, ...contextBlocks, input.taskInstruction, ...extras].join('\n\n');
 
   const userContent = input.userInput || defaultUserInput(input.mode, chNo, ch?.title ?? '');
   segments.push(seg('input', '本次输入', userContent));

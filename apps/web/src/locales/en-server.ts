@@ -3,6 +3,10 @@
  * 没收录的提示原样显示中文。
  */
 export const enServer: Record<string, string> = {
+  '规则写得不对（不是有效的正则表达式）': 'The rule is not a valid regular expression',
+  请填写切分规则: 'Enter a splitting rule',
+  '按这个规则没有找到任何章节标题，整份草稿会作为一章':
+    'No chapter titles match this rule; the whole draft will become one chapter',
   '不能删除正在使用的故事线，请先切换到别的线':
     "Can't delete the storyline in use; switch to another storyline first",
   不能和自己合并: "Can't merge an entry with itself",

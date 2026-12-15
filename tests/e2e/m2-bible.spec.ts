@@ -83,9 +83,13 @@ test('M2：导入世界书/角色卡 → 编辑 → 导出 → 风格卡 → 人
   await shot(page, 'm2-02-bible');
 
   // 4. 导出为 ST 世界书
+  await page.getByRole('button', { name: '⇩ 导出', exact: true }).click();
+  const stExport = page.getByRole('dialog', { name: '导出世界书到 SillyTavern' });
+  await expect(stExport.getByText('3. 导入刚下载的文件')).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('link', { name: '⇩ 导出' }).click();
+  await stExport.getByText('⇩ 下载世界书').click();
   const file = await (await download).path();
+  await page.keyboard.press('Escape');
   const exported = JSON.parse(readFileSync(file, 'utf8')) as {
     entries: Record<string, { comment: string; content: string; position: number }>;
   };
@@ -137,12 +141,13 @@ test('M2：导入世界书/角色卡 → 编辑 → 导出 → 风格卡 → 人
   // 也可以从"更多操作"菜单直接发起写作
   await page.getByRole('button', { name: '更多操作 ▾' }).click();
   await page.getByRole('menuitem', { name: /写第2章/ }).click();
+  await page.getByRole('button', { name: '✍ 直接写正文' }).click();
   await expect(page.getByLabel('章节正文')).toContainText('雨还没有停', { timeout: 15_000 });
   await page.getByRole('button', { name: '📋 本次发送内容' }).last().click();
   const drawer = page.getByRole('complementary');
   await expect(drawer.getByText('前情摘要')).toBeVisible();
   await expect(drawer.getByText('设定 · 守夜人规则（设定）· 常驻')).toBeVisible();
   await expect(drawer.getByText(/设定 · 旧宅（设定）· 命中「旧宅」/)).toBeVisible();
-  await expect(drawer.getByText('风格要求')).toBeVisible();
+  await expect(drawer.getByText('风格要求', { exact: true })).toBeVisible();
   await shot(page, 'm2-05-context');
 });

@@ -22,6 +22,9 @@ interface UIState {
   /** 设定集中选中的条目 */
   bibleEntryId: string | null;
   settingsOpen: boolean;
+  /** 打开设置时先显示哪一页 */
+  settingsSection: string | null;
+  helpOpen: boolean;
   contextMessageId: string | null;
   streaming: StreamingState | null;
   error: string | null;
@@ -46,6 +49,8 @@ interface UIState {
   setTab: (t: ArtifactTab) => void;
   openBibleEntry: (id: string | null) => void;
   setSettingsOpen: (v: boolean) => void;
+  openSettings: (section: string) => void;
+  setHelpOpen: (v: boolean) => void;
   showContext: (id: string | null) => void;
   setStreaming: (
     s: StreamingState | null | ((cur: StreamingState | null) => StreamingState | null),
@@ -65,6 +70,8 @@ export const useUI = create<UIState>((set) => ({
   tab: 'text',
   bibleEntryId: null,
   settingsOpen: false,
+  settingsSection: null,
+  helpOpen: false,
   contextMessageId: null,
   streaming: null,
   error: null,
@@ -93,7 +100,9 @@ export const useUI = create<UIState>((set) => ({
   setChapter: (id) => set({ chapterId: id }),
   setTab: (tab) => set({ tab }),
   openBibleEntry: (bibleEntryId) => set({ bibleEntryId, tab: 'bible' }),
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen, settingsSection: null }),
+  openSettings: (settingsSection) => set({ settingsOpen: true, settingsSection }),
+  setHelpOpen: (helpOpen) => set({ helpOpen }),
   showContext: (contextMessageId) => set({ contextMessageId }),
   setStreaming: (s) => set((st) => ({ streaming: typeof s === 'function' ? s(st.streaming) : s })),
   setError: (error) => set({ error }),

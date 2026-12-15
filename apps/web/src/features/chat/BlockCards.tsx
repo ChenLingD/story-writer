@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ChapterDTO, SwBlock } from '@sw/shared';
-import { beatsSchema, outlineSchema } from '@sw/shared';
+import { beatsSchema, lengthBlockSchema, outlineSchema } from '@sw/shared';
 import { post, put } from '../../api.ts';
 import { Button } from '../../components/ui.tsx';
-import { qk } from '../../queries.ts';
+import { qk, useProject } from '../../queries.ts';
+import { useSetLength } from '../artifact/LengthBar.tsx';
 import { useUI } from '../../store.ts';
 
 import { tr } from '../../i18n';
@@ -26,6 +27,7 @@ export function BlockCard({
   }
   if (block.kind === 'outline')
     return <OutlineCard value={block.value} projectId={projectId} truncated={block.truncated} />;
+  if (block.kind === 'length') return <LengthCard value={block.value} projectId={projectId} />;
   if (block.kind === 'beats')
     return (
       <BeatsCard
@@ -48,6 +50,7 @@ const BLOCK_LABEL: Record<string, string> = {
   beats: tr('节拍'),
   proposals: tr('设定提议'),
   revision: tr('正文修改'),
+  length: tr('篇幅建议'),
 };
 
 /** 结构化块解析失败：先试"重新解析"（不调用模型，解析器改进后可恢复），不行再重新生成 */
@@ -126,6 +129,62 @@ function Card({
         {actions}
       </div>
     </div>
+  );
+}
+
+/** AI 建议的篇幅：采用后，写正文就按这个字数来 */
+function LengthCard({ value, projectId }: { value: unknown; projectId: string }) {
+  const { data: project } = useProject(projectId);
+  const set = useSetLength(projectId);
+  const setTab = useUI((s) => s.setTab);
+  const parsed = lengthBlockSchema.safeParse(value);
+  if (!parsed.success || !project) return null;
+  const v = parsed.data;
+  const ok = (n: number | null) => (n && n >= 100 ? n : null);
+  const per = ok(
+    v.chapter_words ??
+      (v.total_words && v.chapters ? Math.round(v.total_words / v.chapters) : null),
+  );
+  const total = ok(v.total_words ?? (per && v.chapters ? per * v.chapters : null));
+  if (!per && !total) return null;
+  const used = project.chapter_words === per && project.target_words === total;
+  return (
+    <Card
+      title={tr('📏 篇幅建议')}
+      actions={
+        used ? (
+          <>
+            <span className="self-center text-xs text-emerald-600">
+              {tr('✓ 已采用，之后写正文按这个字数来')}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => setTab('outline')}>
+              {tr('去调整')}
+            </Button>
+          </>
+        ) : (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={set.isPending}
+            onClick={() => set.mutate({ target_words: total, chapter_words: per })}
+          >
+            {tr('采用')}
+          </Button>
+        )
+      }
+    >
+      <p>
+        {[
+          total && tr('全书约 {0} 字', total.toLocaleString()),
+          v.chapters && tr('{0} 章', v.chapters),
+          per && tr('每章约 {0} 字', per.toLocaleString()),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {v.reason && <p className="mt-1 text-xs text-stone-500">{v.reason}</p>}
+      {set.error && <p className="mt-1 text-xs text-red-600">{set.error.message}</p>}
+    </Card>
   );
 }
 

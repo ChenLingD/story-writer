@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { useConversation, useProject, useProviders, useRoutes } from '../../queries.ts';
+import {
+  useChapters,
+  useConversation,
+  useProject,
+  useProviders,
+  useRoutes,
+} from '../../queries.ts';
 import { Tip } from '../../components/Tooltip.tsx';
 import { cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
@@ -13,6 +19,7 @@ import { IoMenu } from '../io/IoMenu.tsx';
 import { StoryMapPage } from '../storymap/StoryMapPage.tsx';
 import { CharactersPage } from '../characters/CharactersPage.tsx';
 
+import { HelpButton } from '../help/HelpGuide.tsx';
 import { LangToggle } from '../../components/LangToggle.tsx';
 import { tr } from '../../i18n';
 /** 小于这个宽度时一次只显示一栏（对话 / 作品切换） */
@@ -44,6 +51,7 @@ export function Workspace({ projectId }: { projectId: string }) {
   const setSettingsOpen = useUI((s) => s.setSettingsOpen);
   const chapterId = useUI((s) => s.chapterId);
   const tab = useUI((s) => s.tab);
+  const setChapter = useUI((s) => s.setChapter);
   const view = useUI((s) => s.view);
   const setView = useUI((s) => s.setView);
   const { data: providers = [] } = useProviders();
@@ -76,11 +84,22 @@ export function Workspace({ projectId }: { projectId: string }) {
   const [lastNav, setLastNav] = useState({ chapterId, tab });
   if (lastNav.chapterId !== chapterId || lastNav.tab !== tab) {
     setLastNav({ chapterId, tab });
-    if (narrow) {
+    // 刚打开项目时自动选中章节，不算"切换"
+    if (narrow && (lastNav.chapterId !== null || lastNav.tab !== tab)) {
       setPane('work');
       setDrawerOpen(false);
     }
   }
+
+  // 打开项目自动选中正在写的那一章（第一个还没定稿的），这样"下一步"总有内容。
+  // 放在这里而不是目录里：目录收起时也要生效。
+  const { data: chapters } = useChapters(projectId);
+  useEffect(() => {
+    if (!chapters) return;
+    if (chapters.length && !chapters.some((c) => c.id === chapterId))
+      setChapter((chapters.find((c) => c.status !== 'final') ?? chapters.at(-1)!).id);
+    if (!chapters.length && chapterId) setChapter(null);
+  }, [chapters, chapterId, setChapter]);
 
   const chatRoute = routes.find((r) => r.task_kind === 'chat');
   const modelLabel = chatRoute?.model ?? providers[0]?.default_model ?? tr('未配置模型');
@@ -219,6 +238,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             {tr('⚙ 设置')}
           </button>
         </Tip>
+        <HelpButton />
         <LangToggle />
       </header>
 

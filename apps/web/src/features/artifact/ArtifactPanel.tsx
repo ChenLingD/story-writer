@@ -4,6 +4,7 @@ import { HELP } from '../../help.ts';
 import { useUI, type ArtifactTab } from '../../store.ts';
 import { useAgenda } from '../../queries.ts';
 import { AgendaTab } from '../agenda/AgendaTab.tsx';
+import { TabIntro } from '../help/TabIntro.tsx';
 import { TimelineTab } from '../impact/TimelineTab.tsx';
 import { useImpact } from '../impact/useImpact.ts';
 import { BibleTab } from '../bible/BibleTab.tsx';
@@ -76,6 +77,7 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
           </span>
         ))}
       </div>
+      <TabIntro key={tab} tab={tab} />
       <div
         className={cx('min-h-0 flex-1', tab === 'bible' ? 'overflow-hidden' : 'overflow-y-auto')}
       >

@@ -17,8 +17,6 @@ export interface StoryFlow {
   chapter: ChapterDTO | null;
   chapterNo: number;
   next: NextAction | null;
-  /** 当前章节在"规划写作"下是否还不能写 */
-  writeBlocked: boolean;
   /** 构思必备项进度（来自待办） */
   brainstorm: StageReadiness;
 }
@@ -41,7 +39,6 @@ export function useStoryFlow(projectId: string): StoryFlow {
   const no = idx + 1;
   const pace = chapter?.pace ?? project?.default_pace ?? 'planned';
   const needsBeats = pace === 'planned' || pace === 'beat_by_beat';
-  const writeBlocked = !!chapter && needsBeats && !chapter.beats_confirmed;
 
   const o = outline?.data;
   const hasOutline = !!o && (!!o.logline || !!o.synopsis || o.chapters.length > 0);
@@ -52,7 +49,6 @@ export function useStoryFlow(projectId: string): StoryFlow {
         step: 1,
         chapter,
         chapterNo: no,
-        writeBlocked,
         brainstorm,
         next: {
           kind: 'turn',
@@ -69,7 +65,6 @@ export function useStoryFlow(projectId: string): StoryFlow {
       step: 2,
       chapter,
       chapterNo: no,
-      writeBlocked,
       brainstorm,
       next: o!.chapters.length
         ? { kind: 'create_chapters', label: tr('按大纲创建章节'), tip: HELP.act_create_chapters }
@@ -77,7 +72,7 @@ export function useStoryFlow(projectId: string): StoryFlow {
     };
   }
 
-  const base = { step: 3 as const, chapter, chapterNo: no, writeBlocked, brainstorm };
+  const base = { step: 3 as const, chapter, chapterNo: no, brainstorm };
   if (!chapter) return { ...base, next: null };
 
   if (chapter.status === 'final') {

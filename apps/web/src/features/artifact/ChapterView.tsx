@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterCommentDTO } from '@sw/shared';
 import { post, put } from '../../api.ts';
+import { LengthSelect } from '../../components/LengthSelect.tsx';
 import { Tip } from '../../components/Tooltip.tsx';
 import { Button, Input, Select, cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
@@ -110,6 +111,12 @@ export function ChapterView({ projectId }: { projectId: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
   });
 
+  const setTarget = useMutation({
+    mutationFn: (target_words: number | null) =>
+      put(`/projects/${projectId}/chapters/${chapterId}`, { target_words }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
+  });
+
   if (!chapter) {
     return (
       <div className="mx-auto mt-10 max-w-md space-y-3 p-6 text-sm text-stone-600 dark:text-stone-400">
@@ -147,6 +154,17 @@ export function ChapterView({ projectId }: { projectId: string }) {
           {STATUS[chapter.status].icon} {STATUS[chapter.status].label} ·{' '}
           {chapter.word_count.toLocaleString()} {tr('字')}
         </span>
+        <Tip content={HELP.chapter_length}>
+          <label className="flex items-center gap-1 text-xs text-stone-500">
+            {tr('目标')}
+            <LengthSelect
+              label={tr('本章目标字数')}
+              value={chapter.target_words}
+              inherited={project?.chapter_words}
+              onChange={(v) => setTarget.mutate(v)}
+            />
+          </label>
+        </Tip>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <Button
             size="sm"

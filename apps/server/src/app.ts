@@ -171,6 +171,17 @@ export function createApp(db: Db) {
     return c.json(prompts.list());
   });
 
+  // ---------- 我的模板 ----------
+  app.get('/api/templates', (c) => c.json(repos.templates.list()));
+  app.post('/api/templates', async (c) => c.json(repos.templates.create(await c.req.json()), 201));
+  app.put('/api/templates/:id', async (c) =>
+    c.json(repos.templates.update(c.req.param('id'), await c.req.json())),
+  );
+  app.delete('/api/templates/:id', (c) => {
+    repos.templates.delete(c.req.param('id'));
+    return c.body(null, 204);
+  });
+
   // ---------- 项目 ----------
   app.get('/api/projects', (c) => c.json(projects.list()));
   app.post('/api/projects', async (c) => c.json(projects.create(await c.req.json()), 201));
@@ -231,6 +242,17 @@ export function createApp(db: Db) {
     };
     // 编辑器里接受的 AI 改写（选区改写、按批注修订）单独存成"修订"版本
     const revise = source === 'revise';
+    // 从对话里放进来的一整章：单独成为一个版本，不和手动编辑合并，随时能撤销
+    if (source === 'chat')
+      return c.json(
+        projects.saveContent(
+          c.req.param('id'),
+          c.req.param('cid'),
+          String(content ?? ''),
+          'ai',
+          '来自对话',
+        ),
+      );
     return c.json(
       projects.saveContent(
         c.req.param('id'),

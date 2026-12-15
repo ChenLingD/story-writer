@@ -4,6 +4,7 @@ import type { Outline, OutlineDTO } from '@sw/shared';
 import { post, put } from '../../api.ts';
 import { Button, Field, Input, Textarea } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
+import { LengthBar } from './LengthBar.tsx';
 import { qk, useOutline, useTurn } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
@@ -61,6 +62,7 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
           </Button>
         </div>
       )}
+      <LengthBar projectId={projectId} />
       <Field label={tr('一句话梗概')}>
         <Input value={o.logline} onChange={(e) => edit({ logline: e.target.value })} />
       </Field>

@@ -10,7 +10,7 @@ import { useChapters } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { useImpact, useImpactActions } from './useImpact.ts';
 
-import { tr } from '../../i18n';
+import { tr, trMsg } from '../../i18n';
 const SEVERITY: Record<ConflictDTO['severity'], { label: string; cls: string }> = {
   hard: { label: tr('硬冲突'), cls: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
   maybe: {
@@ -94,7 +94,7 @@ export function TimelineTab({ projectId }: { projectId: string }) {
               {c.error && (
                 <span className="block text-xs text-red-600">
                   {tr('上次检查出错：')}
-                  {c.error}
+                  {trMsg(c.error)}
                 </span>
               )}
             </span>

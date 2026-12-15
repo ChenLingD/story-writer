@@ -54,6 +54,7 @@ export function ToChapterDialog({
       }
       return put<ChapterVersionDTO>(`/projects/${projectId}/chapters/${chapterId}/content`, {
         content,
+        source: 'chat',
       });
     },
     onSuccess: async (v) => {
@@ -131,6 +132,15 @@ export function ToChapterDialog({
             </div>
           )}
         </div>
+        {hasContent && mode === 'replace' && countWords(text) < target!.word_count / 2 && (
+          <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            {tr(
+              '要放进去的只有 {0} 字，比现有正文（{1} 字）短很多。确认一下内容是不是完整的。',
+              countWords(text),
+              target!.word_count,
+            )}
+          </p>
+        )}
         <Textarea
           aria-label={tr('要放进正文的内容')}
           rows={16}

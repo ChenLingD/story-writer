@@ -4,6 +4,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { en } from './locales/en';
+import { enServerPatterns } from './locales/en-server';
 
 const SRC = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
 const CJK = /[一-鿿]/;
@@ -45,6 +46,13 @@ function scan() {
   }
   return { keys, bare };
 }
+
+it('后端报的 API key 错误能翻成英文', () => {
+  const msg =
+    'API key 无效或已失效，请到设置里检查（401 Authentication Fails, Your api key is invalid (request_id: abc)）';
+  const hit = enServerPatterns.find(([re]) => re.test(msg))!;
+  expect(msg.replace(hit[0], hit[1])).toMatch(/^Invalid or expired API key; check it in Settings/);
+});
 
 describe('界面翻译', () => {
   const { keys, bare } = scan();

@@ -106,7 +106,9 @@ export function BeatsPanel({
           )}
           {beats.length === 0 && (
             <p className="text-xs text-stone-500">
-              {tr('还没有节拍。可以让 AI 规划，也可以自己添加。')}
+              {tr(
+                '节拍就是这一章依次发生的几件事。先列出来，你能提前看到 AI 打算怎么写；不想列也可以跳过，直接写正文。',
+              )}
             </p>
           )}
           <ol className="space-y-2">

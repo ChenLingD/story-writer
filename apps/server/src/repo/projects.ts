@@ -16,6 +16,7 @@ import {
   countWords,
   outlineSchema,
   projectInputSchema,
+  wordTargetSchema,
   writingPaceSchema,
 } from '@sw/shared';
 import { z } from 'zod';
@@ -76,10 +77,21 @@ export class ProjectRepo {
     this.tx(() => {
       this.db
         .prepare(
-          `INSERT INTO projects (id, title, description, default_pace, custom_system_prompt, current_branch_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO projects (id, title, description, default_pace, custom_system_prompt, target_words, chapter_words, current_branch_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(id, p.title, p.description, p.default_pace, p.custom_system_prompt, branchId, t, t);
+        .run(
+          id,
+          p.title,
+          p.description,
+          p.default_pace,
+          p.custom_system_prompt,
+          p.target_words,
+          p.chapter_words,
+          branchId,
+          t,
+          t,
+        );
       this.db
         .prepare(
           `INSERT INTO story_branches (id, project_id, name, created_at) VALUES (?, ?, '主线', ?)`,
@@ -99,13 +111,15 @@ export class ProjectRepo {
     const p = presentOnly(projectInputSchema.partial().parse(input), input);
     this.db
       .prepare(
-        `UPDATE projects SET title=?, description=?, default_pace=?, custom_system_prompt=?, updated_at=? WHERE id=?`,
+        `UPDATE projects SET title=?, description=?, default_pace=?, custom_system_prompt=?, target_words=?, chapter_words=?, updated_at=? WHERE id=?`,
       )
       .run(
         p.title ?? cur.title,
         p.description ?? cur.description,
         p.default_pace ?? cur.default_pace,
         p.custom_system_prompt ?? cur.custom_system_prompt,
+        p.target_words === undefined ? cur.target_words : p.target_words,
+        p.chapter_words === undefined ? cur.chapter_words : p.chapter_words,
         now(),
         id,
       );
@@ -341,6 +355,7 @@ export class ProjectRepo {
         pace: r.pace,
         head_version_id: heads[r.id] ?? null,
         word_count: r.wc ?? 0,
+        target_words: r.target_words ?? null,
         beats_confirmed: r.bc === 1,
       }));
   }
@@ -386,15 +401,17 @@ export class ProjectRepo {
         title: z.string(),
         status: chapterStatusSchema,
         pace: writingPaceSchema.nullable(),
+        target_words: wordTargetSchema,
         order_index: z.number(),
       })
       .partial()
       .parse(input);
     this.db
-      .prepare('UPDATE chapters SET title=?, pace=?, order_index=? WHERE id=?')
+      .prepare('UPDATE chapters SET title=?, pace=?, target_words=?, order_index=? WHERE id=?')
       .run(
         p.title ?? cur.title,
         p.pace === undefined ? cur.pace : p.pace,
+        p.target_words === undefined ? cur.target_words : p.target_words,
         p.order_index ?? cur.order_index,
         chapterId,
       );
@@ -511,7 +528,9 @@ export class ProjectRepo {
       this.setHeads(b.id, { ...heads, [chapterId]: id });
       this.setRedo(b, chapterId, []);
       const status = this.chapter(projectId, chapterId).status;
-      if (status === 'empty' || status === 'planning')
+      // 定稿后整章换成了新写的内容：旧的定稿不再成立，退回草稿等作者重新确认
+      const replaced = source === 'ai' && status === 'final' && !!head?.content;
+      if (status === 'empty' || status === 'planning' || replaced)
         this.setStatus(projectId, chapterId, 'draft');
     });
     this.touch(projectId);
@@ -688,6 +707,13 @@ export class ProjectRepo {
     if (ch.status === 'empty') this.setChapterStatus(projectId, chapterId, 'planning');
     this.touch(projectId);
     return this.beats(projectId, chapterId);
+  }
+
+  /** 这一章的目标字数：单章设置优先，其次项目的每章字数；都没设返回 null */
+  chapterTarget(projectId: string, chapterId: string): number | null {
+    return (
+      this.chapter(projectId, chapterId).target_words ?? this.get(projectId).chapter_words ?? null
+    );
   }
 
   effectivePace(projectId: string, chapterId: string | null | undefined): WritingPace {

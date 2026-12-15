@@ -14,6 +14,7 @@ import { CommentRepo } from './comments.ts';
 import { ProviderRepo } from './providers.ts';
 import { SummaryRepo } from './summaries.ts';
 import { ImpactRepo } from './impact.ts';
+import { TemplateRepo } from './templates.ts';
 
 export interface Repos {
   projects: ProjectRepo;
@@ -29,6 +30,7 @@ export interface Repos {
   characters: CharacterRepo;
   comments: CommentRepo;
   impact: ImpactRepo;
+  templates: TemplateRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -53,6 +55,7 @@ export function createRepos(db: Db): Repos {
     storymap: new StoryMapRepo(db.sqlite, projects),
     characters: new CharacterRepo(db.sqlite, projects, bible),
     comments: new CommentRepo(db.sqlite, projects),
+    templates: new TemplateRepo(db.sqlite),
   };
 }
 

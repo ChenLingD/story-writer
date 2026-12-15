@@ -15,6 +15,8 @@ import { RelationView } from './RelationView.tsx';
 import { TableView } from './TableView.tsx';
 import { NONE, matchesSearch, useCharMutation, useOverview } from './shared.ts';
 
+import { LangToggle } from '../../components/LangToggle.tsx';
+import { HelpButton } from '../help/HelpGuide.tsx';
 import { tr } from '../../i18n';
 type Mode = 'category' | 'relation' | 'table';
 const MODES: { value: Mode; label: string }[] = [
@@ -143,6 +145,10 @@ export function CharactersPage({ projectId }: { projectId: string }) {
         <Button size="sm" variant="ghost" onClick={() => setManage(true)} tip={HELP.ch_manage}>
           {tr('⚙ 管理分类')}
         </Button>
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <HelpButton />
+          <LangToggle />
+        </span>
       </header>
 
       {msg && (

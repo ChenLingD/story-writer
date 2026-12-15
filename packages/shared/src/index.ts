@@ -4,6 +4,7 @@ export * from './lenient-json.ts';
 export * from './schemas.ts';
 export * from './dto.ts';
 export * from './text.ts';
+export * from './length.ts';
 export * from './sillytavern.ts';
 export * from './bible-match.ts';
 export * from './chat-prose.ts';

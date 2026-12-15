@@ -82,6 +82,16 @@ test('使用说明截图', async ({ page }) => {
     },
   ]);
 
+  // ---------- 篇幅 ----------
+  await input.fill('我想写个中篇，你觉得多长合适？');
+  await input.press('Enter');
+  await page.getByRole('button', { name: '采用', exact: true }).click();
+  await expect(page.getByText(/✓ 已采用/)).toBeVisible();
+  await page.getByRole('tab', { name: '大纲' }).click();
+  await shot(page, '40-length');
+  // 示例正文很短，之后的截图不限字数
+  await page.getByRole('button', { name: '不限字数' }).click();
+
   // ---------- 大纲 ----------
   await page.getByRole('button', { name: '▶ 整理成大纲' }).click();
   const apply = page.getByRole('button', { name: '应用并创建章节' });
@@ -92,8 +102,19 @@ test('使用说明截图', async ({ page }) => {
   await page.getByRole('tab', { name: '大纲' }).click();
   await shot(page, '07-outline-tab', [{ at: aside, n: 1 }]);
 
-  // ---------- 节拍与写作 ----------
+  // ---------- 怎么用 / 写正文确认条 ----------
+  await page.getByRole('button', { name: '❓ 怎么用' }).click();
+  await shot(page, '41-help');
+  await page.keyboard.press('Escape');
   await aside.getByText('归来').click();
+  await input.fill('那第一章可以写了吗');
+  await input.press('Enter');
+  const writeCard = page.getByRole('region', { name: '写正文' });
+  await expect(writeCard).toBeVisible();
+  await shot(page, '42-write-card', [{ at: writeCard, n: 1 }]);
+  await writeCard.getByRole('button', { name: '取消' }).click();
+
+  // ---------- 节拍与写作 ----------
   await page.getByRole('button', { name: '▶ 规划第1章节拍' }).click();
   await page.getByRole('button', { name: /采用这组节拍/ }).click();
   await expect(page.getByText('未确认')).toBeVisible();

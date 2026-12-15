@@ -47,11 +47,16 @@ export const taskRouteInputSchema = z.object({
 });
 
 // ---------- 项目 ----------
+export const wordTargetSchema = z.number().int().min(100).max(10_000_000).nullable();
+
 export const projectInputSchema = z.object({
   title: z.string().min(1),
   description: z.string().default(''),
   default_pace: writingPaceSchema.default('planned'),
   custom_system_prompt: z.string().default(''),
+  /** 全书目标字数 / 每章默认字数；null = 没定 */
+  target_words: wordTargetSchema.default(null),
+  chapter_words: wordTargetSchema.default(null),
 });
 export type ProjectInput = z.input<typeof projectInputSchema>;
 
@@ -88,9 +93,34 @@ export const turnRequestSchema = z.object({
   regenerate: z.boolean().default(false),
   chapter_id: z.string().nullable().optional(),
   /** 写作模式的变体（M4）：continue = 在章末接着写，不受写作节奏限制 */
-  write_action: z.enum(['continue']).optional(),
+  /** direct = 不管写作节奏，直接写出整章（没有确认节拍也可以） */
+  write_action: z.enum(['continue', 'direct']).optional(),
+  /** 用"我的模板"里的某个按钮模板发起 */
+  template_id: z.string().optional(),
 });
 export type TurnRequest = z.input<typeof turnRequestSchema>;
+
+// ---------- 篇幅（sw:length） ----------
+const looseWords = z.coerce.number().int().positive().nullable().catch(null).default(null);
+/** 模型按作者的想法建议的篇幅，作者点"采用"后写进项目 */
+export const lengthBlockSchema = z.object({
+  total_words: looseWords,
+  chapters: looseWords,
+  chapter_words: looseWords,
+  reason: z.coerce.string().default(''),
+});
+
+// ---------- 我的模板 ----------
+export const customTemplateInputSchema = z.object({
+  name: z.string().trim().min(1, '请填写模板名称').max(40, '模板名称太长了'),
+  mode: workModeSchema,
+  usage: z.enum(['button', 'always']).default('button'),
+  content: z.string().trim().min(1, '请填写模板内容'),
+  enabled: z.boolean().default(true),
+  /** null = 所有项目都能用 */
+  project_id: z.string().nullable().default(null),
+});
+export type CustomTemplateInput = z.output<typeof customTemplateInputSchema>;
 
 // ---------- 设定集（M2） ----------
 export const bibleTypeSchema = z.enum([

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useUI } from './store.ts';
 import { ProjectHome } from './features/projects/ProjectHome.tsx';
 import { Workspace } from './features/workspace/Workspace.tsx';
+import { HelpGuide } from './features/help/HelpGuide.tsx';
 import { SettingsDialog } from './features/settings/SettingsDialog.tsx';
 
 const queryClient = new QueryClient({
@@ -14,6 +15,7 @@ function Root() {
     <>
       {projectId ? <Workspace key={projectId} projectId={projectId} /> : <ProjectHome />}
       <SettingsDialog />
+      <HelpGuide />
     </>
   );
 }

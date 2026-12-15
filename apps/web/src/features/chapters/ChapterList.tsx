@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterDTO } from '@sw/shared';
 import { del, post, put } from '../../api.ts';
@@ -19,12 +19,6 @@ export function ChapterList({ projectId }: { projectId: string }) {
   const streaming = useUI((s) => s.streaming);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<string | null>(null);
-
-  // 默认选中第一章；当前章被删除时回退
-  useEffect(() => {
-    if (chapters.length && !chapters.some((c) => c.id === chapterId)) setChapter(chapters[0]!.id);
-    if (!chapters.length && chapterId) setChapter(null);
-  }, [chapters, chapterId, setChapter]);
 
   const refresh = () => qc.invalidateQueries({ queryKey: qk.chapters(projectId) });
   const create = useMutation({

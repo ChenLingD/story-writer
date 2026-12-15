@@ -7,9 +7,9 @@ export const en: Record<string, string> = {
   '请求失败 ({0})': 'Request failed ({0})',
   // components/ChapterDiff.tsx
   '…未改动': '…unchanged',
-  '字…': 'chars…',
+  '字…': 'words…',
   '两个版本内容相同。': 'The two versions are identical.',
-  字: 'chars',
+  字: 'words',
   '删除线是旧版本，绿色是新版本': 'Strikethrough is the old version, green is the new one',
   // components/ui.tsx
   关闭: 'Close',
@@ -69,8 +69,6 @@ export const en: Record<string, string> = {
   有未保存的修改: 'Unsaved changes',
   '当前节奏不要求节拍，可以直接在左边"更多操作"里选"写本章"。节拍仍然可以写，写作时会作为参考。':
     'The current pace doesn\'t require beats; you can pick "Write this chapter" under "More actions" on the left. You can still write beats — they will be used as a reference while writing.',
-  '还没有节拍。可以让 AI 规划，也可以自己添加。':
-    'No beats yet. Let the AI plan them, or add your own.',
   这个场景发生什么: 'What happens in this scene',
   '备注（可选）：氛围、视角、要埋的伏笔…':
     'Notes (optional): mood, point of view, foreshadowing to plant…',
@@ -318,8 +316,6 @@ export const en: Record<string, string> = {
   '，还发现 {0} 对可能重复的人物': ', and found {0} pairs of possibly duplicate characters',
   '导入 SillyTavern 世界书 / 角色卡': 'Import SillyTavern world book / character card',
   选择文件: 'Choose files',
-  '支持 ST 世界书 JSON、角色卡 PNG / JSON（V1/V2/V3，含内嵌世界书）。导入后的条目可以随意修改，不需要和原文件一致。':
-    "Supports ST world book JSON and character cards as PNG / JSON (V1/V2/V3, including embedded world books). Imported entries can be edited freely and don't need to match the original file.",
   '✓ 已导入': '✓ Imported',
   个条目: 'entries',
   '这个世界可能需要特有的人物分段（例如"种族""境界"）。':
@@ -690,7 +686,7 @@ export const en: Record<string, string> = {
   '采用这组节拍（可再编辑）': 'Use these beats (still editable)',
   // features/chat/ChatPanel.tsx
   '正在写入正文…': 'Writing into the text…',
-  '字（右侧实时显示）': 'chars (shown live on the right)',
+  '字（右侧实时显示）': 'words (shown live on the right)',
   去故事图看看: 'Open story map',
   去人物页看看: 'Open characters',
   去看冲突: 'View conflicts',
@@ -729,8 +725,6 @@ export const en: Record<string, string> = {
   '▶ 整理成大纲': '▶ Build outline',
   '，AI 会把讨论整理成大纲和章节列表。':
     ' and the AI turns the discussion into an outline and chapter list.',
-  '然后一章一章来：规划节拍 → 写正文 → 修改 → 定稿。':
-    'Then go chapter by chapter: plan beats → write → revise → finalize.',
   '不确定某个按钮做什么？把鼠标停在上面就会显示说明。每一步都可以随时回头修改。':
     'Not sure what a button does? Hover over it for an explanation. You can go back and change any step at any time.',
   ' · 第{0}章': ' · Ch. {0}',
@@ -818,7 +812,7 @@ export const en: Record<string, string> = {
     "This kind of proposal can't be applied automatically yet; use it as a reference.",
   // features/chat/ToChapterDialog.tsx
   '已放进「{0}」正文（{1} 字）。在右边检查、修改，满意后点"✔ 标记定稿"。':
-    'Put into the text of "{0}" ({1} chars). Check and edit it on the right, then click "✔ Mark as final" when you\'re happy.',
+    'Put into the text of "{0}" ({1} words). Check and edit it on the right, then click "✔ Mark as final" when you\'re happy.',
   放进章节正文: 'Put into chapter text',
   '只放你在消息里选中的部分。': 'Only the part you selected in the message.',
   '已自动去掉开场白、夹在中间的【这一场的关键】之类的说明，以及结尾给你的备注。请检查一下，可以直接在框里改。':
@@ -827,7 +821,7 @@ export const en: Record<string, string> = {
     "Didn't find obvious opening remarks or notes. Below is the whole reply; delete whatever isn't part of the story.",
   '加粗、标题符号已去掉。': 'Bold and heading marks were removed.',
   放进哪一章: 'Which chapter',
-  '（已有 {0} 字）': '({0} chars already)',
+  '（已有 {0} 字）': '({0} words already)',
   已有正文时: 'If the chapter has text',
   '替换（旧的留在历史里）': 'Replace (old text stays in history)',
   接在后面: 'Append',
@@ -925,7 +919,7 @@ export const en: Record<string, string> = {
     'e.g. ^===(.+)===$ (the part in parentheses becomes the title)',
   自定义规则: 'Custom rule',
   第一个章节标题之前还有: 'Before the first chapter heading there are',
-  '字（': 'chars (',
+  '字（': 'words (',
   '…），作为"序"单独导入': '…), imported separately as "Preface"',
   将导入: 'Will import',
   '章，共': 'chapters,',
@@ -985,11 +979,7 @@ export const en: Record<string, string> = {
     'OpenAI-compatible endpoint, e.g. https://api.deepseek.com',
   '已保存（{0}），留空则不修改': 'Saved ({0}); leave empty to keep it',
   默认模型: 'Default model',
-  'DeepSeek：deepseek-flash（支持图片输入）或 deepseek-v4-pro':
-    'DeepSeek: deepseek-flash (accepts image input) or deepseek-v4-pro',
   获取模型列表: 'Fetch model list',
-  获取到: 'Found',
-  '个模型，可在输入框中选择': 'models; pick one in the input box',
   '温度 temperature（可选）': 'Temperature (optional)',
   '单次最大输出 max_tokens（可选）': 'Max output tokens per call (optional)',
   '默认 8192': 'Default 8192',
@@ -1021,28 +1011,7 @@ export const en: Record<string, string> = {
   默认: 'Default',
   跟随对话: 'Same as chat',
   模型名: 'Model name',
-  '基础系统提示（所有任务共用）': 'Base system prompt (shared by all tasks)',
-  构思: 'Brainstorm',
-  '写作（规划写作）': 'Writing (planned)',
-  '写作（快速）': 'Writing (quick)',
-  '写作（自由续写）': 'Writing (freeform continuation)',
-  '人物画像 · 按照片描述': 'Character portrait · describe from photos',
-  '人物画像 · 润色': 'Character portrait · polish',
-  '人物画像 · 拆分到分段': 'Character portrait · split into sections',
-  '人物画像 · 建议分段': 'Character portrait · suggest sections',
-  '故事图 · 从章节提取事件': 'Story map · extract events from chapter',
-  '故事图 · 按批注修订': 'Story map · revise by comments',
-  '人物 · 定稿后跟踪经历和状态': 'Characters · track experiences and states after finalizing',
-  '人物 · 分类建议': 'Characters · category suggestions',
-  '导入草稿 · 整理人物和设定': 'Import draft · organize characters and settings',
-  '修改影响 · 找出改了什么、哪些章可能受影响':
-    'Edit impact · find what changed and which chapters may be affected',
-  '修改影响 · 在受影响的章节里定位冲突': 'Edit impact · locate conflicts in affected chapters',
   已修改: 'Modified',
-  '可用变量：': 'Available variables: ',
-  '书名、': 'book title, ',
-  '章节序号、': 'chapter number, ',
-  '章节标题。所有提示词完全由你决定。': 'chapter title. The prompts are entirely up to you.',
   恢复默认: 'Restore default',
   简介: 'Description',
   默认写作节奏: 'Default writing pace',
@@ -1276,10 +1245,8 @@ export const en: Record<string, string> = {
     'Let the AI build (or update) the book outline from the chat so far and the project description.\nThe result is shown as a card and only takes effect once you confirm.',
   '让 AI 为当前章节规划 3–8 个节拍（这一章依次发生的场景）。\n结果放到正文上方，可以改完再确认。':
     "Let the AI plan 3–8 beats for the current chapter (the scenes that happen in order).\nThey're placed above the text; edit them before confirming.",
-  '让 AI 按已确认的节拍写当前章节的正文，实时出现在右侧。\n已有正文时会生成新版本，旧版本可在"历史"里找回。':
-    'Let the AI write the current chapter from the confirmed beats; it appears live on the right.\nIf the chapter already has text, a new version is created and the old one stays under "History".',
-  '"规划写作"需要先确认本章节拍：先规划节拍，或在右侧正文上方编辑后点"确认节拍"。':
-    '"Planned" writing needs this chapter\'s beats confirmed first: plan beats, or edit them above the text on the right and click "Confirm beats".',
+  'AI 写这一章的正文，实时出现在右侧。开始前可以选写多长。\n已有正文时会生成新版本，旧版本可在"历史"里找回。':
+    'The AI writes this chapter; it appears live on the right. You can choose the length before it starts.\nIf the chapter already has text, a new version is created and the old one stays under "History".',
   '需要先有章节：整理出大纲后按大纲创建，或在左侧目录里选一章。':
     'You need a chapter first: create chapters from the outline, or pick one in the chapter list on the left.',
   '按大纲里的章节列表创建章节，之后就可以逐章规划和写作。':
@@ -1620,4 +1587,391 @@ export const en: Record<string, string> = {
   'ST 世界书': 'ST world book',
   'ST 角色卡': 'ST character card',
   草稿抽取: 'Draft extraction',
+  // 使用指引、篇幅、模板、导入导出
+  '每章默认（约 {0} 字）': 'Chapter default (about {0} words)',
+  不限字数: 'No limit',
+  '约 {0} 字': 'About {0} words',
+  从列表选: 'Pick from list',
+  请选择模型: 'Choose a model',
+  '{0}（不在服务商的列表里）': "{0} (not in the provider's list)",
+  ' · 支持图片': ' · supports images',
+  '手动填写其他模型…': 'Type another model name…',
+  '节拍就是这一章依次发生的几件事。先列出来，你能提前看到 AI 打算怎么写；不想列也可以跳过，直接写正文。':
+    'Beats are the few things that happen in this chapter, in order. Listing them first shows you how the AI plans to write it. You can also skip them and write the text directly.',
+  目标: 'Target',
+  本章目标字数: 'Target length of this chapter',
+  短篇: 'Short',
+  中篇: 'Medium',
+  长篇: 'Long',
+  篇幅: 'Length',
+  '📏 篇幅': '📏 Length',
+  '全书约 {0} 字，每章约 {1} 字，共 {2} 章左右。选了之后还可以再调。':
+    'About {0} words in total, about {1} per chapter, around {2} chapters. You can adjust it afterwards.',
+  全书约: 'Whole book: about',
+  没定: 'Not set',
+  每章: 'Per chapter',
+  每章字数: 'Words per chapter',
+  '大约 {0} 章': 'About {0} chapters',
+  '已写 {0} 字（{1}%）': '{0} words written ({1}%)',
+  '已写 {0} 字': '{0} words written',
+  '把文件拖到这里，或者点这里选文件': 'Drag files here, or click to choose',
+  '世界书是 .json 文件；角色卡是一张 .png 图片（或 .json）。可以一次选多个。':
+    'A world book is a .json file; a character card is a .png image (or .json). You can pick several at once.',
+  '文件在哪里找？': 'Where do I find the file?',
+  '从 SillyTavern 导出：世界书面板里选中一本，点导出按钮；角色卡在角色面板里点导出，选 PNG 或 JSON。':
+    'Export from SillyTavern: select a book in the World Info panel and click the export button; for a character card, click export in the character panel and choose PNG or JSON.',
+  '直接在 SillyTavern 的文件夹里拿：': 'Or take it from the SillyTavern folder: ',
+  '（世界书）、': '(world books), ',
+  '（角色卡）。': '(character cards).',
+  '从角色卡网站下载的 PNG 图片，直接拖进来就行。':
+    'PNG images downloaded from character card sites can be dropped in as they are.',
+  '选好后会先列出里面的内容，你勾选要哪些，点"导入"才会加进设定集。之后都能改。':
+    'You\'ll see what\'s inside first. Tick what you want and click "Import" to add it to the bible. Everything can be edited later.',
+  '导出世界书到 SillyTavern': 'Export world book to SillyTavern',
+  '1. 下载世界书文件': '1. Download the world book file',
+  '把设定集里的 {0} 个条目打包成一个 JSON 文件。':
+    'Packs the {0} entries in the bible into one JSON file.',
+  '⇩ 下载世界书': '⇩ Download world book',
+  '设定集还是空的，先添加几个条目再导出。':
+    'The bible is still empty. Add a few entries before exporting.',
+  '2. 在 SillyTavern 里打开世界书面板': '2. Open the World Info panel in SillyTavern',
+  '点顶部一排图标里的"书本"图标（World Info / 世界书）。':
+    'Click the book icon (World Info) in the row of icons at the top.',
+  '3. 导入刚下载的文件': '3. Import the downloaded file',
+  '点面板里的导入按钮（Import World Info，箭头进入文件的图标），选刚才下载的 JSON。':
+    'Click the import button in the panel (Import World Info, the icon with an arrow going into a file) and choose the JSON you just downloaded.',
+  '4. 启用它': '4. Turn it on',
+  '在"Active World(s)"下拉框里勾选这本世界书，聊天时才会生效。':
+    'Select this book in the "Active World(s)" dropdown; it only takes effect in chats once selected.',
+  '想导出单个人物的角色卡：打开设定集里的那个人物，点"⇩ 导出角色卡 PNG"。':
+    'To export a single character card: open that character in the bible and click "⇩ Export character card PNG".',
+  篇幅建议: 'Length suggestion',
+  '📏 篇幅建议': '📏 Length suggestion',
+  '✓ 已采用，之后写正文按这个字数来': '✓ In use; text will be written to this length',
+  去调整: 'Adjust',
+  采用: 'Use this',
+  '全书约 {0} 字': 'About {0} words in total',
+  '{0} 章': '{0} chapters',
+  '每章约 {0} 字': 'About {0} words per chapter',
+  '按「{0}」来做。': 'Follow "{0}".',
+  '下一步：': 'Next: ',
+  我的模板: 'My templates',
+  '+ 添加自己的模板…': '+ Add your own template…',
+  '然后一章一章来：在这里说"写第1章"，正文会直接写到右边。':
+    'Then go chapter by chapter: say "write chapter 1" here and the text appears on the right.',
+  '❓ 看看每个部分是做什么的': '❓ See what each part is for',
+  '这条回复像是一整章正文。它现在只在聊天里，要放进章节才算数。':
+    'This reply looks like a whole chapter. Right now it is only in the chat; put it into a chapter to keep it in your book.',
+  '要放进去的只有 {0} 字，比现有正文（{1} 字）短很多。确认一下内容是不是完整的。':
+    'You are about to put in only {0} words, much shorter than the current text ({1} words). Check that nothing is missing.',
+  写正文: 'Write text',
+  '写第{0}章《{1}》': 'Write chapter {0}, "{1}"',
+  '新建第{0}章并开始写': 'Create chapter {0} and start writing',
+  '正文会直接写进右边的章节，不会写在聊天里。':
+    'The text goes straight into the chapter on the right, not into the chat.',
+  ' 这一章已有 {0} 字，会被新版本替换，旧的随时能撤销回来。':
+    ' This chapter already has {0} words. They will be replaced by the new version; you can undo back to them at any time.',
+  ' 会按你确认过的节拍写。': ' It will follow the beats you confirmed.',
+  写多长: 'Length',
+  这一章写多长: 'Length of this chapter',
+  '✍ 直接写正文': '✍ Write the text now',
+  '🎬 先列出这章的场景给我看': '🎬 Show me the scenes first',
+  '💬 只是聊聊': '💬 Just chatting',
+  '在左边随便聊，AI 帮你把想法变具体。':
+    'Chat freely on the left; the AI helps you make your ideas concrete.',
+  '点"▶ 整理成大纲"，AI 列出章节，你确认或修改。':
+    'Click "▶ Build outline". The AI lists the chapters, and you confirm or change them.',
+  写一章: 'Write a chapter',
+  '在左边说"写第1章"，正文直接出现在右边。':
+    'Say "write chapter 1" on the left; the text appears on the right.',
+  改和定稿: 'Edit and finalize',
+  '自己改，或选中文字让 AI 改。满意了标记定稿，写下一章。':
+    "Edit it yourself, or select text and let the AI change it. When you're happy, mark it final and write the next one.",
+  '这一章依次发生的几件事。写正文前先列出来，你能提前看到 AI 打算怎么写。不想列也可以直接写。':
+    'The few things that happen in this chapter, in order. Listing them before writing shows you how the AI plans to write it. You can also write directly without them.',
+  '告诉 AI"这一章写完了"。它会生成摘要、记录人物变化，写后面章节时不会忘。之后仍然可以改。':
+    'Tells the AI "this chapter is done". It writes a summary and records what changed for each character, so later chapters stay consistent. You can still edit it afterwards.',
+  '人物、地点、规则的资料库。相当于 SillyTavern 的世界书。':
+    'A reference library of characters, places and rules. The same idea as a SillyTavern world book.',
+  '设定集里勾了"常驻"的条目，每次都会发给 AI；没勾的，提到关键词才发。':
+    'Bible entries marked "Constant" are sent to the AI every time; the others only when their keywords come up.',
+  '同一个故事的另一种走向。分出去随便改，原来的那条不受影响。':
+    'Another direction for the same story. Change anything in it; the original is not affected.',
+  '❓ 怎么用': '❓ How it works',
+  '让 AI 写一章正文': 'Have the AI write a chapter',
+  '左边对话框里说"写第1章"，或点"更多操作 → ✍ 写第1章"。正文写到右边，不会留在聊天里。':
+    'Say "write chapter 1" in the chat on the left, or click "More actions → ✍ Write chapter 1". The text goes to the right, not into the chat.',
+  规定写多长: 'Set how long it should be',
+  '大纲页最上面的"篇幅"。也可以直接和 AI 说"我想写个中篇，每章三千字"。':
+    '"Length" at the top of the Outline tab. Or tell the AI "I want a medium-length novel, 3000 words per chapter".',
+  改已经写好的正文: 'Change text that is already written',
+  '直接打字改；选中一段让 AI 改；加批注让 AI 一起改；或在左边说要怎么改。':
+    'Type in it directly; select a passage and let the AI change it; add comments and let the AI revise by them; or say on the left what to change.',
+  '让 AI 记住人物和世界规则': 'Make the AI remember characters and world rules',
+  '放进设定集。聊天中出现的新设定，AI 会提议加进来。':
+    'Put them in the bible. When something new comes up in chat, the AI offers to add it.',
+  换一种文笔: 'Change the writing style',
+  '风格卡里写要求，或贴一段你喜欢的范文。':
+    'Write your requirements in the style card, or paste a sample you like.',
+  记下还没想好的事: "Note down things you haven't decided",
+  '待办。定下来之后 AI 会一直记得结论。':
+    'The To-do tab. Once settled, the AI keeps the decision in mind.',
+  '改了前面，怕后面对不上': 'Check that later chapters still fit after a change',
+  '时间线页会检查后面哪些地方有矛盾。':
+    'The Timeline tab checks for contradictions in later chapters.',
+  看整个故事的脉络: 'See how the whole story fits together',
+  '故事图：每章的关键事件和伏笔连成一张图。定稿后自动更新。':
+    'Story map: key events and foreshadowing from every chapter in one graph. It updates when you finalize a chapter.',
+  '看人物经历了什么、彼此什么关系': 'See what characters went through and how they relate',
+  '人物页：每个人的经历、当前状态、关系图。':
+    "Characters page: each person's experiences, current state and relationship graph.",
+  '让 AI 按我自己的套路做事': 'Make the AI work my way',
+  '设置 → 提示词模板 → 我的模板。里面有写法说明和例子。':
+    'Settings → Prompt templates → My templates. Instructions and examples are there.',
+  '导入草稿、世界书、角色卡，或导出成书':
+    'Import drafts, world books or character cards, or export a finished book',
+  '顶栏"📦 导入 / 导出"。': '"📦 Import / Export" in the top bar.',
+  '撤销 AI 或自己的修改': 'Undo a change made by the AI or by me',
+  '正文上方的 ↶，或 Ctrl+Z。更早的版本在"🕘 历史"里。':
+    '↶ above the text, or Ctrl+Z. Older versions are in "🕘 History".',
+  '怎么用 Story Writer': 'How to use Story Writer',
+  '左边说话，右边出作品': 'Talk on the left, the work appears on the right',
+  '左边是和 AI 的对话，用来商量和下指令。右边是作品本身：正文、大纲和各种资料。':
+    'On the left is your chat with the AI, for discussing and giving instructions. On the right is the work itself: text, outline and reference material.',
+  '我想……该去哪里？': 'I want to… where do I go?',
+  带我去: 'Take me there',
+  几个词是什么意思: 'What a few terms mean',
+  '这一章的正文。AI 写的内容直接出现在这里，你可以像在 Word 里一样随手改，自动保存。':
+    'The text of this chapter. What the AI writes appears here, and you can edit it like in Word. It saves automatically.',
+  '想让 AI 写：在左边说"写第1章"。想让 AI 改：选中一段文字，或者在左边说"把第二段改得更紧张"。满意了点"✔ 标记定稿"。':
+    'To have the AI write: say "write chapter 1" on the left. To have the AI edit: select some text, or say "make the second paragraph more tense" on the left. When you\'re happy, click "✔ Mark as final".',
+  '整本书的骨架：讲什么故事、分几章、每章发生什么、打算写多长。':
+    'The skeleton of the book: what the story is, how many chapters, what happens in each, and how long it should be.',
+  '一般让 AI 根据聊天整理，你来改。篇幅也在这里定：定了每章字数，AI 写正文时就会照着写。':
+    'Usually the AI builds it from your chat and you adjust it. Length is set here too: once you set words per chapter, the AI writes to that length.',
+  '故事的资料库：人物、地点、势力、规则。写到相关内容时，AI 会自动翻出对应的条目来看。':
+    "The story's reference library: characters, places, factions, rules. When something related comes up, the AI automatically looks at the matching entries.",
+  '聊天时 AI 会提议加新条目，点确认就进来了。也可以自己新建，或者导入 SillyTavern 的世界书和角色卡。':
+    'The AI offers new entries while you chat; confirm to add them. You can also create them yourself, or import SillyTavern world books and character cards.',
+  '告诉 AI 用什么样的文笔写：人称、节奏、不要用的词、你喜欢的范文。':
+    'Tells the AI how to write: point of view, pace, words to avoid, samples you like.',
+  '想到什么填什么，全部可以留空。最管用的是贴一两段你喜欢的文字当范文。':
+    'Fill in whatever comes to mind; everything can stay empty. What helps most is pasting a passage or two you like as a sample.',
+  '还没想好的事，和等你点头的建议，都在这里排队。':
+    "Things you haven't decided and suggestions waiting for your approval line up here.",
+  '逐条定下来或跳过。定下来的结论 AI 会一直记着，不会因为聊得太长而忘掉。':
+    'Settle or skip them one by one. The AI keeps settled decisions in mind, even after a long chat.',
+  '改了前面的章节之后，后面有没有对不上的地方，在这里检查和处理。':
+    'After you change an earlier chapter, check here whether later parts still fit, and fix them.',
+  '平时不用管。改过已写好的章节后来看一眼，AI 会列出冲突，你决定改后文还是圆回来。':
+    'You can ignore it most of the time. After changing a finished chapter, take a look: the AI lists the conflicts, and you decide whether to change the later text or explain it later in the story.',
+  'ⓘ 这一页是做什么的？': 'ⓘ What is this tab for?',
+  '这是什么：': 'What it is: ',
+  '怎么用：': 'How to use it: ',
+  知道了: 'Got it',
+  '📚 导入世界书 / 角色卡…': '📚 Import world book / character card…',
+  '📚 导出世界书到 SillyTavern…': '📚 Export world book to SillyTavern…',
+  打算写多长: 'How long will it be',
+  'AI 写正文时按每章字数来。之后在大纲页随时能改，也可以和 AI 商量着定。':
+    'The AI writes each chapter to this length. You can change it any time in the Outline tab, or work it out with the AI.',
+  还没想好: 'Not decided yet',
+  '{0}：全书约 {1} 字，每章约 {2} 字': '{0}: about {1} words in total, about {2} per chapter',
+  '聊天（AI 在对话里回答）': 'Chat (the AI answers in the conversation)',
+  整理大纲: 'Build outline',
+  规划节拍: 'Plan beats',
+  '改正文（给出修改卡片，你确认才改）':
+    'Edit text (shows change cards; nothing changes until you confirm)',
+  '模板就是你反复要对 AI 说的话': 'A template is something you keep having to tell the AI',
+  '存成模板之后不用每次重打。大纲、设定、前文这些资料程序会自动带上，模板里只写"你想要什么"。':
+    "Save it once and you won't have to type it again. The outline, bible and earlier chapters are included automatically, so a template only needs to say what you want.",
+  三步加一个模板: 'Add a template in three steps',
+  '选它用在哪一步：聊天、大纲、节拍、写正文，还是改正文。':
+    'Choose the step it is for: chat, outline, beats, writing or editing text.',
+  '选怎么触发：': 'Choose how it is triggered:',
+  '"点了才用"：出现在对话框旁的"更多操作"里，像一个按钮。':
+    '"Only when clicked": shows up in "More actions" next to the chat box, like a button.',
+  '"每次自动带上"：以后每次做这一步都生效。':
+    '"Included every time": applies every time you do this step.',
+  '按下面的格式写内容，保存。': 'Write the content in the pattern below and save.',
+  推荐的格式: 'Recommended pattern',
+  '## 目标\n一句话说清想要什么效果。\n\n## 要求\n- 一条写一件事，越具体越好。\n- 写"每段不超过三句"，比写"简洁一点"管用。\n\n## 不要\n- 写出你不想看到的。':
+    '## Goal\nOne sentence on the effect you want.\n\n## Requirements\n- One point per line, as specific as possible.\n- "No paragraph longer than three sentences" works better than "be concise".\n\n## Avoid\n- What you don\'t want to see.',
+  '不一定要全写，只有两三条要求也可以。不需要写 JSON 或输出格式，程序会处理。':
+    "You don't need every part; two or three requirements are enough. No need to write JSON or an output format, the program takes care of that.",
+  从例子开始: 'Start from an example',
+  每次自动带上: 'Included every time',
+  点了才用: 'Only when clicked',
+  用这个例子: 'Use this example',
+  新建模板: 'New template',
+  模板名称: 'Template name',
+  '例如：悬疑写法': 'e.g. Suspense style',
+  用在哪一步: 'Which step it is for',
+  怎么触发: 'How it is triggered',
+  '点了才用（出现在"更多操作"里）': 'Only when clicked (shows up in "More actions")',
+  哪些项目能用: 'Which projects can use it',
+  所有项目: 'All projects',
+  只有当前项目: 'Only this project',
+  另一个项目: 'Another project',
+  继续编辑: 'Keep editing',
+  预览: 'Preview',
+  模板内容: 'Template content',
+  '## 目标\n…\n\n## 要求\n- …\n\n## 不要\n- …':
+    '## Goal\n…\n\n## Requirements\n- …\n\n## Avoid\n- …',
+  '已停用，不会发给 AI。': 'Turned off; not sent to the AI.',
+  '✓ 已保存。在对话框旁的"更多操作"里可以找到它。':
+    '✓ Saved. You can find it in "More actions" next to the chat box.',
+  '✓ 已保存。以后每次做这一步都会带上。':
+    '✓ Saved. It is now included every time you do this step.',
+  所有任务共用: 'Shared by all tasks',
+  '聊构思、定大纲': 'Ideas and outline',
+  改正文: 'Editing text',
+  定稿之后: 'After finalizing',
+  导入与检查: 'Import and checks',
+  基础系统提示: 'Base system prompt',
+  '每次请求都会带上，规定 AI 的身份和工作方式。':
+    "Sent with every request; defines the AI's role and how it works.",
+  构思聊天: 'Brainstorming chat',
+  '在左边对话框里直接发消息时。': 'When you send a message in the chat on the left.',
+  '点"整理成大纲"时。': 'When you click "Build outline".',
+  '让 AI 规划一章的节拍时。': 'When the AI plans the beats of a chapter.',
+  按节拍写整章: 'Write a chapter from beats',
+  '节拍确认之后写正文时。': 'When writing the text after the beats are confirmed.',
+  直接写整章: 'Write a chapter directly',
+  '没有确认节拍、直接写正文时（包括"快速"节奏）。':
+    'When writing without confirmed beats (including the "Quick" pace).',
+  接着往下写: 'Continue the text',
+  '在章末续写，或用"自由续写"节奏时。':
+    'When continuing at the end of a chapter, or with the "Freeform" pace.',
+  一次写一个节拍: 'Write one beat at a time',
+  '用"逐节拍"节奏写作时。': 'When writing with the "Beat by beat" pace.',
+  '用"共写接龙"节奏，轮到 AI 接一段时。': 'When it is the AI\'s turn in the "Co-write" pace.',
+  在对话里改正文: 'Edit text from the chat',
+  '在对话里要求修改当前章时，例如"把第二段改成第一人称"。':
+    'When you ask in the chat to change the current chapter, e.g. "put the second paragraph in first person".',
+  改选中的文字: 'Edit selected text',
+  '在正文里选中一段，让 AI 改写时。':
+    'When you select a passage in the text and let the AI rewrite it.',
+  按批注修订: 'Revise by comments',
+  '点"按批注修订"时。': 'When you click "Revise by comments".',
+  '定稿时生成摘要，写后面章节时靠它记住前情。':
+    'When a chapter is finalized. Later chapters rely on the summary to remember what happened.',
+  '故事图：提取事件': 'Story map: extract events',
+  '定稿后把关键事件和伏笔放进故事图时。':
+    'After finalizing, when key events and foreshadowing are added to the story map.',
+  '故事图：按批注修订': 'Story map: revise by comments',
+  '在故事图上写了批注，让 AI 修改时。':
+    'When you comment on the story map and ask the AI to change it.',
+  跟踪人物变化: 'Track character changes',
+  '定稿后记录每个人物的经历、状态和关系时。':
+    "After finalizing, when each character's experiences, state and relationships are recorded.",
+  建议人物分类: 'Suggest character categories',
+  '在人物页点"AI 建议分类"时。': 'When you click "AI suggests categories" on the characters page.',
+  按照片描述人物: 'Describe a character from photos',
+  '上传参考照片后点"AI 描述"时。':
+    'When you click "AI description" after uploading reference photos.',
+  润色人物设定: 'Polish a character profile',
+  '在人物分段上点"润色"时。': 'When you click "Polish" on a character section.',
+  把设定拆到分段: 'Split a profile into sections',
+  '把一整段人物描述拆成外貌、性格等分段时。':
+    'When one long description is split into appearance, personality and other sections.',
+  建议人物分段: 'Suggest character sections',
+  '让 AI 建议这个世界特有的人物分段时。':
+    'When the AI suggests character sections specific to this world.',
+  整理导入的草稿: 'Organize an imported draft',
+  '导入草稿后让 AI 整理人物和设定时。':
+    'After importing a draft, when the AI sorts out characters and world details.',
+  找出改动影响哪些章: 'Find chapters affected by a change',
+  '改了前面的章节，检查对后文的影响时（第一步）。':
+    'When checking how a change to an earlier chapter affects later ones (step 1).',
+  定位有冲突的原文: 'Locate conflicting passages',
+  '检查对后文的影响时（第二步，逐章查找）。':
+    'When checking the effect on later chapters (step 2, chapter by chapter).',
+  '点正文上方的"🔍 一致性"时。': 'When you click "🔍 Consistency" above the text.',
+  章号: 'Chapter number',
+  第几个节拍: 'Beat number',
+  一共几个节拍: 'Number of beats',
+  这个节拍的内容: 'What happens in this beat',
+  你在对话框里写的补充要求: 'Your extra request from the chat box',
+  你对选中文字的要求: 'Your request for the selected text',
+  风格卡内容: 'Style card',
+  人物列表和状态: 'Characters and their state',
+  选区前面的文字: 'Text before the selection',
+  选区后面的文字: 'Text after the selection',
+  选中的文字: 'Selected text',
+  '上一次的改法（点"再调整"时）': 'The previous rewrite (when you click "Refine")',
+  你写的批注: 'Your comments',
+  本章正文: 'Text of this chapter',
+  已有的设定: 'Existing bible entries',
+  草稿全文: 'Full draft',
+  草稿文件名: 'Draft file name',
+  草稿的章数: 'Number of chapters in the draft',
+  草稿太长时的节选说明: 'Note about excerpts when the draft is long',
+  后面还有几章: 'Number of later chapters',
+  后面各章的摘要: 'Summaries of later chapters',
+  修改前后有变化的段落: 'Passages that differ before and after the edit',
+  改动的是第几章: 'Number of the changed chapter',
+  这次改动带来的变化: 'What this edit changed',
+  相关设定: 'Related bible entries',
+  前文摘要: 'Summaries of earlier chapters',
+  人物名字: 'Character name',
+  要处理的分段: 'Sections to work on',
+  是否允许补充细节: 'Whether details may be added',
+  你的具体要求: 'Your specific request',
+  作品简介: 'Premise',
+  人物完整档案: 'Full character profile',
+  要拆分的原文: 'Original text to split',
+  全书大纲: 'Full outline',
+  剧情线列表: 'List of plotlines',
+  故事图里已有的节点: 'Nodes already on the map',
+  故事图里已有的连线: 'Links already on the map',
+  已有的人物关系: 'Existing character relationships',
+  已有的分类维度: 'Existing categories',
+  世界设定: 'World details',
+  悬疑写法: 'Suspense style',
+  '## 目标\n让读者一直想知道接下来发生什么。\n\n## 要求\n- 每个场景至少留下一个没解释的细节。\n- 人物知道的事，不要直接告诉读者，用动作和停顿暗示。\n- 章末停在一个新的疑问上，不要总结。\n\n## 不要\n- 不要用"突然""竟然"制造惊吓。':
+    '## Goal\nKeep readers wanting to know what happens next.\n\n## Requirements\n- Leave at least one unexplained detail in every scene.\n- When a character knows something, don\'t tell the reader; hint at it through actions and pauses.\n- End the chapter on a new question, not a summary.\n\n## Avoid\n- Don\'t create shocks with "suddenly" or "to everyone\'s surprise".',
+  挑毛病: 'Find the weak spots',
+  '## 目标\n以挑剔的读者身份，读第{{chapter_no}}章《{{chapter_title}}》。\n\n## 要求\n- 找出 3 个最影响阅读的地方：哪里拖沓、哪里看不懂、哪里人物行为说不通。\n- 每个问题引用原文的一句话，说明为什么，再给一个具体的改法。\n- 不用夸奖，也不要直接改正文。\n\n## 特别留意\n{{input}}':
+    "## Goal\nRead chapter {{chapter_no}}, \"{{chapter_title}}\", as a demanding reader.\n\n## Requirements\n- Find the 3 things that hurt the reading most: where it drags, where it is unclear, where a character's behaviour doesn't make sense.\n- For each, quote one sentence, explain why, and give a concrete fix.\n- No praise, and don't edit the text.\n\n## Pay special attention to\n{{input}}",
+  加强对话: 'Better dialogue',
+  '## 目标\n让本章的对话更像真人说话。\n\n## 要求\n- 只改对话和紧挨着对话的动作描写，其他不动。\n- 每个人物说话的方式要有区别，符合设定集里的说话方式。\n- 删掉只是在向读者解释设定的台词。':
+    '## Goal\nMake the dialogue in this chapter sound like real people talking.\n\n## Requirements\n- Change only dialogue and the actions right next to it; leave the rest alone.\n- Give each character a distinct way of speaking that matches the bible.\n- Remove lines that only explain the setting to the reader.',
+  '任务：': 'Task: ',
+  '点一下插入：': 'Click to insert: ',
+  模板列表: 'Template list',
+  怎么写自己的模板: 'How to write your own template',
+  停用: 'Off',
+  '+ 新建模板': '+ New template',
+  内置模板: 'Built-in templates',
+  '什么时候用：': 'When it is used: ',
+  '## 开头的行是小标题，- 开头的行是要点。':
+    'Lines starting with ## are headings; lines starting with - are points.',
+  '两层花括号里的是变量，发送时会换成实际内容。':
+    'Names inside double curly braces are variables; they are replaced with the real content when sent.',
+  '只想加几条自己的要求？不用改这里，新建一个"我的模板"更省事。':
+    'Only want to add a few requirements of your own? Leave this alone and create a template under "My templates" instead.',
+  '模板里少了输出格式（{0}）。程序靠它识别 AI 的回复，没有的话结果可能显示不成卡片。':
+    "The output format ({0}) is missing from the template. The program uses it to recognize the AI's reply; without it, results may not show up as cards.",
+  '获取中…': 'Loading…',
+  刷新列表: 'Refresh list',
+  '共 {0} 个可用模型，点开下拉框选一个。': '{0} models available. Open the dropdown to choose one.',
+  '填好 API Key 后点"获取模型列表"，就能从下拉框里选。':
+    'Enter the API key and click "Fetch model list" to choose from a dropdown.',
+  '{0}用的模型': 'Model for {0}',
+  '每个部分是做什么的、想做某件事该去哪里，都列在这里，可以直接跳过去。':
+    'What each part is for and where to go for what you want to do, with links that take you there.',
+  '定了每章字数，AI 写正文时会照着写；长章节会分几次接着写，保证写够。\n也可以直接在对话里和 AI 商量要写多长。':
+    'Once you set words per chapter, the AI writes to that length; long chapters are written in several passes so they really get there.\nYou can also work out the length with the AI in the chat.',
+  '这一章打算写多少字。AI 下次写这一章时按它来，不会改动现有正文。\n不单独设就用大纲页里的每章字数。':
+    'How long this chapter should be. The AI uses it the next time it writes the chapter; the current text is not changed.\nIf not set, the words per chapter from the Outline tab apply.',
+  'AI 马上写出整章正文，实时出现在右边。':
+    'The AI writes the whole chapter right away; it appears on the right as it is written.',
+  'AI 先列出这一章依次发生的几件事，你看过、改过，确认后再写正文。':
+    'The AI first lists what happens in this chapter. You review and change it, then confirm, and the text is written.',
+  '不写正文，把这句话当普通聊天发给 AI。':
+    "Don't write the chapter; send this to the AI as an ordinary message.",
+  '把你经常对 AI 提的要求存下来，以后一点就用，或者每次自动带上。':
+    'Save requests you often make to the AI, then use them with one click or have them included every time.',
+  '改的是发给 AI 的原文。改坏了可以随时恢复默认。':
+    'This changes the exact text sent to the AI. If something goes wrong, you can restore the default at any time.',
 };

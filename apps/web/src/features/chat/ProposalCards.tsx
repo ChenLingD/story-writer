@@ -17,7 +17,7 @@ import { BIBLE_TYPES } from '../../labels.ts';
 import { qk, useContent } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
-import { tr, trData } from '../../i18n';
+import { tr, trData, trMsg } from '../../i18n';
 type Payload = Partial<
   Pick<
     BibleEntryDTO,
@@ -75,7 +75,7 @@ function useResolve(projectId: string, id: string) {
       ),
     onSuccess: (r) => {
       if (r.finalize?.summary_status === 'error')
-        setError(tr('已定稿，但摘要生成失败：{0}', r.finalize.error ?? ''));
+        setError(tr('已定稿，但摘要生成失败：{0}', trMsg(r.finalize.error ?? '')));
       return Promise.all([
         qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
         qc.invalidateQueries({ queryKey: qk.bible(projectId) }),

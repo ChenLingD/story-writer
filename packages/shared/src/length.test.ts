@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { extractProse, looksLikeChapterDraft } from './chat-prose.ts';
+import { detectWriteIntent, parseCnNumber, parseWordTarget, writingParts } from './length.ts';
+import { countWords } from './text.ts';
+
+describe('字数', () => {
+  it('读懂中文和阿拉伯数字', () => {
+    expect(parseCnNumber('三千')).toBe(3000);
+    expect(parseCnNumber('一万二')).toBe(12000);
+    expect(parseCnNumber('十二')).toBe(12);
+    expect(parseCnNumber('两千五')).toBe(2500);
+    expect(parseCnNumber('很多')).toBeNull();
+  });
+
+  it('从一句话里读出目标字数', () => {
+    expect(parseWordTarget('每章三千字左右')).toBe(3000);
+    expect(parseWordTarget('写1.5万字')).toBe(15000);
+    expect(parseWordTarget('about 2,500 words')).toBe(2500);
+    expect(parseWordTarget('3k words')).toBe(3000);
+    expect(parseWordTarget('写得长一点')).toBeNull();
+    expect(parseWordTarget('改掉这两个字')).toBeNull();
+  });
+
+  it('长章节分几次写', () => {
+    expect(writingParts(null)).toBe(1);
+    expect(writingParts(1000)).toBe(1);
+    expect(writingParts(3000)).toBe(2);
+    expect(writingParts(6000)).toBe(4);
+  });
+});
+
+describe('写作意图', () => {
+  it.each([
+    ['那第一章可以写了吗', 1, null],
+    ['写第3章，三千字', 3, 3000],
+    ['开始写正文吧', null, null],
+    ['写下一章', 'next', null],
+    ['write chapter 2, about 2000 words', 2, 2000],
+  ])('%s', (input, chapter, words) => {
+    expect(detectWriteIntent(input)).toEqual({ chapter, words });
+  });
+
+  it.each([
+    '第一章怎么写比较好？',
+    '第二章写得太平了',
+    '先不写第一章，聊聊人物',
+    '这章的大纲写一下',
+    '主角是个医生',
+  ])('不是要现在写：%s', (input) => {
+    expect(detectWriteIntent(input)).toBeNull();
+  });
+});
+
+describe('对话里写出的整章', () => {
+  const scene = '他把伞收好，靠在门边，水顺着伞尖流成一条细线。屋里没有人应声。'.repeat(6);
+  const reply = [
+    '好，第1集我这样写：',
+    '',
+    '# 第1集 空屋',
+    '',
+    '时长 2分30秒｜三场｜无旁白',
+    '',
+    '---',
+    '',
+    '## 场1 · 门口 · 夜',
+    '',
+    scene,
+    '',
+    '## 场2 · 堂屋 · 夜',
+    '',
+    scene,
+    '',
+    '## 场3 · 阁楼 · 夜',
+    '',
+    scene,
+    '',
+    '---',
+    '',
+    '要不要把第三场再拉长一点？',
+  ].join('\n');
+
+  it('每一场都留下，只去掉开场白、标题、时长行和结尾的话', () => {
+    const { text } = extractProse(reply);
+    expect(text).not.toMatch(/时长|我这样写|再拉长/);
+    expect(text.match(/场\d/g)).toHaveLength(3);
+    expect(countWords(text)).toBeGreaterThan(countWords(reply) * 0.85);
+  });
+
+  it('认得出是一整章；提纲不算', () => {
+    expect(looksLikeChapterDraft(reply)).toBe(true);
+    expect(
+      looksLikeChapterDraft(
+        Array.from(
+          { length: 12 },
+          (_, i) => `- 第${i + 1}场：${'两人在路口争执。'.repeat(5)}`,
+        ).join('\n'),
+      ),
+    ).toBe(false);
+  });
+});
