@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -19,7 +20,14 @@ import { Tip } from '../../components/Tooltip.tsx';
 import { Button, Textarea, cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { modeLabel } from '../../labels.ts';
-import { qk, useChapters, useConversation, useTemplates, useTurn } from '../../queries.ts';
+import {
+  qk,
+  useChapters,
+  useConversation,
+  useTemplates,
+  useTurn,
+  useResumeTurn,
+} from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { useFinalize } from '../artifact/useFinalize.ts';
 import { useStoryFlow, type NextAction, type StoryFlow } from '../workspace/flow.ts';
@@ -44,12 +52,25 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const setError = useUI((s) => s.setError);
   const setTab = useUI((s) => s.setTab);
   const setChapter = useUI((s) => s.setChapter);
-  const turn = useTurn(projectId);
+  const startTurn = useTurn(projectId);
+  /** 没能发出去时，把作者写的话放回输入框 */
+  const turn = async (req: Parameters<typeof startTurn>[0], typed = req.input) => {
+    const received = await startTurn(req);
+    if (!received && typed && !inputRef.current) setInput(typed);
+  };
   const qc = useQueryClient();
   const flow = useStoryFlow(projectId);
   const finalize = useFinalize(projectId);
-  const [input, setInput] = useState('');
-  const [pending, setPending] = useState<(PendingWrite & { fromChat: boolean }) | null>(null);
+  const [input, setInput] = useDraft(`${projectId}.chat`, '');
+  const [pending, setPending] = useDraft<(PendingWrite & { fromChat: boolean }) | null>(
+    `${projectId}.write`,
+    null,
+  );
+  const inputRef = useRef(input);
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
+  useResumeTurn(projectId);
   const { listRef, contentRef, away, toBottom } = useChatScroll();
 
   const createChapters = useMutation({
@@ -239,6 +260,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
             chapters={chapters}
             busy={busy}
             onClose={() => setPending(null)}
+            onFailed={() => setPending(pending)}
             onChat={
               pending.fromChat
                 ? () => {
@@ -301,11 +323,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
           />
           <span className="flex-1" />
           {streaming ? (
-            <Button
-              variant="secondary"
-              onClick={() => streaming.abort.abort()}
-              tip={tr('停止生成')}
-            >
+            <Button variant="secondary" onClick={streaming.stop} tip={tr('停止生成')}>
               {tr('■ 停止')}
             </Button>
           ) : (
@@ -574,8 +592,8 @@ function Message({
   const showContext = useUI((s) => s.showContext);
   const setChapter = useUI((s) => s.setChapter);
   const setTab = useUI((s) => s.setTab);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(m.content);
+  // 正在编辑这条消息时是编辑中的文字，否则为 null
+  const [draft, setDraft] = useDraft<string | null>(`${projectId}.msg.${m.id}`, null);
   const [toChapter, setToChapter] = useState(false);
 
   const sibIdx = m.sibling_ids.indexOf(m.id);
@@ -616,11 +634,11 @@ function Message({
           {modeLabel(m.mode)}
           {chapterIdx >= 0 && tr(' · 第{0}章', chapterIdx + 1)}
         </div>
-        {editing ? (
+        {draft !== null ? (
           <div className="w-full max-w-[85%] space-y-1">
             <Textarea rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
             <div className="flex justify-end gap-1">
-              <Button size="sm" onClick={() => setEditing(false)}>
+              <Button size="sm" onClick={() => setDraft(null)}>
                 {tr('取消')}
               </Button>
               <Button
@@ -628,7 +646,8 @@ function Message({
                 variant="primary"
                 disabled={busy}
                 onClick={() => {
-                  setEditing(false);
+                  setDraft(null);
+                  // 没发出去就回到编辑状态，改好的文字还在
                   void turn({
                     mode: m.mode,
                     input: draft,
@@ -636,7 +655,7 @@ function Message({
                     chapter_id: m.target?.chapter_id ?? null,
                     write_action: m.target?.write_action,
                     template_id: m.target?.template_id ?? undefined,
-                  });
+                  }).then((ok) => ok || setDraft(draft));
                 }}
               >
                 {tr('发送（新分支）')}
@@ -656,15 +675,12 @@ function Message({
         )}
         <div className="flex items-center gap-2">
           {swipe}
-          {!editing && m.id !== 'pending-user' && (
+          {draft === null && m.id !== 'pending-user' && (
             <Tip content={HELP.editMessage}>
               <button
                 className="text-xs text-stone-400 opacity-0 group-hover:opacity-100 hover:text-stone-700"
                 disabled={busy}
-                onClick={() => {
-                  setDraft(m.content);
-                  setEditing(true);
-                }}
+                onClick={() => setDraft(m.content)}
               >
                 {tr('✎ 编辑')}
               </button>
@@ -708,6 +724,7 @@ function Message({
       ) : (
         text && <Markdown text={text} />
       )}
+      {m.status === 'streaming' && <p className="text-sm text-stone-500">{tr('AI 正在回复…')}</p>}
       {m.parsed?.error ? (
         <p
           role="alert"
@@ -811,6 +828,7 @@ function Message({
         )}
         {toChapter && (
           <ToChapterDialog
+            draftKey={`${projectId}.to-chapter.${m.id}`}
             projectId={projectId}
             reply={text}
             chapters={chapters}

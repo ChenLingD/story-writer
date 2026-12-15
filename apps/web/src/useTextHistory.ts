@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { clearDraft, readDraft, writeDraft } from './drafts.ts';
 
 type State = { past: string[]; now: string; future: string[] };
 
@@ -7,8 +8,18 @@ type State = { past: string[]; now: string; future: string[] };
  * 程序改写内容（AI 润色、插入变量）后，浏览器自带的 Ctrl+Z 会失灵，所以自己记：
  * 连续打字合并成一步，AI 的每次改写单独算一步。
  */
-export function useTextHistory(initial: string) {
-  const [s, setS] = useState<State>({ past: [], now: initial, future: [] });
+export function useTextHistory(initial: string, draftKey: string) {
+  const [s, setS] = useState<State>(() => {
+    // 上次没保存的内容：接着写，Ctrl+Z 可以退回原来的
+    const d = readDraft<string>(draftKey, initial);
+    return d === undefined
+      ? { past: [], now: initial, future: [] }
+      : { past: [initial], now: d, future: [] };
+  });
+  useEffect(() => {
+    if (s.now === initial) clearDraft(draftKey);
+    else writeDraft(draftKey, initial, s.now);
+  }, [s.now, initial, draftKey]);
   const lastType = useRef(0);
 
   const push = (next: string, merge: boolean) =>

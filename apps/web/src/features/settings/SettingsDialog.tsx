@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ProjectDTO, ProviderDTO, TaskKind, TaskRouteDTO, WritingPace } from '@sw/shared';
@@ -517,10 +518,16 @@ function ProjectSection({ projectId }: { projectId: string }) {
 function ProjectForm({ project }: { project: ProjectDTO }) {
   const projectId = project.id;
   const qc = useQueryClient();
-  const [title, setTitle] = useState(project.title);
-  const [description, setDescription] = useState(project.description);
+  const [title, setTitle] = useDraft(`${projectId}.project.title`, project.title);
+  const [description, setDescription] = useDraft(
+    `${projectId}.project.description`,
+    project.description,
+  );
   const [pace, setPace] = useState<WritingPace>(project.default_pace);
-  const [systemPrompt, setSystemPrompt] = useState(project.custom_system_prompt);
+  const [systemPrompt, setSystemPrompt] = useDraft(
+    `${projectId}.project.prompt`,
+    project.custom_system_prompt,
+  );
 
   const save = useMutation({
     mutationFn: () =>

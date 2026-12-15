@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ConflictLevels, WorkMode } from '@sw/shared';
+import { clearDrafts } from './drafts.ts';
 
 export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style' | 'agenda' | 'timeline';
 
@@ -19,6 +20,8 @@ export interface StreamingState {
   /** 推理模型已经思考了多少 token（估算） */
   thinking: number;
   abort: AbortController;
+  /** 停止生成 */
+  stop: () => void;
 }
 
 interface UIState {
@@ -79,19 +82,49 @@ export type Notice = { text: string; actions?: ('map' | 'characters' | 'timeline
 
 const savedProject = localStorage.getItem('sw.projectId');
 
-export const useUI = create<UIState>((set) => ({
-  projectId: savedProject,
+/** 每个项目记住上次停在哪一章、哪一页，下次打开接着来 */
+type Place = Pick<UIState, 'chapterId' | 'tab' | 'view' | 'bibleEntryId' | 'characterId'>;
+const START: Place = {
   chapterId: null,
   tab: 'text',
+  view: 'write',
   bibleEntryId: null,
+  characterId: null,
+};
+const TABS: ArtifactTab[] = ['text', 'outline', 'bible', 'style', 'agenda', 'timeline'];
+const VIEWS: View[] = ['write', 'map', 'characters'];
+const placeKey = (projectId: string) => `sw.place.${projectId}`;
+
+function readPlace(projectId: string | null): Place {
+  if (!projectId) return START;
+  try {
+    const p = JSON.parse(localStorage.getItem(placeKey(projectId)) ?? '{}') as Partial<Place>;
+    return {
+      ...START,
+      ...p,
+      tab: p.tab && TABS.includes(p.tab) ? p.tab : START.tab,
+      view: p.view && VIEWS.includes(p.view) ? p.view : START.view,
+    };
+  } catch {
+    return START;
+  }
+}
+
+/** 删除项目时清掉它在浏览器里留下的东西 */
+export function forgetProject(projectId: string) {
+  localStorage.removeItem(placeKey(projectId));
+  clearDrafts(`${projectId}.`);
+}
+
+export const useUI = create<UIState>((set) => ({
+  projectId: savedProject,
+  ...readPlace(savedProject),
   settingsOpen: false,
   settingsSection: null,
   helpOpen: false,
   contextMessageId: null,
   streaming: null,
   error: null,
-  view: 'write',
-  characterId: null,
   textFocus: null,
   mapFocus: null,
   notice: null,
@@ -106,11 +139,7 @@ export const useUI = create<UIState>((set) => ({
     else localStorage.removeItem('sw.projectId');
     set({
       projectId: id,
-      chapterId: null,
-      tab: 'text',
-      bibleEntryId: null,
-      view: 'write',
-      characterId: null,
+      ...readPlace(id),
     });
   },
   setChapter: (id) => set({ chapterId: id }),
@@ -123,3 +152,20 @@ export const useUI = create<UIState>((set) => ({
   setStreaming: (s) => set((st) => ({ streaming: typeof s === 'function' ? s(st.streaming) : s })),
   setError: (error) => set({ error }),
 }));
+
+useUI.subscribe((s, prev) => {
+  if (!s.projectId || s.projectId !== prev.projectId) return;
+  const { chapterId, tab, view, bibleEntryId, characterId } = s;
+  if (
+    chapterId === prev.chapterId &&
+    tab === prev.tab &&
+    view === prev.view &&
+    bibleEntryId === prev.bibleEntryId &&
+    characterId === prev.characterId
+  )
+    return;
+  localStorage.setItem(
+    placeKey(s.projectId),
+    JSON.stringify({ chapterId, tab, view, bibleEntryId, characterId } satisfies Place),
+  );
+});

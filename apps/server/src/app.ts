@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { ZodError } from 'zod';
-import type { FinalizeResultDTO, HealthResponse, TaskKind, TurnEvent } from '@sw/shared';
+import type { FinalizeResultDTO, HealthResponse, TaskKind } from '@sw/shared';
 import {
   agendaInputSchema,
   agendaUpdateSchema,
@@ -28,6 +28,7 @@ import { HttpError } from './db/util.ts';
 import { config } from './config.ts';
 import { createRepos } from './repo/index.ts';
 import { runTurn } from './harness/turn.ts';
+import { LiveTurns } from './live-turns.ts';
 import { describeLLMError } from './llm/errors.ts';
 import { DEFAULT_PROMPTS, type PromptKey } from './harness/prompts.ts';
 
@@ -42,6 +43,7 @@ function errorMessage(e: unknown): string {
 
 export function createApp(db: Db) {
   const app = new Hono();
+  const live = new LiveTurns();
   const repos = createRepos(db);
   const { projects, conversations, providers, prompts, bible, summaries, proposals, agenda } =
     repos;
@@ -195,6 +197,7 @@ export function createApp(db: Db) {
     c.json(projects.update(c.req.param('id'), await c.req.json())),
   );
   app.delete('/api/projects/:id', (c) => {
+    live.stop(c.req.param('id'));
     projects.delete(c.req.param('id'));
     return c.body(null, 204);
   });
@@ -609,24 +612,29 @@ export function createApp(db: Db) {
     return c.json(conversations.snapshot(sid));
   });
 
-  /** 一次回合：SSE 流式返回 TurnEvent */
+  /**
+   * 一次回合：SSE 流式返回 TurnEvent。
+   * 关掉网页不会中断生成：写完照样存进项目，重新打开时从 /turns/live 接着看。
+   */
   app.post('/api/projects/:id/turns', async (c) => {
     const projectId = c.req.param('id');
     const body = await c.req.json();
-    return streamSSE(c, async (stream) => {
-      const ac = new AbortController();
-      stream.onAbort(() => ac.abort());
-      const emit = (e: TurnEvent) => stream.writeSSE({ data: JSON.stringify(e) });
-      const ping = setInterval(() => void emit({ type: 'ping' }), 2000);
-      try {
-        await runTurn(repos, projectId, body, emit, ac.signal);
-      } catch (e) {
-        await emit({ type: 'error', error: errorMessage(e) });
-      } finally {
-        clearInterval(ping);
-      }
-    });
+    const turn = live.start(
+      projectId,
+      body,
+      (emit, signal) => runTurn(repos, projectId, body, emit, signal),
+      errorMessage,
+    );
+    return streamSSE(c, (stream) => turn.watch(stream, false));
   });
+  app.get('/api/projects/:id/turns/live', (c) => {
+    const turn = live.latest(c.req.param('id'));
+    if (!turn) return c.body(null, 204);
+    return streamSSE(c, (stream) => turn.watch(stream, true));
+  });
+  app.post('/api/projects/:id/turns/stop', (c) =>
+    c.json({ stopped: live.stop(c.req.param('id')) }),
+  );
 
   return app;
 }

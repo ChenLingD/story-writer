@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -74,7 +75,7 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
   const setP = (next: PortraitDTO) => qc.setQueryData(key, next);
   const [notice, setNotice] = useState('');
   const [preset, setPreset] = useState<Preset>('polish');
-  const [instruction, setInstruction] = useState('');
+  const [instruction, setInstruction] = useDraft(`${projectId}.portrait-ask.${entry.id}`, '');
   const [allowDetails, setAllowDetails] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
 
@@ -220,6 +221,7 @@ export function PortraitPanel({ projectId, entry }: { projectId: string; entry: 
         </div>
         {visible.map((s) => (
           <SectionCard
+            draftKey={`${projectId}.portrait.${entry.id}.${s.key}`}
             key={`${s.key}:${s.updated_at}`}
             base={base}
             section={s}
@@ -299,6 +301,7 @@ function AddSection({ onAdd }: { onAdd: (label: string) => void }) {
 }
 
 function SectionCard({
+  draftKey,
   base,
   section: s,
   busy,
@@ -308,6 +311,7 @@ function SectionCard({
   polishLabel,
   onChange,
 }: {
+  draftKey: string;
   base: string;
   section: SectionDTO;
   busy: boolean;
@@ -317,8 +321,8 @@ function SectionCard({
   polishLabel: string;
   onChange: (p: PortraitDTO) => void;
 }) {
-  const [text, setText] = useState(s.content);
-  const [draft, setDraft] = useState(s.pending?.content ?? '');
+  const [text, setText] = useDraft(`${draftKey}.text`, s.content);
+  const [draft, setDraft] = useDraft(`${draftKey}.pending`, s.pending?.content ?? '');
   const [editingDiff, setEditingDiff] = useState(false);
   const [history, setHistory] = useState(false);
   // 改动很大时对比会很乱，默认直接看新版本

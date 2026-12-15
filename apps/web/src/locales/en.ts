@@ -305,7 +305,6 @@ export const en: Record<string, string> = {
   '分段之外的补充。导入的角色卡描述会先放在这里，可以让 AI 拆分到分段。':
     'Extra notes outside the sections. Descriptions from imported character cards land here first; the AI can split them into sections.',
   '备注（不发给模型）': 'Notes (not sent to the model)',
-  放弃修改: 'Discard changes',
   '删除「{0}」？': 'Delete "{0}"?',
   // features/bible/ImportDialog.tsx
   '{0}：{1}': '{0}: {1}',
@@ -1260,7 +1259,11 @@ export const en: Record<string, string> = {
     'How long you have waited and how much the AI has generated (estimated).\nSome models think before they write; thinking counts as tokens but is not shown. After a few minutes with nothing new it stops by itself and tells you why.',
   '滚到最下面，看待办和设定卡片等内容。':
     'Scroll to the bottom to see to-do items, bible cards and so on.',
+  '丢掉这些还没保存的修改，显示已经保存的内容（包括 AI 之后更新的）。':
+    'Drop these unsaved changes and show the saved version, including anything the AI updated since.',
+  放弃修改: 'Discard changes',
   '↓ 下面还有内容': '↓ More below',
+  'AI 正在回复…': 'AI is replying…',
   回复进度: 'Reply progress',
   '✍ AI 正在写': '✍ AI is writing',
   '💭 AI 正在思考': '💭 AI is thinking',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDraft } from '../../drafts.ts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { StyleGuide } from '@sw/shared';
 import { put } from '../../api.ts';
@@ -27,8 +27,11 @@ export function StyleTab({ projectId }: { projectId: string }) {
 
 function StyleForm({ projectId, initial }: { projectId: string; initial: StyleGuide }) {
   const qc = useQueryClient();
-  const [s, setS] = useState<StyleGuide>({ ...EMPTY, ...initial });
-  const [bannedText, setBannedText] = useState(initial.banned.join(tr('、')));
+  const [s, setS] = useDraft<StyleGuide>(`${projectId}.style`, { ...EMPTY, ...initial });
+  const [bannedText, setBannedText] = useDraft(
+    `${projectId}.style-banned`,
+    initial.banned.join(tr('、')),
+  );
   const patch = (p: Partial<StyleGuide>) => setS({ ...s, ...p });
   const next: StyleGuide = {
     ...s,

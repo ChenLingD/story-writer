@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ChapterDTO, ConflictDTO, StoryMapDTO } from '@sw/shared';
@@ -47,7 +48,7 @@ export function TimelineTab({ projectId }: { projectId: string }) {
   const label = useChapterLabel(projectId);
   const a = useImpactActions(projectId);
   const [showDone, setShowDone] = useState(false);
-  const [newBridge, setNewBridge] = useState('');
+  const [newBridge, setNewBridge] = useDraft(`${projectId}.new-bridge`, '');
   const chapterId = useUI((s) => s.chapterId);
   const result = useUI((s) => s.impactResult);
 
@@ -299,7 +300,7 @@ function ConflictCard({
 }) {
   const a = useImpactActions(projectId);
   const [mode, setMode] = useState<'later' | 'earlier' | 'bridge' | null>(null);
-  const [bridge, setBridge] = useState(c.bridge);
+  const [bridge, setBridge] = useDraft(`${projectId}.bridge.${c.id}`, c.bridge);
   const sev = SEVERITY[c.severity];
   return (
     <div

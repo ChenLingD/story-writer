@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterSummaryDTO } from '@sw/shared';
@@ -13,8 +14,8 @@ import { tr } from '../../i18n';
 export function SummaryPanel({ projectId, chapterId }: { projectId: string; chapterId: string }) {
   const { data: summary } = useSummary(projectId, chapterId);
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useDraft<string | null>(`${projectId}.summary.${chapterId}`, null);
+  const [open, setOpen] = useState(draft !== null);
 
   const onSaved = (s: ChapterSummaryDTO | null) => {
     qc.setQueryData(qk.summary(projectId, chapterId), s);

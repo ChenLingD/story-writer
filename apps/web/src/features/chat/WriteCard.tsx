@@ -30,6 +30,7 @@ export function WriteCard({
   chapters,
   busy,
   onClose,
+  onFailed,
   onChat,
 }: {
   projectId: string;
@@ -37,6 +38,8 @@ export function WriteCard({
   chapters: ChapterDTO[];
   busy: boolean;
   onClose: () => void;
+  /** 没能发给服务：把这张卡片放回来 */
+  onFailed: () => void;
   /** 作者只是想聊聊：按普通对话发送 */
   onChat?: () => void;
 }) {
@@ -66,7 +69,7 @@ export function WriteCard({
         input: pending.text,
         chapter_id: ch.id,
         ...(how === 'write' ? { write_action: 'direct' as const } : {}),
-      });
+      }).then((ok) => ok || onFailed());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStarting(false);

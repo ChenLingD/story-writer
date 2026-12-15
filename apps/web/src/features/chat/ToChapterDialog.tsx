@@ -1,3 +1,4 @@
+import { clearDraft, useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterDTO, ChapterVersionDTO } from '@sw/shared';
@@ -16,11 +17,13 @@ import { tr } from '../../i18n';
  */
 export function ToChapterDialog({
   projectId,
+  draftKey,
   reply,
   chapters,
   onClose,
 }: {
   projectId: string;
+  draftKey: string;
   reply: string;
   chapters: ChapterDTO[];
   onClose: () => void;
@@ -36,7 +39,7 @@ export function ToChapterDialog({
     const ex = extractProse(reply);
     return { text: ex.text, how: ex.trimmed ? ('auto' as const) : ('all' as const) };
   });
-  const [text, setText] = useState(initial.text);
+  const [text, setText] = useDraft(draftKey, initial.text);
   const [chapterId, setChapterId] = useState(() => {
     const no = mentionedChapterNo(reply);
     return (no && chapters[no - 1]?.id) || current || chapters[0]?.id || '';
@@ -60,6 +63,7 @@ export function ToChapterDialog({
       });
     },
     onSuccess: async (v) => {
+      clearDraft(draftKey);
       qc.setQueryData(qk.content(projectId, chapterId), v);
       await Promise.all([
         qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),

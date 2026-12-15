@@ -146,6 +146,15 @@ export type TurnEvent =
   | { type: 'thinking'; tokens: number }
   /** 心跳：服务还在处理。前端长时间收不到任何事件，就知道连接断了 */
   | { type: 'ping' }
+  /** 重新打开页面、接上还在生成的回复时，先说明它是哪一种任务 */
+  | {
+      type: 'resume';
+      mode: WorkMode;
+      chapter_id: string | null;
+      append: boolean;
+      /** 开始时间（毫秒） */
+      started_at: number;
+    }
   | { type: 'done'; message: MessageDTO; chapter_version_id?: string }
   | { type: 'error'; error: string };
 

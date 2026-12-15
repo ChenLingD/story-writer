@@ -11,6 +11,22 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 网页正在关闭：普通请求会被浏览器取消，这时发出的保存请求加 keepalive 让它发完。
+ * 浏览器只给 64KB，更长的正文靠本地草稿兜底，下次打开时补存。
+ */
+let leaving = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    leaving = true;
+    // 很多输入框是"离开时保存"，关网页不会触发离开，这里补上
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  window.addEventListener('pageshow', () => {
+    leaving = false;
+  });
+}
+
 export async function api<T>(
   method: string,
   path: string,
@@ -22,6 +38,7 @@ export async function api<T>(
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
+    keepalive: leaving && method !== 'GET',
   });
   const text = await res.text();
   if (!res.ok) {
@@ -46,10 +63,13 @@ export const del = <T>(path: string) => api<T>('DELETE', path);
 const LOST_CHECK_MS = 5000;
 const LOST_AFTER_CHECKS = 4;
 
-/** 发起一次回合，逐个回调 SSE 事件。没有正常结束（断线、服务重启）时抛错，不会一直等下去 */
+/**
+ * 发起一次回合，逐个回调 SSE 事件。没有正常结束（断线、服务重启）时抛错，不会一直等下去。
+ * req 为 null 时不发起新的，而是接上这个项目还在生成的回复（没有就直接返回）。
+ */
 export async function streamTurn(
   projectId: string,
-  req: TurnRequest,
+  req: TurnRequest | null,
   onEvent: (e: TurnEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -60,9 +80,11 @@ export async function streamTurn(
     if (++silent >= LOST_AFTER_CHECKS) lost.abort();
   }, LOST_CHECK_MS);
   let finished = false;
+  let events = 0;
   try {
     await readTurn(projectId, req, AbortSignal.any([signal, lost.signal]), (e) => {
       silent = 0;
+      events++;
       if (e.type === 'done' || e.type === 'error') finished = true;
       onEvent(e);
     });
@@ -72,7 +94,7 @@ export async function streamTurn(
   } finally {
     clearInterval(watch);
   }
-  if (!finished && !signal.aborted)
+  if (!finished && !signal.aborted && (req || events))
     throw new Error(
       tr(
         '和 Story Writer 服务的连接断了，这次回复没有完成。服务可能刚重启过，稍等几秒再点"↻ 重新生成"；还是不行，就看看启动它的窗口是不是关了。',
@@ -82,16 +104,19 @@ export async function streamTurn(
 
 async function readTurn(
   projectId: string,
-  req: TurnRequest,
+  req: TurnRequest | null,
   signal: AbortSignal,
   onEvent: (e: TurnEvent) => void,
 ): Promise<void> {
-  const res = await fetch(`/api/projects/${projectId}/turns`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(req),
-    signal,
-  });
+  const res = req
+    ? await fetch(`/api/projects/${projectId}/turns`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(req),
+        signal,
+      })
+    : await fetch(`/api/projects/${projectId}/turns/live`, { signal });
+  if (res.status === 204) return;
   if (!res.ok || !res.body) throw new ApiError(res.status, await res.text());
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';

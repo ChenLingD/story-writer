@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState, type ReactNode } from 'react';
 import type {
   CharacterDetailDTO,
@@ -83,21 +84,21 @@ function DetailBody({
   const names = new Map(ov.characters.map((x) => [x.id, x.name]));
   const fieldLabel = new Map(ov.state_fields.map((f) => [f.key, trData(f.label)]));
 
-  const [alias, setAlias] = useState('');
-  const [freeTag, setFreeTag] = useState('');
+  const [alias, setAlias] = useDraft(`${projectId}.char-alias.${c.id}`, '');
+  const [freeTag, setFreeTag] = useDraft(`${projectId}.char-tag.${c.id}`, '');
   const [history, setHistory] = useState(false);
-  const [stateForm, setStateForm] = useState<{
+  const [stateForm, setStateForm] = useDraft<{
     field: string;
     value: string;
     chapter: string;
-  } | null>(null);
-  const [relForm, setRelForm] = useState<{
+  } | null>(`${projectId}.char-state.${c.id}`, null);
+  const [relForm, setRelForm] = useDraft<{
     to: string;
     type: RelationType;
     label: string;
     directed: boolean;
     since: string;
-  } | null>(null);
+  } | null>(`${projectId}.char-rel.${c.id}`, null);
 
   const openText = (chapterId: string, quote?: string) => {
     setChapter(chapterId);

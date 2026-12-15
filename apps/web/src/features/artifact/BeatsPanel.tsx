@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import type { Beat, ChapterDTO } from '@sw/shared';
 import { Button, Textarea, cx } from '../../components/ui.tsx';
@@ -26,7 +27,7 @@ export function BeatsPanel({
   const turn = useTurn(projectId);
   const streaming = useUI((s) => s.streaming);
   // draft 为 null 时显示服务器上的节拍；有本地修改时显示 draft
-  const [draft, setDraft] = useState<Beat[] | null>(null);
+  const [draft, setDraft] = useDraft<Beat[] | null>(`${projectId}.beats.${chapter.id}`, null);
   const [open, setOpen] = useState<boolean | null>(null);
   const beats = draft ?? plan?.beats ?? [];
   const dirty = draft !== null;
@@ -167,9 +168,19 @@ export function BeatsPanel({
               {tr('✨ 让 AI 规划')}
             </Button>
             {dirty && (
-              <Button size="sm" disabled={busy} onClick={() => persist(false)}>
-                {tr('保存')}
-              </Button>
+              <>
+                <Button size="sm" disabled={busy} onClick={() => persist(false)}>
+                  {tr('保存')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setDraft(null)}
+                  tip={HELP.discard_draft}
+                >
+                  {tr('放弃修改')}
+                </Button>
+              </>
             )}
             <span className="flex-1" />
             {plan?.confirmed && !dirty ? (

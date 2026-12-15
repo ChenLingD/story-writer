@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   AgendaDTO,
   BeatPlanDTO,
@@ -16,8 +17,8 @@ import type {
   TurnRequest,
   WorkMode,
 } from '@sw/shared';
-import { get, put, streamTurn } from './api.ts';
-import { useUI } from './store.ts';
+import { get, post, put, streamTurn } from './api.ts';
+import { useUI, type StreamingState } from './store.ts';
 
 export const qk = {
   projects: ['projects'] as const,
@@ -110,8 +111,11 @@ export function useTurn(projectId: string) {
   const qc = useQueryClient();
   const { setStreaming, setError } = useUI.getState();
 
-  return async (req: Omit<TurnRequest, 'conversation_id'> & { mode: WorkMode }) => {
-    if (useUI.getState().streaming) return;
+  /** 返回 false：没能发给服务（作者的话要留着） */
+  return async (
+    req: Omit<TurnRequest, 'conversation_id'> & { mode: WorkMode },
+  ): Promise<boolean> => {
+    if (useUI.getState().streaming) return false;
     // 刚打开项目、对话还没加载完就发送：等它加载好再发，不能把作者的话丢掉
     let conv: ConversationDTO;
     try {
@@ -121,9 +125,9 @@ export function useTurn(projectId: string) {
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      return;
+      return false;
     }
-    if (useUI.getState().streaming) return;
+    if (useUI.getState().streaming) return false;
     const abort = new AbortController();
     setError(null);
     setStreaming({
@@ -136,6 +140,7 @@ export function useTurn(projectId: string) {
       activeAt: Date.now(),
       thinking: 0,
       abort,
+      stop: stopTurn(projectId, abort),
     });
 
     // 先把用户消息乐观地显示出来
@@ -173,52 +178,107 @@ export function useTurn(projectId: string) {
       );
     }
 
-    try {
-      await streamTurn(
-        projectId,
-        { ...req, conversation_id: conv.id },
-        (e) => {
-          if (e.type === 'start')
-            setStreaming((s) => (s ? { ...s, assistantId: e.assistant_message_id } : s));
-          else if (e.type === 'delta')
-            setStreaming((s) =>
-              s ? { ...s, text: s.text + e.text, status: undefined, activeAt: Date.now() } : s,
-            );
-          else if (e.type === 'thinking')
-            setStreaming((s) =>
-              s ? { ...s, thinking: e.tokens, status: undefined, activeAt: Date.now() } : s,
-            );
-          else if (e.type === 'status')
-            setStreaming((s) => (s ? { ...s, status: e.text, activeAt: Date.now() } : s));
-          else if (e.type === 'error') setError(e.error);
-          else if (e.type === 'done')
-            // 回复直接放进对话，不指望下面的重新加载一定成功
-            qc.setQueryData<ConversationDTO>(qk.conversation(projectId), (c) =>
-              c ? { ...c, path: [...c.path.filter((m) => m.id !== e.message.id), e.message] } : c,
-            );
-        },
-        abort.signal,
-      );
-    } catch (e) {
-      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      // 先换成完整的对话，再收起进度区：中间不会空一下
-      //（服务断了时重新加载可能一直没结果，最多等 3 秒）
-      await Promise.race([
-        qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
-        new Promise((r) => setTimeout(r, 3000)),
-      ]);
-      setStreaming(null);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
-        req.chapter_id ? qc.invalidateQueries({ queryKey: ['content', projectId] }) : null,
-        req.chapter_id ? qc.invalidateQueries({ queryKey: ['versions', projectId] }) : null,
-        req.chapter_id ? qc.invalidateQueries({ queryKey: ['beats', projectId] }) : null,
-        qc.invalidateQueries({ queryKey: ['summary', projectId] }),
-        qc.invalidateQueries({ queryKey: qk.agenda(projectId) }),
-      ]);
-    }
+    return follow(qc, projectId, { ...req, conversation_id: conv.id }, abort);
   };
+}
+
+/** 停止生成：通知服务停下，已经写出来的部分会留着。服务没反应就只断开页面 */
+const stopTurn = (projectId: string, abort: AbortController) => () => {
+  const giveUp = () => abort.abort();
+  post(`/projects/${projectId}/turns/stop`).catch(giveUp);
+  setTimeout(giveUp, 5000);
+};
+
+/**
+ * 跟着一次回合直到结束，把进度写进 store，结束后刷新数据。
+ * req 为 null 表示接上还在生成的回复。返回服务端是否收到了这次请求。
+ */
+async function follow(
+  qc: QueryClient,
+  projectId: string,
+  req: TurnRequest | null,
+  abort: AbortController,
+): Promise<boolean> {
+  const { setError } = useUI.getState();
+  /** 只更新自己这一次的进度 */
+  const update = (patch: (s: StreamingState) => Partial<StreamingState>) =>
+    useUI.getState().setStreaming((s) => (s?.abort === abort ? { ...s, ...patch(s) } : s));
+  let received = false;
+  let chapterId = req?.chapter_id ?? null;
+  try {
+    await streamTurn(
+      projectId,
+      req,
+      (e) => {
+        const activeAt = Date.now();
+        if (e.type === 'resume') {
+          received = true;
+          chapterId = e.chapter_id;
+          useUI.getState().setStreaming({
+            assistantId: null,
+            mode: e.mode,
+            chapterId,
+            append: e.append,
+            text: '',
+            startedAt: e.started_at,
+            activeAt,
+            thinking: 0,
+            abort,
+            stop: stopTurn(projectId, abort),
+          });
+        } else if (e.type === 'start') {
+          received = true;
+          update(() => ({ assistantId: e.assistant_message_id }));
+        } else if (e.type === 'delta')
+          update((s) => ({ text: s.text + e.text, status: undefined, activeAt }));
+        else if (e.type === 'thinking')
+          update(() => ({ thinking: e.tokens, status: undefined, activeAt }));
+        else if (e.type === 'status') update(() => ({ status: e.text, activeAt }));
+        else if (e.type === 'error') setError(e.error);
+        else if (e.type === 'done')
+          // 回复直接放进对话，不指望下面的重新加载一定成功
+          qc.setQueryData<ConversationDTO>(qk.conversation(projectId), (c) =>
+            c ? { ...c, path: [...c.path.filter((m) => m.id !== e.message.id), e.message] } : c,
+          );
+      },
+      abort.signal,
+    );
+  } catch (e) {
+    if (!abort.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+  }
+  if (!req && !received) return false;
+  // 先换成完整的对话，再收起进度区：中间不会空一下
+  //（服务断了时重新加载可能一直没结果，最多等 3 秒）
+  await Promise.race([
+    qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]);
+  useUI.getState().setStreaming((s) => (s?.abort === abort ? null : s));
+  await Promise.all([
+    qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
+    chapterId ? qc.invalidateQueries({ queryKey: ['content', projectId] }) : null,
+    chapterId ? qc.invalidateQueries({ queryKey: ['versions', projectId] }) : null,
+    chapterId ? qc.invalidateQueries({ queryKey: ['beats', projectId] }) : null,
+    qc.invalidateQueries({ queryKey: ['summary', projectId] }),
+    qc.invalidateQueries({ queryKey: qk.agenda(projectId) }),
+  ]);
+  return received;
+}
+
+/** 打开项目时：上次关网页时还在生成的回复，接着显示；已经写完的，重新加载对话 */
+export function useResumeTurn(projectId: string) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (useUI.getState().streaming) return;
+    const abort = new AbortController();
+    void follow(qc, projectId, null, abort).then((resumed) => {
+      if (resumed || abort.signal.aborted) return;
+      const conv = qc.getQueryData<ConversationDTO>(qk.conversation(projectId));
+      if (conv?.path.some((m) => m.status === 'streaming'))
+        void qc.invalidateQueries({ queryKey: qk.conversation(projectId) });
+    });
+    return () => abort.abort();
+  }, [qc, projectId]);
 }
 
 export const useBible = (pid: string) =>

@@ -1,3 +1,4 @@
+import { useDraft } from '../../../drafts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SelectionAction, SelectionEditDTO } from '@sw/shared';
@@ -56,7 +57,11 @@ export function SelectionCard({
 }) {
   const qc = useQueryClient();
   const setError = useUI((s) => s.setError);
-  const [instruction, setInstruction] = useState('');
+  const [instruction, setInstruction] = useDraft(
+    // 同一段文字再选中时，没写完的批注 / 要求还在
+    `${projectId}.sel.${chapterId}.${kind}.${sel.quote.slice(0, 60)}`,
+    '',
+  );
   const [again, setAgain] = useState('');
   const [result, setResult] = useState<SelectionEditDTO | null>(null);
   const [failed, setFailed] = useState(false);
@@ -85,6 +90,7 @@ export function SelectionCard({
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['comments', projectId, chapterId] });
+      setInstruction('');
       onCommentAdded?.();
       onClose();
     },
@@ -95,7 +101,11 @@ export function SelectionCard({
       const note = `${TITLE[kind].slice(2).trim()}${instruction ? tr('：{0}', instruction) : ''}`;
       return onAccept(result!.replacement, note.slice(0, 80));
     },
-    onSuccess: (ok) => (ok ? onClose() : setFailed(true)),
+    onSuccess: (ok) => {
+      if (!ok) return setFailed(true);
+      setInstruction('');
+      onClose();
+    },
   });
 
   // 不需要写要求的操作，打开卡片就直接请求（ref 防止开发模式下执行两次）

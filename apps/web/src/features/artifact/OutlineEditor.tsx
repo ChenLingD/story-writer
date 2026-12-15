@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDraft } from '../../drafts.ts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Outline, OutlineDTO } from '@sw/shared';
 import { post, put } from '../../api.ts';
@@ -17,7 +17,7 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
   const turn = useTurn(projectId);
   const streaming = useUI((s) => s.streaming);
   // draft 为 null 时显示服务器上的大纲
-  const [draft, setDraft] = useState<Outline | null>(null);
+  const [draft, setDraft] = useDraft<Outline | null>(`${projectId}.outline`, null);
   const o = draft ?? data?.data ?? EMPTY;
   const dirty = draft !== null;
 
@@ -144,7 +144,17 @@ export function OutlineEditor({ projectId }: { projectId: string }) {
           {tr('按大纲创建 / 补全章节')}
         </Button>
         {dirty && (
-          <span className="self-center text-xs text-amber-600">{tr('有未保存的修改')}</span>
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDraft(null)}
+              tip={HELP.discard_draft}
+            >
+              {tr('放弃修改')}
+            </Button>
+            <span className="self-center text-xs text-amber-600">{tr('有未保存的修改')}</span>
+          </>
         )}
         {save.error && (
           <span className="self-center text-xs text-red-600">{save.error.message}</span>

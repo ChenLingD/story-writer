@@ -1,3 +1,4 @@
+import { clearDraft, readDraft, writeDraft } from '../../drafts.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -124,6 +125,14 @@ export function ChapterEditor({
   const qc = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirty = useRef(false);
+  const saving = useRef(0);
+  // 还没存到服务端的正文，每次改动都在浏览器里留一份；关得太急时下次打开补存
+  const backupKey = `${projectId}.text.${chapterId}`;
+  const loadedId = useRef('');
+  const recovered = useRef(false);
+  useEffect(() => {
+    if (loaded) loadedId.current = String(loaded.id);
+  }, [loaded]);
   const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>(
     'idle',
   );
@@ -138,12 +147,17 @@ export function ChapterEditor({
   const save = async (editor: Editor, meta?: { source: 'revise'; note: string }) => {
     if (!dirty.current) return;
     dirty.current = false;
+    saving.current++;
     setSaveState('saving');
     try {
       const v = await put<ChapterVersionDTO>(
         `/projects/${projectId}/chapters/${chapterId}/content`,
         { content: editorToText(editor), ...meta },
       );
+      loadedId.current = String(v.id);
+      // 保存期间又改了：备份改成以新版本为准；否则备份用不着了
+      if (dirty.current) writeDraft(backupKey, loadedId.current, editorToText(editor));
+      else clearDraft(backupKey);
       qc.setQueryData(qk.content(projectId, chapterId), v);
       void qc.invalidateQueries({ queryKey: stepsKey(projectId, chapterId) });
       void qc.invalidateQueries({ queryKey: qk.chapters(projectId) });
@@ -153,6 +167,8 @@ export function ChapterEditor({
     } catch {
       dirty.current = true;
       setSaveState('error');
+    } finally {
+      saving.current--;
     }
   };
 
@@ -188,6 +204,7 @@ export function ChapterEditor({
     },
     onUpdate: ({ editor }) => {
       dirty.current = true;
+      writeDraft(backupKey, loadedId.current, editorToText(editor));
       setSaveState('pending');
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void save(editor), SAVE_DELAY_MS);
@@ -198,11 +215,23 @@ export function ChapterEditor({
 
   // 外部内容变化（AI 写入、恢复版本、对话修改）且本地没有未保存修改时，刷新编辑器
   useEffect(() => {
-    if (!editor || !loaded || dirty.current) return;
+    if (!editor || !loaded || dirty.current || saving.current) return;
+    if (!recovered.current) {
+      recovered.current = true;
+      const unsaved = readDraft<string>(backupKey, String(loaded.id));
+      if (unsaved !== undefined && unsaved !== loaded.content.trim()) {
+        editor.commands.setContent(textToHtml(unsaved), { emitUpdate: false });
+        dirty.current = true;
+        timer.current = setTimeout(() => void save(editor), 0);
+        return;
+      }
+      clearDraft(backupKey);
+    }
     if (editorToText(editor) !== (loaded.content ?? '').trim()) {
       editor.commands.setContent(textToHtml(loaded.content ?? ''), { emitUpdate: false });
       resetHistory(editor);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, loaded]);
 
   // 批注高亮
@@ -270,9 +299,14 @@ export function ChapterEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
-  // 切换章节或卸载时立即保存
+  // 切换章节、卸载或关闭网页时立即保存
   useEffect(() => {
+    const flush = () => {
+      if (editor && dirty.current) void save(editor);
+    };
+    window.addEventListener('pagehide', flush);
     return () => {
+      window.removeEventListener('pagehide', flush);
       if (timer.current) clearTimeout(timer.current);
       if (editor && dirty.current) void save(editor);
     };

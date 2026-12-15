@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChapterCommentDTO } from '@sw/shared';
@@ -377,7 +378,7 @@ function SegmentBar({
   const streaming = useUI((s) => s.streaming);
   const setError = useUI((s) => s.setError);
   const { data: plan } = useBeats(projectId, chapterId);
-  const [ask, setAsk] = useState('');
+  const [ask, setAsk] = useDraft(`${projectId}.ask.${chapterId}`, '');
   const head = content && content.id ? content : null;
   const canUndo =
     !!head && head.source === 'ai' && !!head.parent_version_id && /节拍|接写/.test(head.note);
@@ -402,7 +403,7 @@ function SegmentBar({
   const write = () => {
     const input = ask.trim();
     setAsk('');
-    void turn({ mode: 'write', input, chapter_id: chapterId });
+    void turn({ mode: 'write', input, chapter_id: chapterId }).then((ok) => ok || setAsk(input));
   };
 
   return (

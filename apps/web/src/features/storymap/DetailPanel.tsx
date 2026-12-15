@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -125,7 +126,7 @@ function NodeDetail({
   onFork: (n: StoryNodeDTO) => void;
 }) {
   const base = `/projects/${projectId}/storymap/nodes/${node.id}`;
-  const [d, setD] = useState(node);
+  const [d, setD] = useDraft(`${projectId}.node.${node.id}`, node);
   const patch = (p: Partial<StoryNodeDTO>) => setD({ ...d, ...p });
   const fields = [
     'kind',
@@ -525,7 +526,7 @@ function Comments({
     queryKey: key,
     queryFn: () => get<MapCommentDTO[]>(`${base}/${targetId}`),
   });
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(`${projectId}.map-comment.${targetId}`, '');
   const refresh = async (list?: MapCommentDTO[]) => {
     if (list) qc.setQueryData(key, list);
     else await qc.invalidateQueries({ queryKey: key });

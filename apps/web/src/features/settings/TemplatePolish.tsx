@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { CustomTemplateInput, TemplatePolishDTO } from '@sw/shared';
@@ -17,15 +18,17 @@ export function TemplatePolish({
   mode,
   usage,
   history: h,
+  draftKey,
   onBusy,
 }: {
   name: string;
   mode: CustomTemplateInput['mode'];
   usage: CustomTemplateInput['usage'];
   history: ReturnType<typeof useTextHistory>;
+  draftKey: string;
   onBusy: (busy: boolean) => void;
 }) {
-  const [instruction, setInstruction] = useState('');
+  const [instruction, setInstruction] = useDraft(draftKey, '');
   const [result, setResult] = useState<Result | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const abort = useRef<AbortController | null>(null);

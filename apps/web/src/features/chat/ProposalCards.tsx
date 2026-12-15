@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -253,7 +254,7 @@ const ignored = <span className="text-xs text-stone-400">{tr('已忽略')}</span
 function BibleProposalCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
   const resolve = useResolve(projectId, p.id);
   const openBibleEntry = useUI((s) => s.openBibleEntry);
-  const [editing, setEditing] = useState<Payload | null>(null);
+  const [editing, setEditing] = useDraft<Payload | null>(`${projectId}.proposal.${p.id}`, null);
   const data = p.payload as Payload;
   const t = p.target;
   const name = data.name ?? t?.name ?? tr('（未命名）');
@@ -578,7 +579,7 @@ function ImpactCheckCard({ p, projectId }: { p: ProposalDTO; projectId: string }
 function AgendaResolveCard({ p, projectId }: { p: ProposalDTO; projectId: string }) {
   const resolve = useResolve(projectId, p.id);
   const setTab = useUI((s) => s.setTab);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useDraft<string | null>(`${projectId}.proposal.${p.id}`, null);
   const resolution = String(p.payload.resolution ?? '');
   return (
     <Shell

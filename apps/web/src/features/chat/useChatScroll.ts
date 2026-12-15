@@ -27,10 +27,14 @@ export function useChatScroll() {
     const list = listRef.current;
     const content = contentRef.current;
     if (!list || !content) return;
-    const check = () => {
-      const gap = list.scrollHeight - list.clientHeight - list.scrollTop;
-      stick.current = gap < NEAR;
-      setAway(gap >= NEAR);
+    let lastTop = list.scrollTop;
+    const gap = () => list.scrollHeight - list.clientHeight - list.scrollTop;
+    const onScroll = () => {
+      // 只有真的往上滚才算"作者自己翻上去了"；内容刚变长时离底部也会很远，那不算
+      if (gap() < NEAR) stick.current = true;
+      else if (list.scrollTop < lastTop - 1) stick.current = false;
+      lastTop = list.scrollTop;
+      setAway(gap() >= NEAR);
     };
     const follow = () => {
       if (stick.current) {
@@ -47,15 +51,15 @@ export function useChatScroll() {
               12;
         list.scrollTop = Math.min(bottom, Math.max(list.scrollTop, top));
       }
-      check();
+      setAway(gap() >= NEAR);
     };
     const ro = new ResizeObserver(follow);
     ro.observe(content);
     ro.observe(list);
-    list.addEventListener('scroll', check, { passive: true });
+    list.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       ro.disconnect();
-      list.removeEventListener('scroll', check);
+      list.removeEventListener('scroll', onScroll);
     };
   }, []);
 

@@ -1,3 +1,4 @@
+import { clearDrafts, useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CustomTemplateDTO, CustomTemplateInput } from '@sw/shared';
@@ -97,10 +98,11 @@ export function CustomTemplateForm({
   const qc = useQueryClient();
   const projectId = useUI((s) => s.projectId);
   const from = template ?? example;
-  const [name, setName] = useState(from?.name ?? '');
+  const draftKey = `template.${template?.id ?? `new.${example?.name ?? ''}`}`;
+  const [name, setName] = useDraft(`${draftKey}.name`, from?.name ?? '');
   const [mode, setMode] = useState<CustomTemplateInput['mode']>(from?.mode ?? 'write');
   const [usage, setUsage] = useState<CustomTemplateInput['usage']>(from?.usage ?? 'button');
-  const history = useTextHistory(from?.content ?? '');
+  const history = useTextHistory(from?.content ?? '', `${draftKey}.content`);
   const content = history.value;
   const [polishing, setPolishing] = useState(false);
   const [enabled, setEnabled] = useState(template?.enabled ?? true);
@@ -116,6 +118,7 @@ export function CustomTemplateForm({
         : post<CustomTemplateDTO>('/templates', body);
     },
     onSuccess: async (t) => {
+      clearDrafts(`${draftKey}.`);
       await refresh();
       onSaved(t);
     },
@@ -220,6 +223,7 @@ export function CustomTemplateForm({
           mode={mode}
           usage={usage}
           history={history}
+          draftKey={`${draftKey}.polish`}
           onBusy={setPolishing}
         />
       </div>

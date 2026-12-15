@@ -199,6 +199,8 @@ test('模型用下拉框选；导入导出有步骤说明；每个页面都能�
     await page.getByRole('button', { name: enter }).first().click();
     await expect(page.getByRole('button', { name: 'EN', exact: true })).toBeVisible();
     await page.screenshot(shot(`toggle-${name}`));
+    // 会记住停在哪一页，清掉才回到写作页
+    await page.evaluate((id) => localStorage.removeItem(`sw.place.${id}`), pr.id);
     await page.reload();
   }
 });

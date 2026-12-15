@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { ConflictDTO, ConflictFixDTO } from '@sw/shared';
@@ -29,7 +30,7 @@ export function ConflictFix({
   const a = useImpactActions(projectId);
   const [picked, setPicked] = useState(c.source_chapter_id);
   const target = side === 'later' ? c.chapter_id : picked;
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(`${projectId}.fix.${c.id}.${side}`, '');
   const [understanding, setUnderstanding] = useState('');
   // 改后文时，检查影响已经给过一个建议，直接拿来用；和原文一样的不算
   const [edits, setEdits] = useState<ConflictFixDTO['edits']>(

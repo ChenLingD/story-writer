@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { LengthUnit, ProjectDTO, WritingPace } from '@sw/shared';
@@ -7,7 +8,7 @@ import { del, post } from '../../api.ts';
 import { Button, Dialog, Field, Input, Select, Textarea, cx } from '../../components/ui.tsx';
 import { PACES } from '../../labels.ts';
 import { qk, useProjects, useProviders } from '../../queries.ts';
-import { useUI } from '../../store.ts';
+import { forgetProject, useUI } from '../../store.ts';
 import { HELP } from '../../help.ts';
 import { DraftImportDialog } from '../io/DraftImportDialog.tsx';
 import { restoreFromFile } from '../io/IoMenu.tsx';
@@ -45,7 +46,10 @@ export function ProjectHome() {
   const qc = useQueryClient();
   const remove = useMutation({
     mutationFn: (id: string) => del(`/projects/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.projects }),
+    onSuccess: (_r, id) => {
+      forgetProject(id);
+      return qc.invalidateQueries({ queryKey: qk.projects });
+    },
   });
 
   return (
@@ -154,8 +158,8 @@ function NewProjectDialog({
   onClose: () => void;
   onCreated: (p: ProjectDTO) => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useDraft('new-project.title', '');
+  const [description, setDescription] = useDraft('new-project.description', '');
   const [pace, setPace] = useState<WritingPace>('planned');
   const [size, setSize] = useState('');
   const [unit, setUnit] = useState<LengthUnit>(defaultUnit);

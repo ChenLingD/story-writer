@@ -1,3 +1,4 @@
+import { clearDrafts, hasDraft, useDraft } from '../../drafts.ts';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AgendaEventDTO, AgendaItemDTO, AgendaUpdate } from '@sw/shared';
@@ -33,7 +34,7 @@ const fmtTime = (iso: string) =>
 export function AgendaTab({ projectId }: { projectId: string }) {
   const { data } = useAgenda(projectId);
   const [showDone, setShowDone] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(() => hasDraft(`${projectId}.question.`));
 
   if (!data) return <p className="p-6 text-sm text-stone-500">{tr('加载中…')}</p>;
   const { items, readiness, pending_proposals } = data;
@@ -162,7 +163,7 @@ function useAgendaMutations(projectId: string, id: string) {
 
 function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string }) {
   const { update, remove } = useAgendaMutations(projectId, item.id);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useDraft<string | null>(`${projectId}.decide.${item.id}`, null);
   const [showHistory, setShowHistory] = useState(false);
   const busy = update.isPending || remove.isPending;
 
@@ -334,13 +335,17 @@ function History({ projectId, id }: { projectId: string; id: string }) {
 
 function AddForm({ projectId, onDone }: { projectId: string; onDone: () => void }) {
   const qc = useQueryClient();
-  const [title, setTitle] = useState('');
-  const [detail, setDetail] = useState('');
+  const [title, setTitle] = useDraft(`${projectId}.question.title`, '');
+  const [detail, setDetail] = useDraft(`${projectId}.question.detail`, '');
+  const close = () => {
+    clearDrafts(`${projectId}.question.`);
+    onDone();
+  };
   const create = useMutation({
     mutationFn: () => post(`/projects/${projectId}/agenda`, { title, detail }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: qk.agenda(projectId) });
-      onDone();
+      close();
     },
   });
   return (
@@ -367,7 +372,7 @@ function AddForm({ projectId, onDone }: { projectId: string; onDone: () => void 
         >
           {tr('添加')}
         </Button>
-        <Button size="sm" onClick={onDone}>
+        <Button size="sm" onClick={close}>
           {tr('取消')}
         </Button>
       </div>

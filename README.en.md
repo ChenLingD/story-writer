@@ -32,7 +32,7 @@ Only the interface is translated. Your own content (chats, chapters, bible entri
 
 You need Node.js ≥ 24 (it uses the built-in `node:sqlite`) and an API key for an OpenAI-compatible model. Without a key, you can try everything with the built-in offline mock model.
 
-**Windows:** double-click `start.cmd` in the project folder. The first run installs dependencies, and the browser opens once everything is ready. Double-click `stop.cmd` to stop.
+**Windows:** double-click `start.cmd` in the project folder. The first run installs dependencies, and the browser opens once everything is ready. Double-click `stop.cmd` to stop. You can also just close the browser: unsent text and unsaved edits are kept, and `start.cmd` takes you back to where you left off.
 
 **macOS / Linux / manual:**
 

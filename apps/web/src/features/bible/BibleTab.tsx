@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BibleEntryDTO, BibleType, SelectiveLogic, TemplateSection } from '@sw/shared';
@@ -188,9 +189,15 @@ export function BibleTab({ projectId }: { projectId: string }) {
 function EntryEditor({ projectId, entry }: { projectId: string; entry: BibleEntryDTO }) {
   const qc = useQueryClient();
   const select = useUI((s) => s.openBibleEntry);
-  const [d, setD] = useState(entry);
-  const [keysText, setKeysText] = useState(entry.keys.join(tr('，')));
-  const [secText, setSecText] = useState(entry.secondary_keys.join(tr('，')));
+  const [d, setD] = useDraft(`${projectId}.bible.${entry.id}`, entry);
+  const [keysText, setKeysText] = useDraft(
+    `${projectId}.bible-keys.${entry.id}`,
+    entry.keys.join(tr('，')),
+  );
+  const [secText, setSecText] = useDraft(
+    `${projectId}.bible-sec.${entry.id}`,
+    entry.secondary_keys.join(tr('，')),
+  );
   const patch = (p: Partial<BibleEntryDTO>) => setD({ ...d, ...p });
   // 这一类条目有分段模板时显示人物画像 / 分段
   const { data: template = [] } = useQuery({

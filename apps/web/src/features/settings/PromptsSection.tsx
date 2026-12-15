@@ -1,3 +1,4 @@
+import { useDraft } from '../../drafts.ts';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { del, get, put } from '../../api.ts';
@@ -149,8 +150,8 @@ function BuiltinPrompt({
   onSaved: (d: PromptItem[]) => void;
 }) {
   const info = PROMPT_INFO[item.key];
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(item.content);
+  const [draft, setDraft] = useDraft(`prompt.${item.key}`, item.content);
+  const [editing, setEditing] = useState(draft !== item.content);
   const missing = blocksOf(item.default).filter((b) => !draft.includes(b));
   const save = useMutation({
     mutationFn: () => put<PromptItem[]>(`/prompts/${item.key}`, { content: draft }),
