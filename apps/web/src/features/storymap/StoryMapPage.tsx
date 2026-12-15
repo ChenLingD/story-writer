@@ -44,6 +44,7 @@ import { Legend } from './Legend.tsx';
 
 import { LangToggle } from '../../components/LangToggle.tsx';
 import { HelpButton } from '../help/HelpGuide.tsx';
+import { useChapterMarks } from '../impact/useImpact.ts';
 import { tr, trData } from '../../i18n';
 const EDGE_STYLE: Record<string, { stroke: string; strokeWidth: number; dash?: string }> = {
   sequence: { stroke: '#a8a29e', strokeWidth: 1.5 },
@@ -74,6 +75,7 @@ function MapInner({ projectId }: { projectId: string }) {
   const setMapFocus = useUI((s) => s.setMapFocus);
   const { data: project } = useProject(projectId);
   const { data: chapters = NONE } = useChapters(projectId);
+  const marks = useChapterMarks(projectId);
   const { data: bible = NONE } = useBible(projectId);
   const characters = useMemo(() => bible.filter((e) => e.type === 'character'), [bible]);
   const mapKey = ['storymap', projectId];
@@ -175,8 +177,8 @@ function MapInner({ projectId }: { projectId: string }) {
           titles: inCol.map((n) => n.title),
           compact,
           width: col.width,
-          unchecked: !!chapters.find((c) => c.id === col.chapterId)?.impact_state,
-          conflicts: chapters.find((c) => c.id === col.chapterId)?.conflicts,
+          unchecked: !!marks.get(col.chapterId ?? '')?.state,
+          conflicts: marks.get(col.chapterId ?? '')?.levels,
         },
         draggable: false,
         selectable: false,
@@ -238,6 +240,7 @@ function MapInner({ projectId }: { projectId: string }) {
   }, [
     map,
     chapters,
+    marks,
     compare,
     layout,
     allNodes,

@@ -50,10 +50,6 @@ export interface ChapterDTO {
   beats_confirmed: boolean;
   /** 摘要状态（章节列表接口返回）：没有 / 最新 / 正文改过后已过期 */
   summary_state?: 'none' | 'fresh' | 'stale';
-  /** 修改影响（章节列表接口返回）：改过、后面还有已写章节、还没检查；checking=分析中 */
-  impact_state?: 'unchecked' | 'checking' | null;
-  /** 这一章里未处理的冲突数，按级别分开 */
-  conflicts?: ConflictLevels;
 }
 
 export interface ChapterVersionDTO {

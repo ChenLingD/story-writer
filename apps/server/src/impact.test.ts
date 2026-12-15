@@ -52,8 +52,19 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     call<ChapterVersionDTO>(app, 'GET', `${base}/chapters/${ch[i]!.id}/content`).then(
       (v) => v.content,
     );
-  const chapters = () => call<ChapterDTO[]>(app, 'GET', `${base}/chapters`);
   const overview = () => call<ImpactDTO>(app, 'GET', `${base}/impact`);
+  /** 这一章有没有未检查的修改、几处未处理的冲突 */
+  const marks = async (i: number) => {
+    const ov = await overview();
+    const id = ch[i]!.id;
+    return {
+      state:
+        ov.changes.find(
+          (c) => c.chapter_id === id && (c.status === 'unchecked' || c.status === 'checking'),
+        )?.status ?? null,
+      open: ov.conflicts.filter((c) => c.chapter_id === id && c.status === 'open').length,
+    };
+  };
   const check = (i: number) =>
     call<{ changes: { what: string }[]; conflicts: ConflictDTO[] }>(
       app,
@@ -110,8 +121,7 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
 
     await put(0, '林夏的哥哥三年前就死了。');
     await put(0, '林夏的哥哥三年前就死了，死在矿上。');
-    let list = await chapters();
-    expect(list[0]!.impact_state).toBe('unchecked');
+    expect((await marks(0)).state).toBe('unchecked');
     const ov = await overview();
     expect(ov.changes).toHaveLength(1);
     // 修改前的内容保留着（第一次修改没有合并进旧版本）
@@ -129,9 +139,8 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     expect(c.chapter_id).toBe(ch[1]!.id);
     expect(c.quote).toBe('哥哥推门进来，说了一句话。');
     expect(c.severity).toBe('hard');
-    list = await chapters();
-    expect(list[0]!.impact_state).toBeNull();
-    expect(list[1]!.conflicts).toEqual({ hard: 1, maybe: 0, note: 0 });
+    expect((await marks(0)).state).toBeNull();
+    expect((await marks(1)).open).toBe(1);
 
     const applied = await call<{ conflict: ConflictDTO; version: ChapterVersionDTO }>(
       app,
@@ -143,9 +152,9 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     expect(applied.conflict.resolution).toBe('改了第2章');
     expect(applied.version.source).toBe('revise');
     expect(await content(1)).toBe('哥哥的遗像推门进来，说了一句话。\n\n雨停了。');
-    expect((await chapters())[1]!.conflicts).toBeUndefined();
+    expect((await marks(1)).open).toBe(0);
     // 改后文本身不算新的修改（第二章后面还有第三章）
-    expect((await chapters())[1]!.impact_state).toBeNull();
+    expect((await marks(1)).state).toBeNull();
     await expect(check(0)).rejects.toThrow(/没有还没检查的修改/);
   });
 
@@ -182,7 +191,7 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     expect(await content(0)).toBe('林夏的失踪多年的哥哥三年前就死了。\n\n她没有告诉任何人。');
     expect(await content(1)).toMatch(/^哥哥推门进来/);
     // 前文又变了：提示可以再检查一次
-    expect((await chapters())[0]!.impact_state).toBe('unchecked');
+    expect((await marks(0)).state).toBe('unchecked');
   });
 
   it('圆回来变成待圆事项并进入后续章节的上下文；保留；撤回修改', async () => {
@@ -219,7 +228,7 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     expect(await content(0)).toBe('林夏的哥哥五年前就死了。');
     const ov = await overview();
     expect(ov.conflicts.find((x) => x.id === r.conflicts[0]!.id)!.status).toBe('reverted');
-    expect((await chapters())[0]!.impact_state).toBeNull();
+    expect((await marks(0)).state).toBeNull();
   });
 
   it('只改措辞时没有冲突；重新定稿时自动检查；对话里说"改好了"出现检查卡片', async () => {

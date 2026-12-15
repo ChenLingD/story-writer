@@ -203,17 +203,13 @@ export function createApp(db: Db) {
   app.get('/api/projects/:id/chapters', (c) => {
     const id = c.req.param('id');
     const branchId = projects.branch(id).id;
-    const flags = repos.impact.chapterFlags(id);
     return c.json(
       projects.chapters(id).map((ch) => {
-        const f = flags.get(ch.id);
-        const impact = { impact_state: f?.state ?? null, conflicts: f?.conflicts };
         const row = summaries.row(ch.id, branchId);
-        if (!row) return { ...ch, ...impact, summary_state: 'none' as const };
+        if (!row) return { ...ch, summary_state: 'none' as const };
         const content = projects.headVersion(id, ch.id)?.content ?? '';
         return {
           ...ch,
-          ...impact,
           summary_state:
             row.content_hash === contentHash(content) ? ('fresh' as const) : ('stale' as const),
         };

@@ -1,11 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type {
-  BridgeDTO,
-  ChangeRecordDTO,
-  ConflictDTO,
-  ConflictLevels,
-  ImpactDTO,
-} from '@sw/shared';
+import type { BridgeDTO, ChangeRecordDTO, ConflictDTO, ImpactDTO } from '@sw/shared';
 import { HttpError, newId, notFound, now, parseJson, runTx } from '../db/util.ts';
 import type { ProjectRepo } from './projects.ts';
 
@@ -206,32 +200,6 @@ export class ImpactRepo {
         .all(b) as unknown as BridgeRow[]
     ).map((r) => this.toBridge(r));
     return { changes, conflicts, bridges };
-  }
-
-  /** 章节列表上的标记 */
-  chapterFlags(
-    projectId: string,
-  ): Map<string, { state: 'unchecked' | 'checking' | null; conflicts: ConflictLevels }> {
-    const b = this.branchId(projectId);
-    const out: ReturnType<ImpactRepo['chapterFlags']> = new Map();
-    const get = (id: string) => {
-      const cur = out.get(id) ?? { state: null, conflicts: { hard: 0, maybe: 0, note: 0 } };
-      out.set(id, cur);
-      return cur;
-    };
-    for (const r of this.db
-      .prepare(
-        "SELECT chapter_id, status FROM change_records WHERE branch_id=? AND status IN ('unchecked','checking')",
-      )
-      .all(b) as { chapter_id: string; status: 'unchecked' | 'checking' }[])
-      get(r.chapter_id).state = r.status;
-    for (const r of this.db
-      .prepare(
-        "SELECT chapter_id, severity, COUNT(*) AS n FROM conflicts WHERE branch_id=? AND status='open' GROUP BY chapter_id, severity",
-      )
-      .all(b) as { chapter_id: string; severity: keyof ConflictLevels; n: number }[])
-      get(r.chapter_id).conflicts[r.severity] = r.n;
-    return out;
   }
 
   // ---------- 待圆事项 ----------

@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ChangeRecordDTO,
   ConflictDTO,
   ConflictFixDTO,
+  ConflictLevels,
   ConsistencyResultDTO,
   ImpactDTO,
 } from '@sw/shared';
@@ -18,10 +20,39 @@ export function useImpact(projectId: string) {
   return useQuery({
     queryKey: impactKey(projectId),
     queryFn: () => get<ImpactDTO>(`/projects/${projectId}/impact`),
+    // 同时开着两个窗口时，切回来能看到另一边处理过的结果
+    refetchOnWindowFocus: true,
     // 检查时间较长，期间可能刷新过页面：隔几秒看一次有没有结果
     refetchInterval: (q) =>
       q.state.data?.changes.some((c) => c.status === 'checking') ? 4000 : false,
   });
+}
+
+export type ChapterMark = {
+  /** 改过、还没检查对后文的影响；checking = 正在检查 */
+  state: 'unchecked' | 'checking' | null;
+  levels: ConflictLevels;
+};
+
+/**
+ * 每一章的标记（◷ 和各级冲突数）。目录和故事图用的就是时间线那份数据，
+ * 不另外向后端要一份，所以两边不会对不上。
+ */
+export function useChapterMarks(projectId: string): Map<string, ChapterMark> {
+  const { data } = useImpact(projectId);
+  return useMemo(() => {
+    const out = new Map<string, ChapterMark>();
+    const get = (id: string) => {
+      const m = out.get(id) ?? { state: null, levels: countLevels([]) };
+      out.set(id, m);
+      return m;
+    };
+    for (const c of data?.changes ?? [])
+      if (c.status === 'unchecked' || c.status === 'checking') get(c.chapter_id).state = c.status;
+    for (const c of data?.conflicts ?? [])
+      if (c.status === 'open') get(c.chapter_id).levels[c.severity]++;
+    return out;
+  }, [data]);
 }
 
 type CheckResult = { changes: { what: string }[]; conflicts: ConflictDTO[] };
