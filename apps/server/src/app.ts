@@ -617,10 +617,13 @@ export function createApp(db: Db) {
       const ac = new AbortController();
       stream.onAbort(() => ac.abort());
       const emit = (e: TurnEvent) => stream.writeSSE({ data: JSON.stringify(e) });
+      const ping = setInterval(() => void emit({ type: 'ping' }), 2000);
       try {
         await runTurn(repos, projectId, body, emit, ac.signal);
       } catch (e) {
         await emit({ type: 'error', error: errorMessage(e) });
+      } finally {
+        clearInterval(ping);
       }
     });
   });

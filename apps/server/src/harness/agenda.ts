@@ -6,12 +6,13 @@ import type { Repos } from '../repo/index.ts';
 export function agendaInput(
   agenda: AgendaRepo,
   projectId: string,
-  history: Pick<MessageDTO, 'role' | 'created_at'>[],
+  history: Pick<MessageDTO, 'role' | 'content' | 'created_at'>[],
 ) {
   const items = agenda.list(projectId);
   const { brainstorm } = agenda.readiness(projectId, items);
   // AI 上次回复之后，作者在待办页处理掉的问题：对话记录里看不到，要单独告诉模型
-  const since = history.findLast((m) => m.role === 'assistant')?.created_at;
+  // （失败的回复不算：模型并没有看到）
+  const since = history.findLast((m) => m.role === 'assistant' && m.content.trim())?.created_at;
   const justAnswered = since
     ? items.filter((i) => i.status !== 'open' && !i.resolved_message_id && i.resolved_at! > since)
     : [];

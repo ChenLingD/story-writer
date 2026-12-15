@@ -42,12 +42,49 @@ export const post = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
 export const put = <T>(path: string, body: unknown) => api<T>('PUT', path, body);
 export const del = <T>(path: string) => api<T>('DELETE', path);
 
-/** 发起一次回合，逐个回调 SSE 事件 */
+/** 服务端每 2 秒发一次心跳；这么久什么都没收到，就是连接断了 */
+const LOST_CHECK_MS = 5000;
+const LOST_AFTER_CHECKS = 4;
+
+/** 发起一次回合，逐个回调 SSE 事件。没有正常结束（断线、服务重启）时抛错，不会一直等下去 */
 export async function streamTurn(
   projectId: string,
   req: TurnRequest,
   onEvent: (e: TurnEvent) => void,
   signal: AbortSignal,
+): Promise<void> {
+  const lost = new AbortController();
+  // 数次数而不是看时间差：电脑睡眠后醒来时，定时器只会多走一次，不会误判
+  let silent = 0;
+  const watch = setInterval(() => {
+    if (++silent >= LOST_AFTER_CHECKS) lost.abort();
+  }, LOST_CHECK_MS);
+  let finished = false;
+  try {
+    await readTurn(projectId, req, AbortSignal.any([signal, lost.signal]), (e) => {
+      silent = 0;
+      if (e.type === 'done' || e.type === 'error') finished = true;
+      onEvent(e);
+    });
+  } catch (e) {
+    if (signal.aborted || (e instanceof ApiError && e.message)) throw e;
+    // 网络层的报错（Failed to fetch 之类）对作者没有意义，统一成下面的说明
+  } finally {
+    clearInterval(watch);
+  }
+  if (!finished && !signal.aborted)
+    throw new Error(
+      tr(
+        '和 Story Writer 服务的连接断了，这次回复没有完成。服务可能刚重启过，稍等几秒再点"↻ 重新生成"；还是不行，就看看启动它的窗口是不是关了。',
+      ),
+    );
+}
+
+async function readTurn(
+  projectId: string,
+  req: TurnRequest,
+  signal: AbortSignal,
+  onEvent: (e: TurnEvent) => void,
 ): Promise<void> {
   const res = await fetch(`/api/projects/${projectId}/turns`, {
     method: 'POST',

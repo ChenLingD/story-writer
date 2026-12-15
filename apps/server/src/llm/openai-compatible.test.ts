@@ -100,3 +100,50 @@ describe('输出到一半断线', () => {
     expect(s.hits()).toBe(2);
   });
 });
+
+describe('等待回应', () => {
+  let close = () => {};
+  afterEach(() => close());
+
+  /** 先发两段思考，再按 hang 决定卡住还是写完 */
+  const serve = async (hang: boolean) => {
+    const server = createServer((req, res) => {
+      req.resume();
+      const send = (delta: object) =>
+        res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\n`);
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      send({ reasoning_content: '先想' });
+      send({ reasoning: '一想' });
+      if (hang) return;
+      send({ content: '好' });
+      res.end('data: [DONE]\n\n');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    close = () => {
+      server.closeAllConnections();
+      server.close();
+    };
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const provider = new OpenAICompatibleProvider(url, 'k', 200);
+    return async () => {
+      let out = '';
+      let thought = '';
+      const onThinking = (t: string) => void (thought += t);
+      for await (const t of provider.stream([{ role: 'user', content: 'x' }], {
+        model: 'm',
+        onThinking,
+      }))
+        out += t;
+      return { out, thought };
+    };
+  };
+
+  it('思考内容单独回调，不混进正文', async () => {
+    expect(await (await serve(false))()).toEqual({ out: '好', thought: '先想一想' });
+  });
+
+  it('太久没有新内容就停下，说明原因', async () => {
+    const run = await serve(true);
+    await expect(run()).rejects.toThrow('AI 一直没有新内容');
+  });
+});

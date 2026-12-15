@@ -1,6 +1,7 @@
 import type { ChapterDTO, TurnEvent, WritingPace } from '@sw/shared';
 import {
   countWords,
+  estimateTokens,
   matchEntry,
   splitSwBlocks,
   tailText,
@@ -339,6 +340,16 @@ export async function runTurn(
   let output = '';
   let status: 'done' | 'stopped' | 'error' = 'done';
   const usages: NonNullable<StreamResult['usage']>[] = [];
+  let finishReason: string | null | undefined;
+  // 思考进度：最多每 0.3 秒报一次
+  let thinking = 0;
+  let thinkingSentAt = 0;
+  const onThinking = (text: string) => {
+    thinking += estimateTokens(text);
+    if (Date.now() - thinkingSentAt < 300) return;
+    thinkingSentAt = Date.now();
+    void emit({ type: 'thinking', tokens: thinking });
+  };
   let errorMsg: string | null = null;
   let asked = 0;
   for (let part = 1; part <= parts && status === 'done'; part++) {
@@ -381,11 +392,15 @@ export async function runTurn(
         top_p: route.params.top_p,
         max_tokens: maxTokens,
         signal,
+        onThinking,
       });
       for (;;) {
         const r = await gen.next();
         if (r.done) {
           if (r.value?.usage) usages.push(r.value.usage);
+          finishReason = r.value?.finish_reason;
+          // 还在等回应时点了停止，生成器会安静地结束
+          if (signal?.aborted) status = 'stopped';
           break;
         }
         await send(r.value);
@@ -401,6 +416,13 @@ export async function runTurn(
         errorMsg = describeLLMError(e);
       }
     }
+  }
+  if (status === 'done' && !output.trim()) {
+    status = 'error';
+    errorMsg =
+      finishReason === 'length'
+        ? 'AI 想得太久，输出额度用完了还没写出内容。再试一次通常就行；反复出现时，在设置里把"单次最大输出"调大。'
+        : '模型没有返回任何内容。点“重新生成”再试一次；反复出现时，换一个模型试试。';
   }
   const sum = (k: 'prompt_tokens' | 'completion_tokens') =>
     usages.reduce((n, u) => n + (u[k] ?? 0), 0);
@@ -434,7 +456,8 @@ export async function runTurn(
 
   conversations.finish(assistantId, {
     content: output,
-    parsed,
+    // 失败原因跟消息存在一起，刷新后还看得到
+    parsed: errorMsg ? { ...(parsed ?? { text: output, blocks: [] }), error: errorMsg } : parsed,
     status: errorMsg && !output ? 'error' : status,
     context_snapshot_id: snapshotId,
     token_usage: usage ?? null,

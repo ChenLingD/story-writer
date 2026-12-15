@@ -12,6 +12,12 @@ export interface StreamingState {
   text: string;
   /** 准备阶段的进度（例如正在补前文摘要） */
   status?: string;
+  /** 开始等待的时间 */
+  startedAt: number;
+  /** 最近一次收到新内容的时间（心跳不算） */
+  activeAt: number;
+  /** 推理模型已经思考了多少 token（估算） */
+  thinking: number;
   abort: AbortController;
 }
 

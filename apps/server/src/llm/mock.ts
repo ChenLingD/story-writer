@@ -21,6 +21,15 @@ export class MockProvider implements LLMProvider {
     // 模拟推理模型把输出额度全用在思考上：一个字都没写出来
     if (system.includes('[任务:修改影响') && system.includes('模拟额度用完'))
       return { finish_reason: 'length' };
+    // 模拟思考很久 / 中途断线 / 什么都没返回，用来测试等待和失败时的显示
+    if (userText.includes('模拟思考'))
+      for (let i = 0; i < 12; i++) {
+        opts.onThinking?.('先想想这一段该怎么写，再动笔。'.repeat(4));
+        await new Promise((r) => setTimeout(r, 200));
+        if (opts.signal?.aborted) return {};
+      }
+    if (userText.includes('模拟断线')) throw new TypeError('terminated');
+    if (userText.includes('模拟空回复')) return { finish_reason: 'stop' };
     const output = mockReply(system, userText);
     // 按小块输出，模拟流式
     for (let i = 0; i < output.length; i += 8) {

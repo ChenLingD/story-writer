@@ -224,6 +224,17 @@ export class ConversationRepo {
       );
   }
 
+  /** 服务启动时：上次没写完就中断的回复不可能再继续，标成失败并写明原因 */
+  recoverInterrupted(): number {
+    const error =
+      '生成到一半时，Story Writer 的服务重启或关闭了，这次回复没有完成。点“重新生成”再试一次。';
+    return Number(
+      this.db
+        .prepare(`UPDATE messages SET status='error', parsed=? WHERE status='streaming'`)
+        .run(JSON.stringify({ text: '', blocks: [], error })).changes,
+    );
+  }
+
   projectOfMessage(messageId: string): string {
     return this.projectOf(this.msgRow(messageId).conversation_id);
   }

@@ -132,6 +132,9 @@ export function useTurn(projectId: string) {
       chapterId: req.chapter_id ?? null,
       append: req.write_action === 'continue',
       text: '',
+      startedAt: Date.now(),
+      activeAt: Date.now(),
+      thinking: 0,
       abort,
     });
 
@@ -178,8 +181,15 @@ export function useTurn(projectId: string) {
           if (e.type === 'start')
             setStreaming((s) => (s ? { ...s, assistantId: e.assistant_message_id } : s));
           else if (e.type === 'delta')
-            setStreaming((s) => (s ? { ...s, text: s.text + e.text, status: undefined } : s));
-          else if (e.type === 'status') setStreaming((s) => (s ? { ...s, status: e.text } : s));
+            setStreaming((s) =>
+              s ? { ...s, text: s.text + e.text, status: undefined, activeAt: Date.now() } : s,
+            );
+          else if (e.type === 'thinking')
+            setStreaming((s) =>
+              s ? { ...s, thinking: e.tokens, status: undefined, activeAt: Date.now() } : s,
+            );
+          else if (e.type === 'status')
+            setStreaming((s) => (s ? { ...s, status: e.text, activeAt: Date.now() } : s));
           else if (e.type === 'error') setError(e.error);
         },
         abort.signal,

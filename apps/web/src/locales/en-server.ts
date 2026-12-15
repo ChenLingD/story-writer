@@ -41,6 +41,12 @@ export const enServer: Record<string, string> = {
   '只能改有冲突的这一章，或者它前面的章节':
     'You can only change the conflicting chapter or one before it',
   没有要应用的改动: 'There are no changes to apply',
+  'AI 想得太久，输出额度用完了还没写出内容。再试一次通常就行；反复出现时，在设置里把"单次最大输出"调大。':
+    'The AI thought for so long that it used up its output limit before writing anything. Trying again usually works; if it keeps happening, raise "Max output per request" in Settings.',
+  '模型没有返回任何内容。点“重新生成”再试一次；反复出现时，换一个模型试试。':
+    'The model returned nothing. Click "Regenerate" to try again; if it keeps happening, try another model.',
+  '生成到一半时，Story Writer 的服务重启或关闭了，这次回复没有完成。点“重新生成”再试一次。':
+    'The Story Writer service restarted or closed while generating, so this reply did not finish. Click "Regenerate" to try again.',
   '和模型服务的连接中途断了，没有收到完整结果。一般是网络波动，再试一次就行。':
     'The connection to the model service dropped before the full result arrived. Usually a network hiccup; just try again.',
   模型没有按格式返回建议: "The model didn't return suggestions in the expected format",
@@ -147,6 +153,10 @@ export const enServerPatterns: [RegExp, string][] = [
   [
     /^模型服务暂时出错（(\d+)），稍后点“重新生成”再试(（.*）)?$/s,
     'The model service had a temporary error ($1); click "Regenerate" again later $2',
+  ],
+  [
+    /^等了 (\d+) 分钟，AI 一直没有新内容，已经停下。.*$/s,
+    'Stopped after $1 minutes with nothing new from the AI. The model service may be busy or the network stuck; click "Regenerate" to try again.',
   ],
   [/^恢复失败：(.*)$/s, 'Restore failed: $1'],
   [/^摘要生成失败：(.*)$/s, 'Summary generation failed: $1'],

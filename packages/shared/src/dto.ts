@@ -98,8 +98,8 @@ export interface MessageDTO {
   role: 'user' | 'assistant' | 'system';
   mode: WorkMode;
   content: string;
-  /** assistant 消息：拆出的结构化块 */
-  parsed: { text: string; blocks: SwBlock[] } | null;
+  /** assistant 消息：拆出的结构化块；没能完成时附上原因 */
+  parsed: { text: string; blocks: SwBlock[]; error?: string } | null;
   target: {
     chapter_id?: string | null;
     template_id?: string | null;
@@ -142,6 +142,10 @@ export type TurnEvent =
   | { type: 'chapter_delta'; chapter_id: string; text: string }
   /** 准备阶段的进度提示（例如补生成前文摘要） */
   | { type: 'status'; text: string }
+  /** 推理模型写正文前的思考进度（估算的 token 数，累计） */
+  | { type: 'thinking'; tokens: number }
+  /** 心跳：服务还在处理。前端长时间收不到任何事件，就知道连接断了 */
+  | { type: 'ping' }
   | { type: 'done'; message: MessageDTO; chapter_version_id?: string }
   | { type: 'error'; error: string };
 

@@ -26,11 +26,12 @@ import { useStoryFlow, type NextAction, type StoryFlow } from '../workspace/flow
 import { BlockCard } from './BlockCards.tsx';
 import { AgendaClosed } from './AgendaClosed.tsx';
 import { ProposalList } from './ProposalCards.tsx';
+import { ReplyProgress } from './ReplyProgress.tsx';
 import { ToChapterDialog } from './ToChapterDialog.tsx';
 import { WriteCard, type PendingWrite } from './WriteCard.tsx';
 
 import { countText } from '../../wordUnit.ts';
-import { tr, trData } from '../../i18n';
+import { tr, trData, trMsg } from '../../i18n';
 export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: conv } = useConversation(projectId);
   const { data: chapters = [] } = useChapters(projectId);
@@ -165,9 +166,10 @@ export function ChatPanel({ projectId }: { projectId: string }) {
                 <Markdown
                   text={streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}
                 />
-                <span className="animate-pulse text-sm">▍</span>
+                {streaming.text && <span className="animate-pulse text-sm">▍</span>}
               </div>
             )}
+            <ReplyProgress s={streaming} />
           </div>
         )}
         {notice && (
@@ -669,7 +671,7 @@ function Message({
         {m.status === 'stopped' && tr(' · 已停止')}
         {m.status === 'error' && tr(' · 出错')}
       </div>
-      {m.mode === 'write' ? (
+      {m.mode === 'write' && !m.content ? null : m.mode === 'write' ? (
         <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm dark:border-stone-800 dark:bg-stone-900">
           <span className="flex-1">
             {tr('✎ 已写入')}
@@ -691,6 +693,20 @@ function Message({
         </div>
       ) : (
         text && <Markdown text={text} />
+      )}
+      {m.parsed?.error ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+        >
+          {m.content ? tr('⚠ 没写完：') : tr('⚠ 没有收到回复：')}
+          {trMsg(m.parsed.error)}
+        </p>
+      ) : (
+        !m.content &&
+        m.status === 'stopped' && (
+          <p className="text-sm text-stone-500">{tr('你在 AI 回复之前点了停止。')}</p>
+        )
       )}
       {m.parsed?.blocks
         // 解析成功的提议 / 待办块由下方的卡片展示

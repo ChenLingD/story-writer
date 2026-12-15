@@ -1256,6 +1256,21 @@ export const en: Record<string, string> = {
   '✔ 已定下 Q{0} {1}': '✔ Settled Q{0} {1}',
   '– 不用再答 Q{0} {1}': '– No longer needed: Q{0} {1}',
   '撤销 Q{0}': 'Undo Q{0}',
+  '等了多久，AI 已经生成了多少（估算）。\n有的模型会先思考再动笔，思考也算 token，但不会显示内容。几分钟没有任何新内容会自动停下并说明原因。':
+    'How long you have waited and how much the AI has generated (estimated).\nSome models think before they write; thinking counts as tokens but is not shown. After a few minutes with nothing new it stops by itself and tells you why.',
+  回复进度: 'Reply progress',
+  '✍ AI 正在写': '✍ AI is writing',
+  '💭 AI 正在思考': '💭 AI is thinking',
+  '⏳ 已发给 AI，等它回应': '⏳ Sent to the AI, waiting for it to respond',
+  '⏳ 正在准备要发送的内容': '⏳ Preparing what to send',
+  '· 约 {0} token': '· about {0} tokens',
+  '已经 {0} 秒没有新内容了。可以再等等，也可以点"■ 停止"后重新生成。':
+    'Nothing new for {0} seconds. You can keep waiting, or click "■ Stop" and regenerate.',
+  '⚠ 没写完：': '⚠ Unfinished: ',
+  '⚠ 没有收到回复：': '⚠ No reply received: ',
+  '你在 AI 回复之前点了停止。': 'You stopped before the AI replied.',
+  '和 Story Writer 服务的连接断了，这次回复没有完成。服务可能刚重启过，稍等几秒再点"↻ 重新生成"；还是不行，就看看启动它的窗口是不是关了。':
+    'Lost the connection to the Story Writer service, so this reply did not finish. The service may have just restarted: wait a few seconds and click "↻ Regenerate". If that fails, check that the window running it is still open.',
   '重新变成待定，AI 会再次看到这个问题。':
     'Make it open again; the AI will see the question again.',
   '在目录末尾添加一个空章节。按大纲创建章节通常更方便。':

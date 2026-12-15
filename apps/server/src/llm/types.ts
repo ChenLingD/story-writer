@@ -13,6 +13,8 @@ export interface StreamOptions {
   top_p?: number;
   max_tokens?: number;
   signal?: AbortSignal;
+  /** 推理模型在写正文之前输出的思考内容，逐段回调（只用来显示进度，不保存） */
+  onThinking?: (text: string) => void;
 }
 
 export interface StreamResult {

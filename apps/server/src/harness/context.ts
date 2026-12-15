@@ -388,6 +388,8 @@ export function assembleContext(input: ContextInput): AssembledContext {
   for (let i = input.history.length - 1; i >= 0; i--) {
     const m = input.history[i]!;
     if (m.role === 'system') continue;
+    // 失败的回复没有内容，不发
+    if (m.role === 'assistant' && !m.content.trim()) continue;
     const text = historyText(m);
     const t = estimateTokens(text);
     if (t > remaining) {

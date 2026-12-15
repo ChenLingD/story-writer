@@ -1,6 +1,14 @@
 import OpenAI from 'openai';
 
-/** 把模型服务的报错翻译成作者能看懂、知道下一步怎么做的中文提示 */
+/** 连上了（或正在连），但很久没有收到任何内容 */
+export class StalledError extends Error {
+  constructor(ms: number) {
+    super(
+      `等了 ${Math.round(ms / 60_000)} 分钟，AI 一直没有新内容，已经停下。可能是模型服务太忙或网络卡住了，点“重新生成”再试一次。`,
+    );
+  }
+}
+
 /** 输出到一半连接断了。SDK 只会重试"没连上"，这种要自己处理 */
 export function isDropped(e: unknown): boolean {
   if (!(e instanceof Error) || e.name === 'AbortError') return false;
@@ -13,6 +21,7 @@ export function isDropped(e: unknown): boolean {
   );
 }
 
+/** 把模型服务的报错翻译成作者能看懂、知道下一步怎么做的中文提示 */
 export function describeLLMError(e: unknown): string {
   if (e instanceof OpenAI.APIConnectionTimeoutError) {
     return '连接模型服务超时（网络不稳定，或需要代理才能访问）。可以点“重新生成”再试一次。';
