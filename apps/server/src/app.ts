@@ -593,7 +593,7 @@ export function createApp(db: Db) {
     const parsed = splitSwBlocks(m.content);
     conversations.setParsed(mid, parsed);
     const [prev] = agenda.attach(proposals.attach([m]));
-    if (!prev?.proposals?.length && !prev?.agenda_added?.length) {
+    if (!prev?.proposals?.length && !prev?.agenda_added?.length && !prev?.agenda_closed?.length) {
       const projectId = conversations.projectOfMessage(mid);
       for (const b of parsed.blocks)
         if (b.kind === 'proposals' && b.value !== undefined)

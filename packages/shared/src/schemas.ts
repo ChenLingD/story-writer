@@ -228,28 +228,45 @@ export const agendaUpdateSchema = z.object({
 });
 export type AgendaUpdate = z.output<typeof agendaUpdateSchema>;
 
-/** 模型输出的 sw:agenda 块（宽松：ref 可写 "Q3" 或 3） */
+/** 逐项校验：某一项写坏了只丢这一项，不连累同一批里的其他项 */
+const lenientList = <T extends z.ZodType>(item: T) =>
+  z
+    .array(z.unknown())
+    .catch([])
+    .default([])
+    .transform((list) =>
+      list.flatMap((v): z.output<T>[] => {
+        const r = item.safeParse(v);
+        return r.success ? [r.data] : [];
+      }),
+    );
+
+/** 模型引用待定问题：ref 可写 "Q3"、3 或 "Q8/Q12"；漏写编号时用 title 对上 */
+const agendaRefFields = {
+  ref: z
+    .union([z.string(), z.number()])
+    .nullish()
+    .transform((r) => (String(r ?? '').match(/\d+/g) ?? []).map(Number)),
+  title: z.string().trim().catch('').default(''),
+};
+
+/** 模型输出的 sw:agenda 块（宽松）：登记新问题、定下结论、关闭不用再答的问题 */
 export const agendaBlockSchema = z.object({
-  add: z
-    .array(
-      z.object({
-        title: z.coerce.string().trim().min(1),
-        detail: z.coerce.string().default(''),
-      }),
-    )
-    .catch([])
-    .default([]),
-  resolve: z
-    .array(
-      z.object({
-        ref: z
-          .union([z.string(), z.number()])
-          .transform((r) => Number(String(r).replace(/\D/g, ''))),
-        resolution: z.coerce.string().trim().min(1),
-      }),
-    )
-    .catch([])
-    .default([]),
+  add: lenientList(
+    z.object({
+      title: z.coerce.string().trim().min(1),
+      detail: z.coerce.string().default(''),
+    }),
+  ),
+  resolve: lenientList(
+    z.object({ ...agendaRefFields, resolution: z.coerce.string().trim().min(1) }),
+  ),
+  drop: lenientList(
+    z.preprocess(
+      (v) => (typeof v === 'string' || typeof v === 'number' ? { ref: v } : v),
+      z.object({ ...agendaRefFields, reason: z.string().trim().catch('').default('') }),
+    ),
+  ),
 });
 export type AgendaBlock = z.output<typeof agendaBlockSchema>;
 

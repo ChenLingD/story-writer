@@ -24,6 +24,7 @@ import { useUI } from '../../store.ts';
 import { useFinalize } from '../artifact/useFinalize.ts';
 import { useStoryFlow, type NextAction, type StoryFlow } from '../workspace/flow.ts';
 import { BlockCard } from './BlockCards.tsx';
+import { AgendaClosed } from './AgendaClosed.tsx';
 import { ProposalList } from './ProposalCards.tsx';
 import { ToChapterDialog } from './ToChapterDialog.tsx';
 import { WriteCard, type PendingWrite } from './WriteCard.tsx';
@@ -726,6 +727,9 @@ function Message({
             {tr('查看待办')}
           </button>
         </div>
+      )}
+      {m.agenda_closed && m.agenda_closed.length > 0 && (
+        <AgendaClosed items={m.agenda_closed} projectId={projectId} />
       )}
       {m.proposals && m.proposals.length > 0 && (
         <ProposalList proposals={m.proposals} projectId={projectId} />

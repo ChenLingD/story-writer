@@ -46,7 +46,12 @@ export interface ContextInput {
   /** 风格卡（写作、节拍时注入） */
   style?: StyleGuide | null;
   /** 待办：未决问题与已定结论（不靠对话记忆，每次注入） */
-  agenda?: { items: AgendaItemDTO[]; brainstormReady: { done: number; total: number } };
+  agenda?: {
+    items: AgendaItemDTO[];
+    /** AI 上次回复之后，作者在待办页处理掉的问题 */
+    justAnswered?: AgendaItemDTO[];
+    brainstormReady: { done: number; total: number };
+  };
   /** 故事图：本章事件与未回收的伏笔（规划节拍、写正文、改正文时注入） */
   storyMap?: string;
   /** 待圆事项（FR-9a）：前文改过后，作者决定在后续章节交代的事 */
@@ -168,18 +173,40 @@ function pushAgenda(
     budget -= t;
     lines.push(line);
   }
+  const listed = lines.length;
   const status =
     total > 0 && done === total
       ? `构思必备项已全部确定（${done}/${total}）。`
       : `构思必备项进度：${done}/${total}。`;
+  // 作者搁置的普通问题：只列最近几个标题，免得模型换个说法再问一遍
+  const shelved = agenda.items
+    .filter((i) => i.status === 'dropped' && !i.required)
+    .slice(-10)
+    .map((i) => `[Q${i.ref_no}] ${i.title}`);
+  if (shelved.length) lines.push(`作者已搁置、不用再问的：${shelved.join('；')}`);
   segments.push(
     seg(
       'agenda',
       `待定问题（${open.length} 个）`,
-      [status, ...(lines.length ? lines : ['（目前没有待定问题）'])].join('\n'),
-      lines.length < open.length,
+      [status, ...(open.length ? [] : ['（目前没有待定问题）']), ...lines].join('\n'),
+      listed < open.length,
     ),
   );
+}
+
+const AGENDA_REMINDER =
+  '格式提醒：这次回复里只要提出了要作者决定的新问题，或者说了登记、定下、关掉某个待定问题，末尾就要附上 sw:agenda 代码块；都没有就不用附。不要在回复里提到这条提醒。';
+
+/** 作者刚在待办页答完的问题：放在本次输入前面，模型才不会以为自己问的没人回答 */
+function justAnsweredText(agenda: ContextInput['agenda'], mode: WorkMode): string {
+  if (mode !== 'brainstorm' && mode !== 'outline') return '';
+  return (agenda?.justAnswered ?? [])
+    .map((i) =>
+      i.status === 'decided'
+        ? `[Q${i.ref_no}] ${i.title}：${i.resolution.trim()}`
+        : `[Q${i.ref_no}] ${i.title}：先不定，不用再问`,
+    )
+    .join('\n');
 }
 
 function historyText(m: ContextInput['history'][number]): string {
@@ -343,6 +370,16 @@ export function assembleContext(input: ContextInput): AssembledContext {
     );
   }
 
+  const answered = justAnsweredText(input.agenda, input.mode);
+  if (answered) segments.push(seg('agenda_answers', '作者刚在待办页回答的问题', answered));
+
+  // 系统提示离得远，模型容易只在正文里说"登记了 / 关掉了"却漏写代码块，紧跟着输入再提醒一次
+  const reminder =
+    input.agenda && (input.mode === 'brainstorm' || input.mode === 'outline')
+      ? AGENDA_REMINDER
+      : '';
+  if (reminder) segments.push(seg('reminder', '格式提醒', reminder));
+
   // 对话历史：按预算从最新往前保留
   const fixed = segments.reduce((s, x) => s + x.tokens, 0) + estimateTokens(input.userInput);
   let remaining = budget - fixed;
@@ -374,7 +411,8 @@ export function assembleContext(input: ContextInput): AssembledContext {
   const contextBlocks: string[] = [];
   let bibleAdded = false;
   for (const s of segments) {
-    if (s.kind === 'system' || s.kind === 'task' || s.kind === 'history' || s.kind === 'template')
+    // agenda_answers 跟在本次输入里发
+    if (['system', 'task', 'history', 'template', 'agenda_answers', 'reminder'].includes(s.kind))
       continue;
     if (s.kind === 'bible') {
       if (bibleAdded) continue;
@@ -396,7 +434,16 @@ export function assembleContext(input: ContextInput): AssembledContext {
   const messages: ChatMessage[] = [
     { role: 'system', content: systemContent },
     ...kept,
-    { role: 'user', content: userContent },
+    {
+      role: 'user',
+      content: [
+        answered && `【你上次提问之后，我已经在待办页回答了这些问题】\n${answered}`,
+        userContent,
+        reminder && `（${reminder}）`,
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+    },
   ];
   const totalTokens = segments.reduce((s, x) => s + x.tokens, 0);
   return { messages, segments, totalTokens };

@@ -114,6 +114,8 @@ export interface MessageDTO {
   proposals?: ProposalDTO[];
   /** 这条消息新登记的待定问题 */
   agenda_added?: { id: string; ref_no: number; title: string }[];
+  /** 这条消息关闭的待定问题（定下结论，或不用再答）；撤销后不再出现 */
+  agenda_closed?: Pick<AgendaItemDTO, 'id' | 'ref_no' | 'title' | 'status' | 'resolution'>[];
 }
 
 export interface ConversationDTO {

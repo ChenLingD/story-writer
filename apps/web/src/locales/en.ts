@@ -1235,12 +1235,12 @@ export const en: Record<string, string> = {
     'The style card: style, point of view, tense, banned words, reference samples.\nSent to the AI only when planning beats and writing.',
   '待办：还没定下来的问题，和等你确认的提议。\nAI 和你都可以登记问题；定下来的结论会一直发给 AI，不怕对话太长被忘掉。':
     'To-do: open questions, and proposals awaiting your confirmation.\nBoth the AI and you can log questions; settled decisions are always sent to the AI, so nothing gets forgotten in a long chat.',
-  'AI 和你都可以登记"还没定的事"，一项一项定下来。定下来的结论每次都会发给 AI，对话再长也不会被忘掉；所有处理过的事都留有历史。':
-    'Both the AI and you can log "things not decided yet" and settle them one by one. Settled decisions are sent to the AI every time, so they aren\'t forgotten however long the chat gets; everything handled keeps its history.',
+  'AI 和你都可以登记"还没定的事"。在聊天里回答，AI 会帮你关掉对应的问题；也可以在这里自己写结论。定下来的结论每次都会发给 AI，对话再长也不会被忘掉；所有处理过的事都留有历史。':
+    'Both the AI and you can log "things not decided yet". Answer in the chat and the AI closes the matching question for you, or write the decision here yourself. Settled decisions are sent to the AI every time, so they aren\'t forgotten however long the chat gets; everything handled keeps its history.',
   '手动登记一个还没想好的问题，之后和 AI 讨论时它会看到。':
     "Log a question you haven't figured out yet; the AI sees it when you discuss things later.",
-  '所有等你点头的东西都汇总在这里：设定提议、定稿建议、AI 建议的结论。':
-    'Everything waiting for your OK is collected here: bible proposals, finalize suggestions, decisions suggested by the AI.',
+  '所有等你点头的东西都汇总在这里：设定提议、定稿建议等。':
+    'Everything waiting for your OK is collected here: bible proposals, finalize suggestions and so on.',
   '开始写大纲前最好先定下的几件事。都定下（或选择跳过）后，会提示你进入下一步。\n不想定的可以跳过，不会卡住你。':
     "Things best settled before writing the outline. Once all are settled (or skipped), you'll be prompted to move on.\nSkip anything you don't want to decide — it won't block you.",
   '目前没有其他待定问题。和 AI 聊构思时，它会把冒出来的新问题登记到这里。':
@@ -1251,6 +1251,11 @@ export const en: Record<string, string> = {
     "Leave this undecided for now; it won't block the next step and can be reopened later.",
   '暂时不讨论这个问题，移到"已完成"；之后可以重新打开。':
     'Don\'t discuss this for now; move it to "Done". It can be reopened later.',
+  'AI 理解错了？撤销后这个问题回到待定，可以接着讨论。':
+    'Did the AI get it wrong? Undo puts the question back to open so you can keep discussing it.',
+  '✔ 已定下 Q{0} {1}': '✔ Settled Q{0} {1}',
+  '– 不用再答 Q{0} {1}': '– No longer needed: Q{0} {1}',
+  '撤销 Q{0}': 'Undo Q{0}',
   '重新变成待定，AI 会再次看到这个问题。':
     'Make it open again; the AI will see the question again.',
   '在目录末尾添加一个空章节。按大纲创建章节通常更方便。':

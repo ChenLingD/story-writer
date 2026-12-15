@@ -419,7 +419,11 @@ function mockTemplate(system: string): string | null {
   return `\`\`\`sw:template\n${JSON.stringify(value)}\n\`\`\``;
 }
 
-function mockReply(system: string, user: string): string {
+function mockReply(system: string, rawUser: string): string {
+  // 只看作者说的话：去掉程序加在前后的待办回答和格式提醒
+  const user = rawUser
+    .replace(/^【你上次提问之后[\s\S]*?\n\n/, '')
+    .replace(/\n\n（格式提醒：[\s\S]*$/, '');
   const template = mockTemplate(system);
   if (template) return template;
   const edit = mockEditing(system, user);

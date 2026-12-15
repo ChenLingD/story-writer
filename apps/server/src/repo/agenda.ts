@@ -45,10 +45,17 @@ export const BRAINSTORM_CHECKLIST: { key: string; title: string; detail: string 
 /** 已关闭（决定或跳过）的项不再"待定" */
 const isClosed = (s: AgendaItemDTO['status']) => s !== 'open';
 
+/** 比较问题是否同名：忽略括号里的补充、标点和空格 */
+const titleKey = (t: string) =>
+  t
+    .replace(/（[^）]*）|\([^)]*\)/g, '')
+    .replace(/[\p{P}\s]/gu, '')
+    .toLowerCase() || t;
+
 /**
  * 待办：harness 维护的"未定问题"清单。
  * 不依赖对话上下文记忆：未决问题和已定结论每次都注入上下文；
- * 模型通过 sw:agenda 登记新问题（直接加入）或提议结论（作者确认后才关闭）。
+ * 模型通过 sw:agenda 登记新问题，或关闭作者在对话里已经答过的问题（直接生效，可撤销）。
  */
 export class AgendaRepo {
   constructor(private db: DatabaseSync) {}
@@ -196,7 +203,7 @@ export class AgendaRepo {
     if (statusChanged) {
       const action =
         next.status === 'decided' ? 'decided' : next.status === 'dropped' ? 'dropped' : 'reopened';
-      this.event(id, action, next.status === 'decided' ? next.resolution : '', messageId);
+      this.event(id, action, isClosed(next.status) ? (patch.resolution ?? '') : '', messageId);
     } else if (
       next.title !== cur.title ||
       next.detail !== cur.detail ||
@@ -238,37 +245,48 @@ export class AgendaRepo {
   }
 
   /**
-   * 处理模型的 sw:agenda 块：新问题直接登记（同名的未决问题不重复）；
-   * 结论返回给调用方变成待确认提议（只针对仍未决的项）。
+   * 处理模型的 sw:agenda 块：
+   * - resolve / drop：直接关闭仍未决的项，记下是哪条消息关的（作者可撤销）。已关闭的项不动，
+   *   免得模型换个说法覆盖作者自己写的结论。
+   * - add：直接登记；和已有问题同名的不再登记，包括已经答过、已经搁置的。
    */
-  applyBlock(
-    projectId: string,
-    messageId: string,
-    value: unknown,
-  ): { resolves: { item: AgendaItemDTO; resolution: string }[] } {
+  applyBlock(projectId: string, messageId: string, value: unknown) {
     const parsed = agendaBlockSchema.safeParse(value);
-    if (!parsed.success) return { resolves: [] };
+    if (!parsed.success) return;
     const items = this.list(projectId);
-    const openTitles = new Set(items.filter((i) => i.status === 'open').map((i) => i.title));
-    for (const a of parsed.data.add.slice(0, 5)) {
-      if (openTitles.has(a.title)) continue;
-      openTitles.add(a.title);
-      this.insert(projectId, {
-        title: a.title,
-        detail: a.detail,
-        source: 'ai',
-        message_id: messageId,
-      });
-    }
-    const resolves: { item: AgendaItemDTO; resolution: string }[] = [];
-    for (const r of parsed.data.resolve) {
-      const item = Number.isFinite(r.ref) ? this.byRef(projectId, r.ref) : null;
-      if (item && item.status === 'open') resolves.push({ item, resolution: r.resolution });
-    }
-    return { resolves };
+    const known = new Set(items.map((i) => titleKey(i.title)));
+    runTx(this.db, () => {
+      const open = new Map(items.filter((i) => i.status === 'open').map((i) => [i.id, i]));
+      const take = (r: { ref: number[]; title: string }) => {
+        const hit = [...open.values()].filter((i) =>
+          r.ref.length
+            ? r.ref.includes(i.ref_no)
+            : !!r.title && titleKey(i.title) === titleKey(r.title),
+        );
+        for (const i of hit) open.delete(i.id);
+        return hit;
+      };
+      for (const r of parsed.data.resolve)
+        for (const i of take(r))
+          this.update(projectId, i.id, { status: 'decided', resolution: r.resolution }, messageId);
+      for (const r of parsed.data.drop)
+        for (const i of take(r))
+          this.update(projectId, i.id, { status: 'dropped', resolution: r.reason }, messageId);
+      for (const a of parsed.data.add.slice(0, 5)) {
+        const key = titleKey(a.title);
+        if (known.has(key)) continue;
+        known.add(key);
+        this.insert(projectId, {
+          title: a.title,
+          detail: a.detail,
+          source: 'ai',
+          message_id: messageId,
+        });
+      }
+    });
   }
 
-  /** 给消息附上它新登记的问题（用于对话渲染） */
+  /** 给消息附上它登记和关闭的问题（用于对话渲染） */
   attach<T extends MessageDTO>(messages: T[]): T[] {
     const ids = messages.map((m) => m.id);
     if (!ids.length) return messages;
@@ -289,6 +307,24 @@ export class AgendaRepo {
       list.push({ id: r.id, ref_no: r.ref_no, title: r.title });
       by.set(r.created_message_id, list);
     }
-    return messages.map((m) => (by.has(m.id) ? { ...m, agenda_added: by.get(m.id) } : m));
+    // 旧消息里由作者点卡片确认的结论，已经有卡片显示，不再重复
+    const closedRows = this.db
+      .prepare(
+        `SELECT id, ref_no, title, status, resolution, resolved_message_id AS mid FROM agenda_items a
+         WHERE resolved_message_id IN (${ids.map(() => '?').join(',')}) AND status != 'open'
+           AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.kind = 'agenda'
+             AND p.target_id = a.id AND p.message_id = a.resolved_message_id)
+         ORDER BY ref_no`,
+      )
+      .all(...ids) as unknown as (NonNullable<MessageDTO['agenda_closed']>[number] & {
+      mid: string;
+    })[];
+    const closed = new Map<string, NonNullable<MessageDTO['agenda_closed']>>();
+    for (const { mid, ...r } of closedRows) closed.set(mid, [...(closed.get(mid) ?? []), r]);
+    return messages.map((m) =>
+      by.has(m.id) || closed.has(m.id)
+        ? { ...m, agenda_added: by.get(m.id), agenda_closed: closed.get(m.id) }
+        : m,
+    );
   }
 }

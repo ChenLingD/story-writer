@@ -176,7 +176,13 @@ export async function runTurn(
   const history = conversations
     .pathTo(userMessageId)
     .slice(0, -1)
-    .map((m) => ({ role: m.role, mode: m.mode, content: m.content, target: null }));
+    .map((m) => ({
+      role: m.role,
+      mode: m.mode,
+      content: m.content,
+      target: null,
+      created_at: m.created_at,
+    }));
 
   // ---- 2. 组装上下文 ----
   const chapters = projects.chapters(projectId);
@@ -288,7 +294,7 @@ export async function runTurn(
     bible: matchedBible,
     style: bible.style(projectId),
     summaries: summaryList,
-    agenda: agendaInput(agenda, projectId),
+    agenda: agendaInput(agenda, projectId, history),
     storyMap:
       chapter && (req.mode === 'beats' || req.mode === 'write' || req.mode === 'revise')
         ? mapContextFor(repos, projectId, chapter.id, req.mode)
@@ -444,7 +450,7 @@ export async function runTurn(
     for (const b of parsed?.blocks ?? [])
       if (b.kind === 'revision' && b.value !== undefined)
         proposals.createChapterEdits(projectId, assistantId, chapter.id, b.value);
-  // 待办（sw:agenda）：新问题直接登记；结论变成待确认提议
+  // 待办（sw:agenda）：登记新问题，关闭作者已经答过的问题
   applyAgendaBlocks(repos, projectId, assistantId, parsed?.blocks ?? []);
   // 定稿建议卡片
   if (req.mode !== 'write' && status === 'done' && looksReadyToMoveOn(userText)) {

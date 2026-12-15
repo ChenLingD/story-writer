@@ -54,15 +54,13 @@ test('使用说明截图', async ({ page }) => {
   // ---------- 构思与待办 ----------
   await input.fill('主角就是林夏吧');
   await input.press('Enter');
-  await expect(page.getByText('✔ 可以定下：Q2 主角')).toBeVisible();
+  await expect(page.getByText('✔ 已定下 Q2 主角')).toBeVisible();
   await shot(page, '04-brainstorm', [
     { at: steps, n: 1 },
     { at: page.getByText('📝 登记了 1 个待定问题：'), n: 2 },
-    { at: page.getByRole('button', { name: '就这么定' }), n: 3 },
+    { at: page.getByRole('button', { name: '撤销 Q2' }), n: 3 },
     { at: page.getByRole('tab', { name: /待办/ }), n: 4 },
   ]);
-  await page.getByRole('button', { name: '就这么定' }).click();
-  await expect(page.getByText('✓ 已定下，记入待办历史')).toBeVisible();
   await page.getByRole('tab', { name: /待办/ }).click();
   const q1 = page.getByRole('listitem', { name: 'Q1 核心设定' });
   await q1.getByRole('button', { name: '定下来' }).click();

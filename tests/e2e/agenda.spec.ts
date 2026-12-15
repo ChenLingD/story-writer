@@ -4,7 +4,9 @@ import { setupMock } from './helpers.ts';
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `tests/e2e/.results/screens/${name}.png` });
 
-test('待办：AI 登记问题 → 确认结论 → 必备项进度 → 提示整理大纲', async ({ page }) => {
+test('待办：AI 登记问题 → 对话里答过的直接关闭、可撤销 → 必备项进度 → 提示整理大纲', async ({
+  page,
+}) => {
   await page.goto('/');
   await setupMock(page);
 
@@ -14,16 +16,22 @@ test('待办：AI 登记问题 → 确认结论 → 必备项进度 → 提示�
   const steps = page.getByRole('list', { name: '写作进度' });
   await expect(steps).toContainText('聊构思 0/5');
 
-  // AI 登记新问题，并提议定下"主角"
+  // AI 登记新问题，并直接定下"主角"
   const input = page.getByPlaceholder(/和 AI 聊聊你的故事/);
   await input.fill('主角就是林夏吧');
   await input.press('Enter');
   await expect(page.getByText('📝 登记了 1 个待定问题：')).toBeVisible();
-  await expect(page.getByText('✔ 可以定下：Q2 主角')).toBeVisible();
-  await expect(page.getByRole('tab', { name: /待办/ })).toContainText('7'); // 6 个未决 + 1 个待确认
+  await expect(page.getByText('✔ 已定下 Q2 主角')).toBeVisible();
+  await expect(page.getByRole('tab', { name: /待办/ })).toContainText('5');
+  await expect(steps).toContainText('聊构思 1/5');
   await shot(page, 'agenda-01-chat');
-  await page.getByRole('button', { name: '就这么定' }).click();
-  await expect(page.getByText('✓ 已定下，记入待办历史')).toBeVisible();
+  // 撤销后回到待定，再说一次又会定下
+  await page.getByRole('button', { name: '撤销 Q2' }).click();
+  await expect(page.getByText('✔ 已定下 Q2 主角')).toBeHidden();
+  await expect(steps).toContainText('聊构思 0/5');
+  await input.fill('主角就定林夏');
+  await input.press('Enter');
+  await expect(page.getByText('✔ 已定下 Q2 主角')).toBeVisible();
   await expect(steps).toContainText('聊构思 1/5');
 
   // 待办页：其余必备项一项定下、其余跳过
