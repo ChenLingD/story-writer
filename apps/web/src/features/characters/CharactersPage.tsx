@@ -16,6 +16,7 @@ import { TableView } from './TableView.tsx';
 import { NONE, matchesSearch, useCharMutation, useOverview } from './shared.ts';
 
 import { LangToggle } from '../../components/LangToggle.tsx';
+import { TabIntro } from '../help/TabIntro.tsx';
 import { HelpButton } from '../help/HelpGuide.tsx';
 import { tr } from '../../i18n';
 type Mode = 'category' | 'relation' | 'table';
@@ -150,6 +151,7 @@ export function CharactersPage({ projectId }: { projectId: string }) {
           <LangToggle />
         </span>
       </header>
+      <TabIntro tab="characters" />
 
       {msg && (
         <div className="flex items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-1.5 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">

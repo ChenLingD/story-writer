@@ -197,37 +197,64 @@ describe('M3.5 故事图', () => {
     expect(m.fork).toBeNull();
   });
 
-  it('规划节拍时注入本章事件和未回收的伏笔', async () => {
-    await call(app, 'POST', `${sm}/nodes`, {
-      title: '阁楼的响动',
-      kind: 'foreshadow',
-      description: '来源不明',
-      chapter_id: ch1.id,
+  it.each(['beats', 'write', 'revise'])(
+    '%s 时注入本章事件和未回收的伏笔，不含没加入的建议',
+    async (mode) => {
+      await call(app, 'POST', `${sm}/nodes`, {
+        title: '阁楼的响动',
+        kind: 'foreshadow',
+        description: '来源不明',
+        chapter_id: ch1.id,
+      });
+      await call(app, 'POST', `${sm}/nodes`, { title: '找到铁盒', chapter_id: ch2.id });
+      await call(app, 'PUT', `${base}/chapters/${ch2.id}/content`, { content: '铁盒在阁楼里。' });
+      // 第 1 章定稿后的 AI 建议没有加入，不应该出现
+      await call(app, 'POST', `${base}/chapters/${ch1.id}/finalize`);
+      const conv = await call<ConversationDTO>(app, 'GET', `${base}/conversation`);
+      const res = await app.request(`${base}/turns`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          conversation_id: conv.id,
+          mode,
+          chapter_id: ch2.id,
+          ...(mode === 'write' ? { write_action: 'direct' } : {}),
+          input: '继续',
+        }),
+      });
+      const ev = (await res.text())
+        .split('\n')
+        .filter((l) => l.startsWith('data:'))
+        .map((l) => JSON.parse(l.slice(5)) as TurnEvent);
+      const done = ev.at(-1) as Extract<TurnEvent, { type: 'done' }>;
+      const snap = await call<{ segments: { kind: string; content: string }[] }>(
+        app,
+        'GET',
+        `/api/messages/${done.message.id}/context`,
+      );
+      const seg = snap.segments.find((s) => s.kind === 'storymap')!;
+      expect(seg.content).toContain('本章已有事件：\n- 找到铁盒');
+      expect(seg.content).toContain('阁楼的响动（第1章埋下）');
+      expect(seg.content.match(/阁楼的响动/g)).toHaveLength(1);
+    },
+  );
+
+  it('提取后正文又改过：标为过时；重新提取换掉没加入的建议，保留已加入的', async () => {
+    await call(app, 'POST', `${base}/chapters/${ch1.id}/finalize`);
+    let m = await map();
+    expect(m.stale_chapter_ids).toEqual([]);
+    const kept = m.nodes[0]!.id;
+    const dropped = m.nodes[1]!.id;
+    await call(app, 'POST', `${sm}/nodes/${kept}/accept`);
+    await call(app, 'PUT', `${base}/chapters/${ch1.id}/content`, {
+      content: '雨还没有停。林夏站在旧宅门口。\n\n阁楼传来两声响动。',
     });
-    await call(app, 'POST', `${sm}/nodes`, { title: '找到铁盒', chapter_id: ch2.id });
-    const conv = await call<ConversationDTO>(app, 'GET', `${base}/conversation`);
-    const res = await app.request(`${base}/turns`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        conversation_id: conv.id,
-        mode: 'beats',
-        chapter_id: ch2.id,
-        input: '',
-      }),
-    });
-    const ev = (await res.text())
-      .split('\n')
-      .filter((l) => l.startsWith('data:'))
-      .map((l) => JSON.parse(l.slice(5)) as TurnEvent);
-    const done = ev.at(-1) as Extract<TurnEvent, { type: 'done' }>;
-    const snap = await call<{ segments: { kind: string; content: string }[] }>(
-      app,
-      'GET',
-      `/api/messages/${done.message.id}/context`,
-    );
-    const seg = snap.segments.find((s) => s.kind === 'storymap')!;
-    expect(seg.content).toContain('本章已有事件：\n- 找到铁盒');
-    expect(seg.content).toContain('阁楼的响动（第1章埋下）');
+    m = await map();
+    expect(m.stale_chapter_ids).toEqual([ch1.id]);
+    await call(app, 'POST', `${sm}/extract`, { chapter_ids: m.stale_chapter_ids });
+    m = await map();
+    expect(m.stale_chapter_ids).toEqual([]);
+    expect(m.nodes.some((n) => n.id === kept)).toBe(true);
+    expect(m.nodes.some((n) => n.id === dropped)).toBe(false);
   });
 });

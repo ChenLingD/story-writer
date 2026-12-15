@@ -47,7 +47,7 @@ export interface ContextInput {
   style?: StyleGuide | null;
   /** 待办：未决问题与已定结论（不靠对话记忆，每次注入） */
   agenda?: { items: AgendaItemDTO[]; brainstormReady: { done: number; total: number } };
-  /** 故事图：本章事件与未回收的伏笔（规划节拍时注入） */
+  /** 故事图：本章事件与未回收的伏笔（规划节拍、写正文、改正文时注入） */
   storyMap?: string;
   /** 待圆事项（FR-9a）：前文改过后，作者决定在后续章节交代的事 */
   bridges?: string[];
@@ -219,8 +219,8 @@ export function assembleContext(input: ContextInput): AssembledContext {
       .join('\n');
     segments.push(seg('beats', `第${chNo}章节拍${input.mode === 'beats' ? '（现有）' : ''}`, text));
   }
-  if (ch && input.storyMap && input.mode === 'beats')
-    segments.push(seg('storymap', '故事图：本章事件与待回收伏笔', input.storyMap));
+  if (ch && input.storyMap)
+    segments.push(seg('storymap', '故事图：本章事件与未回收伏笔', input.storyMap));
   if (
     ch &&
     input.bridges?.length &&

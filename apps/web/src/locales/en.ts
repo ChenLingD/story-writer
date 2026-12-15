@@ -1043,7 +1043,6 @@ export const en: Record<string, string> = {
   因果: 'Cause',
   '伏笔 → 回收': 'Setup → payoff',
   冲突: 'Conflict',
-  '建议：{0}{1}': 'Suggestion: {0}{1}',
   建议删除: 'Suggested deletion',
   '第{0}章 {1}': 'Ch. {0} {1}',
   // features/storymap/Legend.tsx
@@ -1055,8 +1054,6 @@ export const en: Record<string, string> = {
   '深色粗框：关键事件': 'Dark thick border: key event',
   '黄色虚线框：伏笔（埋下、待回收）':
     'Yellow dashed border: foreshadowing (planted, awaiting payoff)',
-  '蓝色虚线框：AI 建议，点 ✓ 加入才算数':
-    'Blue dashed border: AI suggestion — only counts once you click ✓ to add it',
   '拖过的位置已固定 / 有未解决的批注': 'Position pinned by dragging / has unresolved comments',
   '连线（箭头从前因指向后果）': 'Edges (arrows point from cause to effect)',
   'AI 建议的连线，点线可以加上 / 不要': 'Edges suggested by AI; click one to add / reject it',
@@ -1115,7 +1112,6 @@ export const en: Record<string, string> = {
   'AI 提取中…': 'AI is extracting…',
   '✨ 从 {0} 个定稿章节提取事件': '✨ Extract events from {0} finalized chapters',
   'AI 修订中…': 'AI is revising…',
-  '条 AI 建议': 'AI suggestions',
   全部加入: 'Add all',
   '处修改建议待确认（点节点 / 连线查看）':
     'suggested changes awaiting confirmation (click a node / edge to view)',
@@ -1411,8 +1407,6 @@ export const en: Record<string, string> = {
     'Compare with another storyline: additions in green, changes in yellow, things deleted here but present there in gray.',
   '手动加一个事件。也可以在空白处双击，在那个位置加。':
     'Add an event by hand. You can also double-click empty space to add one there.',
-  '自动整理：忘掉你拖过的位置，按章节从左到右重新排好——每集的事件排成一行，伏笔放在引出它的事件下面。只影响当前视图。':
-    "Auto-arrange: forget positions you dragged and re-lay out chapters left to right — each chapter's events in a row, foreshadowing below the event that introduces it. Affects the current view only.",
   '让 AI 读已定稿但还没提取过的章节，找出关键事件、伏笔和它们的关系。结果是建议，你确认后才加入。':
     "Let the AI read finalized chapters that haven't been extracted yet and find key events, foreshadowing and their relationships. The results are suggestions, added only once you confirm.",
   'AI 读你在节点、连线上写的批注，理解你想怎么改，给出修改建议（改节点、加/删连线）。都要你确认。':
@@ -1723,6 +1717,23 @@ export const en: Record<string, string> = {
     "Things you haven't decided and suggestions waiting for your approval line up here.",
   '逐条定下来或跳过。定下来的结论 AI 会一直记着，不会因为聊得太长而忘掉。':
     'Settle or skip them one by one. The AI keeps settled decisions in mind, even after a long chat.',
+  '蓝色虚线框：AI 建议，点 ✓ 加入后写作时才会用到':
+    'Blue dashed border: AI suggestion. Used when writing only after you click ✓ to add it',
+  '{0} 条 AI 建议还没加入，写作时不会用到':
+    '{0} AI suggestions not added yet, so not used when writing',
+  '🔄 第{0}章改过，重新提取': '🔄 Ch. {0} changed: extract again',
+  '自动整理：忘掉你拖过的位置，按章节从左到右重新排好。每章的事件排成一行，伏笔放在和它相连的事件下面。只影响当前视图。':
+    "Auto-arrange: forget positions you dragged and re-lay out chapters left to right. Each chapter's events go in a row, with foreshadowing below the event it connects to. Affects the current view only.",
+  '这些章节提取之后正文又改过，图上的内容可能过时了。重新读一遍正文，换掉还没加入的旧建议；你已经加入的卡片不会动。':
+    "These chapters were edited after extraction, so the map may be out of date. The AI rereads the text and replaces old suggestions you haven't added. Cards you already added stay as they are.",
+  '整本书的情节示意图。每章定稿后，AI 从正文里挑出关键事件和伏笔（🪝 埋下、还没交代的线索），一件事一张卡片，箭头表示哪件事引出了哪件事。':
+    'A picture of the whole plot. After each chapter is finalized, the AI picks out key events and foreshadowing (🪝 clues planted but not yet explained). Each gets a card, and arrows show which event led to which.',
+  '蓝色虚线框是 AI 的建议：对的点"✓ 加入"，不要的点 ✕。加入以后，AI 规划节拍、写正文、改正文时会看到这一章的事件和还没回收的伏笔，减少写漏和前后矛盾。':
+    'Blue dashed cards are AI suggestions: click "✓ Add" for the right ones and ✕ for the rest. Once added, the AI sees this chapter\'s events and open foreshadowing when it plans beats, writes and revises, which helps avoid gaps and contradictions.',
+  '每个人物的档案：经历过什么、现在什么状态、和谁是什么关系。每章定稿后 AI 自动更新。':
+    'A file on each character: what they have been through, their current state, and how they relate to others. The AI updates it after each chapter is finalized.',
+  '从第 2 章起，写作时提到谁，AI 就会看到这个人截至上一章的状态、经历和关系。经历和状态自动生效；新人物和关系是建议，在右侧"待处理"里确认后才会用到。':
+    'From chapter 2 on, when a character comes up in writing, the AI sees their state, experiences and relationships as of the previous chapter. Experiences and states apply automatically; new characters and relationships are suggestions, used only after you confirm them under "To review" on the right.',
   '改了前面的章节之后，后面有没有对不上的地方，在这里检查和处理。':
     'After you change an earlier chapter, check here whether later parts still fit, and fix them.',
   '平时不用管。改过已写好的章节后来看一眼，AI 会列出冲突，你决定改后文、改前文，还是以后圆回来。':

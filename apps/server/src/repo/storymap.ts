@@ -1,3 +1,4 @@
+import { contentHash } from './summaries.ts';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
@@ -213,24 +214,29 @@ export class StoryMapRepo {
         : b.parent_name
           ? { parent_name: b.parent_name, chapter_id: null, chapter_title: '' }
           : null;
-    const extracted = new Set(
+    const extracted = new Map(
       (
         this.db
-          .prepare('SELECT chapter_id FROM map_extractions WHERE branch_id=?')
-          .all(branch.id) as {
-          chapter_id: string;
-        }[]
-      ).map((r) => r.chapter_id),
+          .prepare('SELECT chapter_id, content_hash FROM map_extractions WHERE branch_id=?')
+          .all(branch.id) as { chapter_id: string; content_hash: string }[]
+      ).map((r) => [r.chapter_id, r.content_hash]),
     );
+    const chapters = this.projects.chapters(projectId);
     return {
       branch_id: branch.id,
       nodes: this.nodes(projectId),
       edges: this.edges(projectId),
       layouts,
       fork,
-      unextracted_chapter_ids: this.projects
-        .chapters(projectId)
+      unextracted_chapter_ids: chapters
         .filter((c) => c.status === 'final' && !extracted.has(c.id))
+        .map((c) => c.id),
+      stale_chapter_ids: chapters
+        .filter((c) => {
+          const hash = extracted.get(c.id);
+          const text = hash ? (this.projects.headVersion(projectId, c.id)?.content ?? '') : '';
+          return !!text.trim() && contentHash(text) !== hash;
+        })
         .map((c) => c.id),
     };
   }

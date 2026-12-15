@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { StoryNodeDTO } from '@sw/shared';
 import { cx } from '../../components/ui.tsx';
-import { NODE_W } from './layout.ts';
+import { NODE_W, PORT_Y } from './layout.ts';
 
 import type { ConflictLevels } from '@sw/shared';
 import { ConflictBadge } from '../impact/ConflictBadge.tsx';
@@ -52,7 +52,12 @@ export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
       )}
       aria-label={tr('节点 {0}', n.title)}
     >
-      <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !bg-stone-400" />
+      <Handle
+        type="target"
+        position={Position.Left}
+        style={{ top: PORT_Y }}
+        className="!h-2.5 !w-2.5 !bg-stone-400"
+      />
       <div className="flex items-start gap-1">
         {foreshadow && <span title={tr('伏笔')}>🪝</span>}
         <span
@@ -113,21 +118,11 @@ export function EventNode({ data, selected }: NodeProps<EventNodeType>) {
           </button>
         </div>
       )}
-      <Handle type="source" position={Position.Right} className="!h-2.5 !w-2.5 !bg-stone-400" />
-      {/* 上下两个隐藏的连接点：事件 → 正下方的伏笔时走竖线 */}
       <Handle
-        id="bottom"
         type="source"
-        position={Position.Bottom}
-        className="!opacity-0"
-        isConnectable={false}
-      />
-      <Handle
-        id="top"
-        type="target"
-        position={Position.Top}
-        className="!opacity-0"
-        isConnectable={false}
+        position={Position.Right}
+        style={{ top: PORT_Y }}
+        className="!h-2.5 !w-2.5 !bg-stone-400"
       />
     </div>
   );

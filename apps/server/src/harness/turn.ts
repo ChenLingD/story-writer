@@ -290,7 +290,9 @@ export async function runTurn(
     summaries: summaryList,
     agenda: agendaInput(agenda, projectId),
     storyMap:
-      req.mode === 'beats' && chapter ? mapContextFor(repos, projectId, chapter.id) : undefined,
+      chapter && (req.mode === 'beats' || req.mode === 'write' || req.mode === 'revise')
+        ? mapContextFor(repos, projectId, chapter.id, req.mode)
+        : undefined,
   });
   const snapshotId = conversations.saveSnapshot(ctx.segments, ctx.totalTokens);
 

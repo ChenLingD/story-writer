@@ -34,13 +34,17 @@ import {
   HEADER_H,
   LANE_LABEL_X,
   autoLayout,
+  EDGE_KIND_LABEL,
   edgeLabel,
   chapterAtX,
+  routesFor,
   type LaneMode,
   type MapViewKind,
 } from './layout.ts';
 import { MapActionsContext, nodeTypes, type EventData } from './MapNodes.tsx';
-import { Legend } from './Legend.tsx';
+import { Legend, legendOpen } from './Legend.tsx';
+import { EdgeSelectContext, edgeTypes, type MapEdgeData } from './MapEdge.tsx';
+import { TabIntro } from '../help/TabIntro.tsx';
 
 import { LangToggle } from '../../components/LangToggle.tsx';
 import { HelpButton } from '../help/HelpGuide.tsx';
@@ -48,7 +52,7 @@ import { useChapterMarks } from '../impact/useImpact.ts';
 import { tr, trData } from '../../i18n';
 const EDGE_STYLE: Record<string, { stroke: string; strokeWidth: number; dash?: string }> = {
   sequence: { stroke: '#a8a29e', strokeWidth: 1.5 },
-  cause: { stroke: '#44403c', strokeWidth: 3 },
+  cause: { stroke: '#44403c', strokeWidth: 2.5 },
   foreshadow: { stroke: '#f59e0b', strokeWidth: 2, dash: '6 4' },
   conflict: { stroke: '#dc2626', strokeWidth: 2.5 },
 };
@@ -119,6 +123,14 @@ function MapInner({ projectId }: { projectId: string }) {
     ],
     [map, compare],
   );
+  // 卡片的实际高度（文字多少、有没有"加入"按钮都会影响），量到以后按它排行距
+  const [rfNodes, setRfNodes] = useState<Node[]>([]);
+  const heightKey = JSON.stringify(
+    rfNodes
+      .filter((n) => n.type === 'event' && n.measured?.height)
+      .map((n) => [n.id, Math.ceil(n.measured!.height!)]),
+  );
+  const heights = useMemo(() => new Map(JSON.parse(heightKey) as [string, number][]), [heightKey]);
   const layout = useMemo(
     () =>
       autoLayout(
@@ -128,8 +140,9 @@ function MapInner({ projectId }: { projectId: string }) {
         lanes,
         (k) => (lanes === 'character' ? (charName.get(k) ?? tr('无人物')) : k || tr('未分剧情线')),
         map?.edges ?? NONE,
+        heights,
       ),
-    [allNodes, chapters, view, lanes, charName, map],
+    [allNodes, chapters, view, lanes, charName, map, heights],
   );
   const saved = useMemo(() => map?.layouts[view] ?? {}, [map, view]);
 
@@ -152,8 +165,12 @@ function MapInner({ projectId }: { projectId: string }) {
     const added = new Set(compare?.added ?? []);
     const changed = new Map((compare?.changed ?? []).map((c) => [c.id, c.before]));
     const out: Node[] = [];
-    const last = layout.columns.at(-1);
-    const width = (last ? last.x + last.width : allNodes.length * (NODE_W + 40)) + 200;
+    const right = Math.max(
+      0,
+      ...layout.columns.map((c) => c.x + c.width),
+      ...[...layout.pos.values()].map((p) => p.x + NODE_W),
+    );
+    const width = right + 200;
     for (const lane of layout.lanes)
       out.push({
         id: `lane-${lane.key}`,
@@ -254,7 +271,6 @@ function MapInner({ projectId }: { projectId: string }) {
   ]);
 
   // React Flow 需要自己管理节点尺寸等状态：基础数据变化时合并进来（保留测量结果）
-  const [rfNodes, setRfNodes] = useState<Node[]>([]);
   const [prevBase, setPrevBase] = useState<Node[] | null>(null);
   if (prevBase !== baseNodes) {
     setPrevBase(baseNodes);
@@ -271,14 +287,18 @@ function MapInner({ projectId }: { projectId: string }) {
     [],
   );
 
+  const routes = useMemo(
+    () =>
+      routesFor(
+        map?.edges ?? NONE,
+        layout,
+        new Map(rfNodes.filter((n) => n.type === 'event').map((n) => [n.id, n.position])),
+        heights,
+      ),
+    [map, layout, rfNodes, heights],
+  );
   const edges = useMemo((): Edge[] => {
     if (!map) return [];
-    const at = (id: string) => map.layouts[view][id] ?? layout.pos.get(id);
-    const below = (a: string, b: string) => {
-      const pa = at(a),
-        pb = at(b);
-      return !!pa && !!pb && pb.y - pa.y > 60 && Math.abs(pb.x - pa.x) < NODE_W;
-    };
     return map.edges.map((e) => {
       const st = EDGE_STYLE[e.kind] ?? EDGE_STYLE.sequence!;
       const pending = e.status !== 'active';
@@ -287,14 +307,15 @@ function MapInner({ projectId }: { projectId: string }) {
       const sel = selection?.kind === 'edge' && selection.id === e.id;
       return {
         id: e.id,
-        type: 'smoothstep',
+        type: 'map',
         source: e.from_node_id,
         target: e.to_node_id,
-        // 目标在源的下方（伏笔行）且几乎正对着：从底部连到顶部
-        ...(below(e.from_node_id, e.to_node_id)
-          ? { sourceHandle: 'bottom', targetHandle: 'top' }
-          : {}),
-        label: edgeLabel(e),
+        data: {
+          text: edgeLabel(e),
+          full: `${EDGE_KIND_LABEL[e.kind]}${e.label ? ` · ${e.label}` : ''}`,
+          color,
+          route: routes.get(e.id),
+        } satisfies MapEdgeData,
         hidden: compact && view === 'narrative',
         selected: sel,
         style: {
@@ -302,12 +323,16 @@ function MapInner({ projectId }: { projectId: string }) {
           strokeWidth: st.strokeWidth + (sel ? 1.5 : 0),
           strokeDasharray: pending ? '5 4' : st.dash,
         },
-        markerEnd: { type: MarkerType.ArrowClosed, color },
-        labelStyle: { fontSize: 11 },
-        labelBgStyle: { fillOpacity: 0.85 },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color,
+          width: 16,
+          height: 16,
+          markerUnits: 'userSpaceOnUse',
+        },
       };
     });
-  }, [map, selection, compact, view, layout]);
+  }, [map, selection, compact, view, routes]);
 
   /** 适应窗口：只框住事件卡片（章节很多时框住全部会缩得太小，看不清卡片） */
   const fitEvents = (duration: number) => {
@@ -316,7 +341,13 @@ function MapInner({ projectId }: { projectId: string }) {
       duration,
       maxZoom: 1,
       minZoom: COMPACT_ZOOM + 0.1,
-      padding: 0.15,
+      // 图例开着时右边留出它的位置，不挡卡片
+      padding: {
+        top: '30px',
+        bottom: '30px',
+        left: '150px',
+        right: legendOpen() ? '290px' : '40px',
+      },
       ...(ids.length ? { nodes: ids } : {}),
     });
   };
@@ -340,8 +371,12 @@ function MapInner({ projectId }: { projectId: string }) {
     onError: (e) => setNotice(e.message),
   });
   const ai = useMutation({
-    mutationFn: (path: 'extract' | 'revise') =>
-      post<MapSuggestResultDTO>(`/projects/${projectId}/storymap/${path}`),
+    mutationFn: (path: 'extract' | 'reextract' | 'revise') =>
+      path === 'reextract'
+        ? post<MapSuggestResultDTO>(`/projects/${projectId}/storymap/extract`, {
+            chapter_ids: map?.stale_chapter_ids,
+          })
+        : post<MapSuggestResultDTO>(`/projects/${projectId}/storymap/${path}`),
     onSuccess: async (r) => {
       setNotice(
         tr(
@@ -370,6 +405,7 @@ function MapInner({ projectId }: { projectId: string }) {
     [act, projectId],
   );
 
+  const selectEdge = useCallback((id: string) => setSelection({ kind: 'edge', id }), []);
   const onNodeDragStop = (_: unknown, node: Node) => {
     if (node.type !== 'event') return;
     act.mutate(() =>
@@ -463,6 +499,9 @@ function MapInner({ projectId }: { projectId: string }) {
     (map?.nodes.reduce((s, n) => s + n.open_comments, 0) ?? 0) +
     (map?.edges.reduce((s, e) => s + e.open_comments, 0) ?? 0);
   const unextracted = map?.unextracted_chapter_ids.length ?? 0;
+  const stale = (map?.stale_chapter_ids ?? []).map(
+    (id) => chapters.findIndex((c) => c.id === id) + 1,
+  );
   const otherBranches = branches.filter((b) => !b.current);
 
   return (
@@ -616,6 +655,18 @@ function MapInner({ projectId }: { projectId: string }) {
               : tr('✨ 从 {0} 个定稿章节提取事件', unextracted)}
           </Button>
         )}
+        {stale.length > 0 && (
+          <Button
+            size="sm"
+            disabled={ai.isPending}
+            onClick={() => ai.mutate('reextract')}
+            tip={HELP.map_reextract}
+          >
+            {ai.isPending && ai.variables === 'reextract'
+              ? tr('AI 提取中…')
+              : tr('🔄 第{0}章改过，重新提取', stale.join(tr('、')))}
+          </Button>
+        )}
         {commentCount > 0 && (
           <Button
             size="sm"
@@ -630,7 +681,7 @@ function MapInner({ projectId }: { projectId: string }) {
         )}
         {proposedCount > 0 && (
           <span className="flex items-center gap-1 rounded bg-sky-100 px-2 py-0.5 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">
-            {proposedCount} {tr('条 AI 建议')}
+            {tr('{0} 条 AI 建议还没加入，写作时不会用到', proposedCount)}
             <button
               className="underline"
               onClick={() => act.mutate(() => post(`/projects/${projectId}/storymap/accept-all`))}
@@ -672,6 +723,8 @@ function MapInner({ projectId }: { projectId: string }) {
         )}
       </div>
 
+      <TabIntro tab="map" />
+
       <div className="flex min-h-0 flex-1">
         <div
           className="relative min-w-0 flex-1"
@@ -680,31 +733,36 @@ function MapInner({ projectId }: { projectId: string }) {
             addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
           }}
         >
-          <MapActionsContext.Provider value={actions}>
-            <ReactFlow
-              nodes={rfNodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              onNodesChange={onNodesChange}
-              onNodeDragStop={onNodeDragStop}
-              onConnect={onConnect}
-              onNodeClick={(_, n) => n.type === 'event' && setSelection({ kind: 'node', id: n.id })}
-              onEdgeClick={(_, e) => setSelection({ kind: 'edge', id: e.id })}
-              onPaneClick={() => setSelection(null)}
-              onMove={(_, vp) => {
-                const c = vp.zoom < COMPACT_ZOOM;
-                if (c !== compact) setCompact(c);
-              }}
-              zoomOnDoubleClick={false}
-              minZoom={0.15}
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background gap={24} />
-              <Controls showInteractive={false} />
-              <MiniMap pannable zoomable nodeStrokeWidth={2} ariaLabel={tr('小地图')} />
-              <Legend comparing={!!compare} />
-            </ReactFlow>
-          </MapActionsContext.Provider>
+          <EdgeSelectContext.Provider value={selectEdge}>
+            <MapActionsContext.Provider value={actions}>
+              <ReactFlow
+                nodes={rfNodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onNodesChange={onNodesChange}
+                onNodeDragStop={onNodeDragStop}
+                onConnect={onConnect}
+                onNodeClick={(_, n) =>
+                  n.type === 'event' && setSelection({ kind: 'node', id: n.id })
+                }
+                onEdgeClick={(_, e) => setSelection({ kind: 'edge', id: e.id })}
+                onPaneClick={() => setSelection(null)}
+                onMove={(_, vp) => {
+                  const c = vp.zoom < COMPACT_ZOOM;
+                  if (c !== compact) setCompact(c);
+                }}
+                zoomOnDoubleClick={false}
+                minZoom={0.15}
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background gap={24} />
+                <Controls showInteractive={false} />
+                <MiniMap pannable zoomable nodeStrokeWidth={2} ariaLabel={tr('小地图')} />
+                <Legend comparing={!!compare} />
+              </ReactFlow>
+            </MapActionsContext.Provider>
+          </EdgeSelectContext.Provider>
           {map && map.nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-24 mx-auto max-w-md rounded-lg border border-dashed border-stone-300 bg-white/90 p-4 text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-900/90 dark:text-stone-300">
               <p className="mb-2 font-medium">{tr('故事图还是空的')}</p>

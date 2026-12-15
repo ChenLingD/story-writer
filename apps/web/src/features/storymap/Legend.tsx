@@ -3,6 +3,7 @@ import { Panel } from '@xyflow/react';
 
 import { tr } from '../../i18n';
 const KEY = 'sw.mapLegend';
+export const legendOpen = () => localStorage.getItem(KEY) !== 'closed';
 
 function Card({ className, children }: { className: string; children: React.ReactNode }) {
   return (
@@ -33,7 +34,7 @@ function Line({ color, width, dash }: { color: string; width: number; dash?: str
 
 /** 故事图图例：卡片和连线的样式分别是什么意思 */
 export function Legend({ comparing }: { comparing: boolean }) {
-  const [open, setOpen] = useState(() => localStorage.getItem(KEY) !== 'closed');
+  const [open, setOpen] = useState(legendOpen);
   const toggle = (v: boolean) => {
     setOpen(v);
     localStorage.setItem(KEY, v ? 'open' : 'closed');
@@ -82,7 +83,7 @@ export function Legend({ comparing }: { comparing: boolean }) {
         </div>
         <div className={row}>
           <Card className="border-dashed border-sky-400 bg-sky-50">AI</Card>
-          {tr('蓝色虚线框：AI 建议，点 ✓ 加入才算数')}
+          {tr('蓝色虚线框：AI 建议，点 ✓ 加入后写作时才会用到')}
         </div>
         <div className={row}>
           <span className="w-12 text-center">📌 💬</span>
@@ -94,7 +95,7 @@ export function Legend({ comparing }: { comparing: boolean }) {
           {tr('先后')}
         </div>
         <div className={row}>
-          <Line color="#44403c" width={3} />
+          <Line color="#44403c" width={2.5} />
           {tr('因果')}
         </div>
         <div className={row}>

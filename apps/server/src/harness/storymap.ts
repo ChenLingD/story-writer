@@ -57,7 +57,18 @@ export async function extractChapterEvents(
   if (!opts.force && storymap.extractedHash(projectId, chapterId) === hash)
     return { nodes: 0, edges: 0, updates: 0, model: '', skipped: true };
 
-  const existing = storymap.nodes(projectId);
+  // 重新提取：这一章还没被采用的旧建议会被新的换掉（有批注的留着）
+  const outdated = storymap
+    .nodes(projectId)
+    .filter(
+      (n) =>
+        n.chapter_id === chapterId &&
+        n.status === 'proposed' &&
+        n.source === 'ai' &&
+        !n.open_comments,
+    );
+  const outdatedIds = new Set(outdated.map((n) => n.id));
+  const existing = storymap.nodes(projectId).filter((n) => !outdatedIds.has(n.id));
   const { idOf, text: nodeText, chNo } = numberNodes(repos, projectId, existing);
   const chars = characterIndex(bible.list(projectId));
   const plotlines = [...new Set(existing.map((n) => n.plotline).filter(Boolean))];
@@ -75,6 +86,7 @@ export async function extractChapterEvents(
     opts.signal,
   );
 
+  for (const n of outdated) storymap.deleteNode(projectId, n.id);
   const refs = new Map(idOf);
   let nodes = 0;
   for (const raw of Array.isArray(value.nodes) ? value.nodes.slice(0, 10) : []) {
@@ -225,17 +237,32 @@ export async function reviseByComments(
   return { nodes: added, edges: edgeCount, updates, model };
 }
 
-/** 规划节拍时注入：本章事件 + 还没回收、挂在本章或之前的伏笔 */
-export function mapContextFor(repos: Repos, projectId: string, chapterId: string): string {
+/**
+ * 规划节拍、写正文、改正文时注入：本章事件 + 还没回收、挂在本章或之前的伏笔。
+ * 只用作者已经加入的内容，AI 的建议不算。
+ */
+export function mapContextFor(
+  repos: Repos,
+  projectId: string,
+  chapterId: string,
+  mode: 'beats' | 'write' | 'revise' = 'beats',
+): string {
   const nodes = repos.storymap.nodes(projectId, { includeProposed: false });
   if (!nodes.length) return '';
   const chapters = repos.projects.chapters(projectId);
   const idx = chapters.findIndex((c) => c.id === chapterId);
   const chNo = new Map(chapters.map((c, i) => [c.id, i]));
   const edges = repos.storymap.edges(projectId);
+  const chapterOf = new Map(nodes.map((n) => [n.id, chNo.get(n.chapter_id ?? '') ?? Infinity]));
+  // 在更后面的章节才回收的，写这一章时仍然算没回收
   const paid = new Set(
     edges
-      .filter((e) => e.kind === 'foreshadow' && e.status === 'active')
+      .filter(
+        (e) =>
+          e.kind === 'foreshadow' &&
+          e.status === 'active' &&
+          (chapterOf.get(e.to_node_id) ?? Infinity) <= idx,
+      )
       .map((e) => e.from_node_id),
   );
   const here = nodes.filter((n) => n.chapter_id === chapterId && n.kind === 'event');
@@ -248,7 +275,9 @@ export function mapContextFor(repos: Repos, projectId: string, chapterId: string
     parts.push('本章已有事件：\n' + here.map((n) => `- ${n.title}：${n.description}`).join('\n'));
   if (open.length)
     parts.push(
-      '尚未回收的伏笔（可以考虑在本章推进或回收）：\n' +
+      (mode === 'beats'
+        ? '尚未回收的伏笔（可以考虑在本章推进或回收）：\n'
+        : '尚未回收的伏笔（写到相关内容时保持一致；节拍或作者没有要求时，不要自行揭开）：\n') +
         open
           .map((n) => {
             const no = chNo.get(n.chapter_id ?? '');

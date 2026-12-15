@@ -384,6 +384,8 @@ export interface StoryMapDTO {
   fork: { parent_name: string; chapter_id: string | null; chapter_title: string } | null;
   /** 已定稿但还没提取过事件的章节 */
   unextracted_chapter_ids: string[];
+  /** 提取之后正文又改过的章节：图上的内容可能过时 */
+  stale_chapter_ids: string[];
 }
 
 export interface MapCommentDTO {

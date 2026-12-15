@@ -4,7 +4,8 @@ import type { ArtifactTab } from '../../store.ts';
 import { tr } from '../../i18n';
 
 /** 每个标签页"这里是什么 / 你要做什么"：直接显示在页面上，不用悬停去找 */
-const INTRO: Record<ArtifactTab, { what: string; todo: string }> = {
+type IntroKey = ArtifactTab | 'map' | 'characters';
+const INTRO: Record<IntroKey, { what: string; todo: string }> = {
   text: {
     what: tr('这一章的正文。AI 写的内容直接出现在这里，你可以像在 Word 里一样随手改，自动保存。'),
     todo: tr(
@@ -37,11 +38,25 @@ const INTRO: Record<ArtifactTab, { what: string; todo: string }> = {
       '平时不用管。改过已写好的章节后来看一眼，AI 会列出冲突，你决定改后文、改前文，还是以后圆回来。',
     ),
   },
+  map: {
+    what: tr(
+      '整本书的情节示意图。每章定稿后，AI 从正文里挑出关键事件和伏笔（🪝 埋下、还没交代的线索），一件事一张卡片，箭头表示哪件事引出了哪件事。',
+    ),
+    todo: tr(
+      '蓝色虚线框是 AI 的建议：对的点"✓ 加入"，不要的点 ✕。加入以后，AI 规划节拍、写正文、改正文时会看到这一章的事件和还没回收的伏笔，减少写漏和前后矛盾。',
+    ),
+  },
+  characters: {
+    what: tr('每个人物的档案：经历过什么、现在什么状态、和谁是什么关系。每章定稿后 AI 自动更新。'),
+    todo: tr(
+      '从第 2 章起，写作时提到谁，AI 就会看到这个人截至上一章的状态、经历和关系。经历和状态自动生效；新人物和关系是建议，在右侧"待处理"里确认后才会用到。',
+    ),
+  },
 };
 
-const key = (t: ArtifactTab) => `sw.intro.${t}`;
+const key = (t: IntroKey) => `sw.intro.${t}`;
 
-export function TabIntro({ tab }: { tab: ArtifactTab }) {
+export function TabIntro({ tab }: { tab: IntroKey }) {
   const [, refresh] = useState(0);
   const closed = localStorage.getItem(key(tab)) === '0';
   const set = (open: boolean) => {

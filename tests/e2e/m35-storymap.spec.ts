@@ -45,6 +45,26 @@ test('M3.5：定稿 → 故事图出现 AI 建议 → 接受 → 批注修订 �
   await expect(page.getByText('3 条 AI 建议')).toBeVisible();
   await shot(page, 'm35-01-proposals');
 
+  // 说明这一页是什么；卡片不叠在一起，线上的文字不被卡片挡住
+  await expect(page.getByText(/整本书的情节示意图/)).toBeVisible();
+  await page.getByRole('button', { name: '🧹 自动整理' }).click();
+  await page.waitForTimeout(600);
+  const boxes = await Promise.all(
+    [ev, page.getByLabel('节点 阁楼的响动'), page.getByTestId('edge-label').first()].map(
+      async (l) => (await l.boundingBox())!,
+    ),
+  );
+  boxes.forEach((p, i) =>
+    boxes.slice(i + 1).forEach((q) => {
+      const apart =
+        p.x + p.width <= q.x ||
+        q.x + q.width <= p.x ||
+        p.y + p.height <= q.y ||
+        q.y + q.height <= p.y;
+      expect(apart).toBe(true);
+    }),
+  );
+
   // 节点卡片上直接接受；拒绝另一个
   await ev.getByRole('button', { name: '✓ 加入' }).click();
   await page.getByLabel('节点 阁楼的响动').getByRole('button', { name: '✕' }).click();
