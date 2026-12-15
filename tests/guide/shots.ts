@@ -70,6 +70,12 @@ async function clearMarks(page: Page) {
 
 /** 整页截图（可带标注） */
 export async function shot(page: Page, name: string, marks: Mark[] = []) {
+  // 要标注的东西先滚进屏幕（聊天区写完后不会自己滚到卡片）
+  for (const m of marks)
+    await m.at
+      .first()
+      .scrollIntoViewIfNeeded({ timeout: 1000 })
+      .catch(() => {});
   await page.mouse.move(0, 0);
   await page.waitForTimeout(250);
   await addMarks(page, marks);

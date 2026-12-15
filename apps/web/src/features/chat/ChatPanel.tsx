@@ -71,7 +71,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     inputRef.current = input;
   }, [input]);
   useResumeTurn(projectId);
-  const { listRef, contentRef, away, toBottom } = useChatScroll();
+  const { listRef, contentRef, away, toBottom } = useChatScroll(conv?.id);
 
   const createChapters = useMutation({
     mutationFn: () => post(`/projects/${projectId}/chapters/from-outline`),
@@ -673,7 +673,8 @@ function Message({
             )}
           </div>
         )}
-        <div className="flex items-center gap-2">
+        {/* 固定高度：正式消息换上来时多出"编辑"一行，不能把下面的回复往下推 */}
+        <div className="flex min-h-4 items-center gap-2">
           {swipe}
           {draft === null && m.id !== 'pending-user' && (
             <Tip content={HELP.editMessage}>

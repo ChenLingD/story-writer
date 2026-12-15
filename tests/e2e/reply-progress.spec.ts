@@ -52,6 +52,8 @@ test('长回复写完后留在屏幕上，不会被下面的卡片顶走；刷�
   await page.evaluate(() => {
     const w = window as unknown as { gaps: number; seen: boolean };
     w.gaps = 0;
+    const pos = window as unknown as { y: number[] };
+    pos.y = [];
     w.seen = false;
     const tick = () => {
       const has = document
@@ -63,12 +65,31 @@ test('长回复写完后留在屏幕上，不会被下面的卡片顶走；刷�
     };
     tick();
   });
+  // 从回复写完（出现卡片）前后起，逐帧记下回复开头的位置：一动都不能动
+  await page.evaluate(() => {
+    const pos = window as unknown as { y: number[] };
+    const tick = () => {
+      const p = [...document.querySelectorAll('[data-testid=chat-list] p')];
+      const end = p.some((e) => e.textContent?.includes('（长回复结尾）'));
+      const first = p.find((e) => e.textContent?.includes('（长回复开头）'));
+      if (end && first) pos.y.push(first.getBoundingClientRect().top);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  const mine = page.getByTestId('chat-list').getByText('模拟长回复', { exact: true });
   await input.fill('模拟长回复');
   await input.press('Enter');
   await expect(page.getByText('阁楼').first()).toBeAttached();
   await expect(page.getByLabel('回复进度')).toBeHidden();
   await expect(end).toBeInViewport();
   expect(await page.evaluate(() => (window as unknown as { gaps: number }).gaps)).toBe(0);
+  await expect(start).toBeInViewport();
+  await expect(mine).toBeInViewport();
+  // 卡片很多、底部提示出现之后再等一会儿，确认没有后续的跳动
+  await page.waitForTimeout(500);
+  const ys = await page.evaluate(() => (window as unknown as { y: number[] }).y.slice(-40));
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(2);
   await page.screenshot(shot('reply-03-long'));
 
   await more.click();
@@ -77,5 +98,6 @@ test('长回复写完后留在屏幕上，不会被下面的卡片顶走；刷�
 
   await page.reload();
   await expect(start).toBeInViewport();
+  await expect(mine).toBeInViewport();
   await expect(more).toBeVisible();
 });
