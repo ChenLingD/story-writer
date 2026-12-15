@@ -16,6 +16,7 @@ import { registerStoryMapRoutes } from './storymap-routes.ts';
 import { registerCharacterRoutes } from './characters-routes.ts';
 import { registerEditingRoutes } from './editing-routes.ts';
 import { registerIoRoutes } from './io-routes.ts';
+import { polishTemplate } from './harness/template-polish.ts';
 import { registerImpactRoutes } from './impact-routes.ts';
 import { checkImpact } from './harness/impact.ts';
 import { trackChapter } from './harness/characters.ts';
@@ -174,6 +175,10 @@ export function createApp(db: Db) {
   // ---------- 我的模板 ----------
   app.get('/api/templates', (c) => c.json(repos.templates.list()));
   app.post('/api/templates', async (c) => c.json(repos.templates.create(await c.req.json()), 201));
+  /** AI 润色：只返回结果，不保存 */
+  app.post('/api/templates/polish', async (c) =>
+    c.json(await polishTemplate(repos, await c.req.json(), c.req.raw.signal)),
+  );
   app.put('/api/templates/:id', async (c) =>
     c.json(repos.templates.update(c.req.param('id'), await c.req.json())),
   );

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Textarea, cx } from '../../components/ui.tsx';
 import { VAR_INFO } from './promptInfo.ts';
 
@@ -98,6 +98,8 @@ export function TemplateTextarea({
   rows,
   label,
   placeholder,
+  readOnly,
+  onKeyDown,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -105,6 +107,8 @@ export function TemplateTextarea({
   rows: number;
   label: string;
   placeholder?: string;
+  readOnly?: boolean;
+  onKeyDown?: (e: KeyboardEvent) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const insert = (v: string) => {
@@ -123,6 +127,7 @@ export function TemplateTextarea({
             <button
               key={v}
               type="button"
+              disabled={readOnly}
               onClick={() => insert(v)}
               title={`{{${v}}}`}
               className="rounded bg-sky-100 px-1.5 py-0.5 text-sky-900 hover:bg-sky-200 dark:bg-sky-900 dark:text-sky-100"
@@ -138,6 +143,8 @@ export function TemplateTextarea({
         className="font-mono text-xs leading-relaxed"
         value={value}
         placeholder={placeholder}
+        readOnly={readOnly}
+        onKeyDown={onKeyDown}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>

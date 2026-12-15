@@ -32,6 +32,9 @@ export function PromptsSection() {
   // 'guide' = 说明页；'new' = 新建；'t:<id>' = 我的模板；其余为内置模板的 key
   const [selected, setSelected] = useState<string>('guide');
   const [example, setExample] = useState<TemplateExample | null>(null);
+  /** 刚从"新建"存下来的模板：沿用同一个表单，撤销记录才不会丢 */
+  const [adopted, setAdopted] = useState<{ id: string; key: string } | null>(null);
+  const [newCount, setNewCount] = useState(0);
   const item = data.find((p) => p.key === selected);
   const custom = selected.startsWith('t:') ? mine.find((t) => t.id === selected.slice(2)) : null;
 
@@ -52,6 +55,9 @@ export function PromptsSection() {
       </button>
     </li>
   );
+
+  const newKey = `new:${newCount}:${example?.name ?? ''}`;
+  const formKey = !custom ? newKey : adopted?.id === custom.id ? adopted.key : custom.id;
 
   return (
     <div className="flex gap-5">
@@ -110,10 +116,16 @@ export function PromptsSection() {
         )}
         {(selected === 'new' || custom) && (
           <CustomTemplateForm
-            key={custom ? `${custom.id}:${custom.updated_at}` : `new:${example?.name ?? ''}`}
+            key={formKey}
             template={custom ?? null}
             example={example}
-            onSaved={(t) => setSelected(`t:${t.id}`)}
+            onSaved={(t) => {
+              if (!custom) {
+                setAdopted({ id: t.id, key: newKey });
+                setNewCount(newCount + 1);
+              }
+              setSelected(`t:${t.id}`);
+            }}
             onDeleted={() => setSelected('guide')}
           />
         )}

@@ -1992,4 +1992,28 @@ export const en: Record<string, string> = {
     'Each one is listed below with options for handling it. The text is never changed automatically.',
   '默认 32768。DeepSeek 这类会先思考的模型，思考也算在里面，设得太小会写不出结果。':
     'Default 32768. For models that think first, like DeepSeek, thinking counts toward this limit; too small a value leaves no room for the result.',
+  // 润色自己的模板
+  润色自己的模板: 'Polish your own template',
+  '写自己的模板时点"✨ AI 润色"。':
+    'When you click "✨ Polish with AI" while writing your own template.',
+  '连不上 Story Writer 的后端，确认程序还在运行后再试。':
+    "Can't reach the Story Writer server. Make sure the app is still running, then try again.",
+  'AI 正在润色…可能要等一会儿': 'AI is polishing… this may take a moment',
+  停止: 'Stop',
+  '🔄 重新生成': '🔄 Regenerate',
+  '✨ AI 润色': '✨ Polish with AI',
+  '想怎么改（可选）': 'How to change it (optional)',
+  '想怎么改（可选），例如：再短一点': 'How to change it (optional), e.g. make it shorter',
+  '回到上一步（Ctrl+Z）。AI 的每次润色算一步。':
+    'Go back one step (Ctrl+Z). Each AI polish counts as one step.',
+  '↶ 撤销': '↶ Undo',
+  '重做刚撤销的一步（Ctrl+Y）': 'Redo the step you just undid (Ctrl+Y)',
+  '润色没成功，内容没有变。原因：': "Polishing didn't work; your text is unchanged. Reason: ",
+  'AI 的理解：': "AI's understanding: ",
+  '已经放进上面的输入框，还没保存。不满意可以重新生成，或者撤销。':
+    "It's in the box above but not saved yet. If you don't like it, regenerate or undo.",
+  '随便写几句想要的效果，AI 会把它改成具体、能照做的要求。你写的每一条都会保留。结果先放进输入框，点"保存模板"才生效。':
+    'Jot down the effect you want and AI turns it into specific, actionable instructions, keeping every point you wrote. The result goes into the box first; it takes effect only when you click "Save template".',
+  '还是根据你原来写的内容，换一个写法。觉得上一次更好，点"撤销"就能回去。':
+    'Rewrites your original text a different way. If you preferred the last one, click "Undo" to go back.',
 };

@@ -4,8 +4,10 @@ import type { CustomTemplateDTO, CustomTemplateInput } from '@sw/shared';
 import { del, post, put } from '../../api.ts';
 import { Button, Field, Input, Select } from '../../components/ui.tsx';
 import { qk, useChapters, useProject } from '../../queries.ts';
+import { useTextHistory } from '../../useTextHistory.ts';
 import { useUI } from '../../store.ts';
 import { CUSTOM_VARS, TEMPLATE_EXAMPLES, type TemplateExample } from './promptInfo.ts';
+import { TemplatePolish } from './TemplatePolish.tsx';
 import { PromptReader, TemplateTextarea } from './PromptReader.tsx';
 
 import { tr } from '../../i18n';
@@ -98,7 +100,9 @@ export function CustomTemplateForm({
   const [name, setName] = useState(from?.name ?? '');
   const [mode, setMode] = useState<CustomTemplateInput['mode']>(from?.mode ?? 'write');
   const [usage, setUsage] = useState<CustomTemplateInput['usage']>(from?.usage ?? 'button');
-  const [content, setContent] = useState(from?.content ?? '');
+  const history = useTextHistory(from?.content ?? '');
+  const content = history.value;
+  const [polishing, setPolishing] = useState(false);
   const [enabled, setEnabled] = useState(template?.enabled ?? true);
   const [scope, setScope] = useState<string | null>(template?.project_id ?? null);
   const [preview, setPreview] = useState(false);
@@ -125,10 +129,10 @@ export function CustomTemplateForm({
   });
   const dirty =
     !template ||
-    name !== template.name ||
+    name.trim() !== template.name ||
     mode !== template.mode ||
     usage !== template.usage ||
-    content !== template.content ||
+    content.trim() !== template.content ||
     enabled !== template.enabled ||
     scope !== template.project_id;
 
@@ -205,10 +209,19 @@ export function CustomTemplateForm({
             rows={14}
             vars={CUSTOM_VARS}
             value={content}
-            onChange={setContent}
+            onChange={history.type}
+            onKeyDown={polishing ? undefined : history.onKeyDown}
+            readOnly={polishing}
             placeholder={tr('## 目标\n…\n\n## 要求\n- …\n\n## 不要\n- …')}
           />
         )}
+        <TemplatePolish
+          name={name}
+          mode={mode}
+          usage={usage}
+          history={history}
+          onBusy={setPolishing}
+        />
       </div>
       {template && (
         <label className="flex items-center gap-2 text-sm">
@@ -221,7 +234,7 @@ export function CustomTemplateForm({
         <Button
           type="submit"
           variant="primary"
-          disabled={!name.trim() || !content.trim() || !dirty || save.isPending}
+          disabled={!name.trim() || !content.trim() || !dirty || save.isPending || polishing}
         >
           {tr('保存模板')}
         </Button>

@@ -114,6 +114,56 @@ test('自己的模板：从例子新建 → 更多操作里使用', async ({ pag
   await expect(page.getByText(/挑剔的读者/).first()).toBeAttached();
 });
 
+test('自己的模板：AI 润色 → 重新生成 → 撤销 / 重做 → 失败提示 → 保存后仍能撤销', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await setupMock(page);
+  await page.getByRole('button', { name: /设置/ }).first().click();
+  await page.getByRole('button', { name: '提示词模板' }).click();
+  await page.getByRole('button', { name: '+ 新建模板' }).click();
+  const box = page.getByLabel('模板内容');
+  const polish = page.getByRole('button', { name: '✨ AI 润色' });
+  await expect(polish).toBeDisabled();
+  await page.getByLabel('模板名称').fill(`润色 ${Date.now()}`);
+  await box.fill('悬疑一点');
+  await polish.click();
+  await expect(box).toHaveValue(/用动作写紧张/);
+  await expect(page.getByTestId('polish-result')).toContainText('作者想让悬念更强');
+  await page.getByRole('button', { name: '看改动' }).click();
+  await page.screenshot(shot('tpl-05-polish'));
+
+  await page.getByRole('button', { name: '🔄 重新生成' }).click();
+  await expect(box).toHaveValue(/没回答的问题/);
+  await box.focus();
+  await page.keyboard.press('Control+z');
+  await expect(box).toHaveValue(/用动作写紧张/);
+  await page.keyboard.press('Control+z');
+  await expect(box).toHaveValue('悬疑一点');
+  await page.keyboard.press('Control+y');
+  await expect(box).toHaveValue(/用动作写紧张/);
+  await page.getByRole('button', { name: '↷ 重做' }).click();
+  await expect(box).toHaveValue(/没回答的问题/);
+
+  await page.getByRole('button', { name: '保存模板' }).click();
+  await expect(page.getByText(/✓ 已保存/)).toBeVisible();
+  await page.getByRole('button', { name: '↶ 撤销' }).click();
+  await expect(box).toHaveValue(/用动作写紧张/);
+
+  // 失败：写明原因，内容不变，可以再点。再新建时是空白的，不带刚才的内容
+  await page.getByRole('button', { name: '+ 新建模板' }).click();
+  await expect(box).toHaveValue('');
+  await box.fill('模拟失败');
+  await polish.click();
+  await expect(page.getByRole('alert')).toContainText('润色没成功，内容没有变。');
+  await expect(box).toHaveValue('模拟失败');
+  await expect(polish).toBeEnabled();
+  await page.screenshot(shot('tpl-06-polish-error'));
+  await page.route('**/api/templates/polish', (r) => r.abort());
+  await polish.click();
+  await expect(page.getByRole('alert')).toContainText('连不上 Story Writer 的后端');
+});
+
 test('模型用下拉框选；导入导出有步骤说明；每个页面都能切换语言', async ({ page }) => {
   await page.goto('/');
   await setupMock(page);

@@ -4,6 +4,7 @@ import type {
   ConversationDTO,
   CustomTemplateDTO,
   ProjectDTO,
+  TemplatePolishDTO,
   TurnEvent,
 } from '@sw/shared';
 import { createApp } from './app.ts';
@@ -113,6 +114,22 @@ describe('篇幅与自己的模板', { timeout: 30_000 }, () => {
       source: 'chat',
     });
     expect((await chapter()).status).toBe('draft');
+  });
+
+  it('AI 润色模板：返回理解和新内容，不保存；重新生成换写法；失败说明原因', async () => {
+    const polish = (body: object) =>
+      call<TemplatePolishDTO>('POST', '/api/templates/polish', { mode: 'write', ...body });
+    const a = await polish({ content: '悬疑一点' });
+    expect(a.understanding).toBeTruthy();
+    expect(a.content).toContain('悬疑一点');
+    expect(a.changes).toHaveLength(1);
+    const b = await polish({ content: '悬疑一点', previous: a.content });
+    expect(b.content).not.toBe(a.content);
+    expect(await call('GET', '/api/templates')).toEqual([]);
+    await expect(polish({ content: '  ' })).rejects.toThrow('先写几句');
+    await expect(polish({ content: '模拟失败' })).rejects.toThrow('没有按格式返回润色后的模板');
+    // 原文里的 {{chapter_no}} 保留；AI 编出来的变量不接受
+    expect((await polish({ content: '读第{{chapter_no}}章' })).content).toContain('{{chapter_no}}');
   });
 
   it('自动附加的模板每次都带上；按钮模板只在点的时候带上；停用的不带', async () => {

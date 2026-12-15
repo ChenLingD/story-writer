@@ -394,7 +394,23 @@ function mockDraft(system: string): string | null {
   return `我读完了这份草稿（共 ${n} 章）。我的理解：这是一个雨夜归来的故事，林夏回到旧宅，故事停在门被推开的那一刻。\n\n\`\`\`sw:proposals\n${JSON.stringify(items, null, 2)}\n\`\`\``;
 }
 
+/** 润色模板：原文里写"模拟失败"时不按格式返回 */
+function mockTemplate(system: string): string | null {
+  if (!system.includes('[任务:润色模板]')) return null;
+  const source = system.slice(system.lastIndexOf('【作者写的模板】') + 9).trim();
+  if (source.includes('模拟失败')) return '好的。';
+  const again = system.includes('【上一次的润色结果】');
+  const value = {
+    understanding: '作者想让悬念更强。',
+    content: `## 目标\n${source}\n\n## 要求\n- ${again ? '每段结尾留一个没回答的问题。' : '用动作写紧张，不解释情绪。'}`,
+    changes: ['把笼统的说法写成了能照做的要求'],
+  };
+  return `\`\`\`sw:template\n${JSON.stringify(value)}\n\`\`\``;
+}
+
 function mockReply(system: string, user: string): string {
+  const template = mockTemplate(system);
+  if (template) return template;
   const edit = mockEditing(system, user);
   const draft = mockDraft(system);
   if (draft) return draft;

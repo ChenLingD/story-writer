@@ -107,6 +107,11 @@ export const PROMPT_INFO: Record<string, PromptInfo> = {
     group: G.people,
     when: tr('在人物分段上点"润色"时。'),
   },
+  'template.polish': {
+    label: tr('润色自己的模板'),
+    group: G.check,
+    when: tr('写自己的模板时点"✨ AI 润色"。'),
+  },
   'portrait.split': {
     label: tr('把设定拆到分段'),
     group: G.people,

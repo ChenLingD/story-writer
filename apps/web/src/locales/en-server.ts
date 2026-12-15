@@ -33,6 +33,11 @@ export const enServer: Record<string, string> = {
     "The model didn't produce edits from the comments; please retry",
   'AI 想得太久，输出额度用完了还没写出完整结果。再试一次通常就行；反复出现时，在设置里把"单次最大输出"调大。':
     'The AI spent its whole output limit thinking and never finished the result. Trying again usually works; if it keeps happening, raise "Max output tokens per call" in Settings.',
+  '先写几句你想要什么，再让 AI 润色': 'Write a few words about what you want first, then polish',
+  'AI 没有写出润色后的内容。你的原文没有变，可以再试一次。':
+    "The AI didn't return any polished text. Your original is unchanged; you can try again.",
+  'AI 用了不存在的变量，这次结果不能用。你的原文没有变，可以再试一次。':
+    "The AI used a variable that doesn't exist, so this result can't be used. Your original is unchanged; you can try again.",
   模型没有按格式返回建议: "The model didn't return suggestions in the expected format",
   模型没有给出修改建议: "The model didn't suggest any changes",
   '模型没有给出改写后的文字，请重试': "The model didn't return rewritten text; please retry",

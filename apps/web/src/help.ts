@@ -18,6 +18,12 @@ export const HELP = {
   write_direct: tr('AI 马上写出整章正文，实时出现在右边。'),
   write_beats_first: tr('AI 先列出这一章依次发生的几件事，你看过、改过，确认后再写正文。'),
   write_just_chat: tr('不写正文，把这句话当普通聊天发给 AI。'),
+  template_polish: tr(
+    '随便写几句想要的效果，AI 会把它改成具体、能照做的要求。你写的每一条都会保留。结果先放进输入框，点"保存模板"才生效。',
+  ),
+  template_polish_again: tr(
+    '还是根据你原来写的内容，换一个写法。觉得上一次更好，点"撤销"就能回去。',
+  ),
   template_new: tr('把你经常对 AI 提的要求存下来，以后一点就用，或者每次自动带上。'),
   prompt_edit: tr('改的是发给 AI 的原文。改坏了可以随时恢复默认。'),
 

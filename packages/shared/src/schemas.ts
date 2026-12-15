@@ -124,6 +124,25 @@ export const customTemplateInputSchema = z.object({
 });
 export type CustomTemplateInput = z.output<typeof customTemplateInputSchema>;
 
+/** AI 润色模板：只返回改写结果，不保存 */
+export const templatePolishInputSchema = z.object({
+  name: z.string().default(''),
+  mode: workModeSchema,
+  usage: z.enum(['button', 'always']).default('button'),
+  content: z.string().trim().min(1, '先写几句你想要什么，再让 AI 润色'),
+  /** 这次想怎么改（可选） */
+  instruction: z.string().default(''),
+  /** 上一次润色的结果（重新生成时带上，换个写法） */
+  previous: z.string().default(''),
+});
+export interface TemplatePolishDTO {
+  /** AI 对作者意图的理解 */
+  understanding: string;
+  content: string;
+  /** 补充、改动了什么 */
+  changes: string[];
+}
+
 // ---------- 设定集（M2） ----------
 export const bibleTypeSchema = z.enum([
   'character',
