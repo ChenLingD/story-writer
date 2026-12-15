@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { DIR, shot } from './shots.ts';
 
@@ -18,7 +18,8 @@ const DRAFT = `第一章 归来
  * 用离线演示模型（Mock），AI 的回复是固定的示例文字。
  */
 test('使用说明截图', async ({ page }) => {
-  rmSync(DIR, { recursive: true, force: true });
+  // 旧图等全部截完再清理：中途失败时不能把说明里的图弄丢
+  const startedAt = Date.now();
   mkdirSync(DIR, { recursive: true });
   await page.goto('/');
 
@@ -224,9 +225,12 @@ test('使用说明截图', async ({ page }) => {
     { at: panel.getByRole('button', { name: '接受修改' }), n: 3 },
   ]);
   await panel.getByRole('button', { name: '接受修改' }).click();
+  await expect(panel.getByRole('button', { name: '接受修改' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '发送', exact: true })).toBeVisible();
 
   // 对话里改正文
   await input.fill('把第一段改得紧凑一点');
+  await expect(page.getByRole('button', { name: '发送', exact: true })).toBeEnabled();
   await input.press('Enter');
   await expect(page.getByText('✏️ 修改正文')).toBeVisible({ timeout: 15_000 });
   await shot(page, '19-chat-edit', [
@@ -457,4 +461,7 @@ test('使用说明截图', async ({ page }) => {
   await expect(page.getByLabel('Chapter text')).toContainText('雨还没有停');
   await page.waitForTimeout(500);
   await shot(page, 'en-layout');
+
+  for (const f of readdirSync(DIR))
+    if (statSync(`${DIR}/${f}`).mtimeMs < startedAt - 1000) rmSync(`${DIR}/${f}`);
 });
