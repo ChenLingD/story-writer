@@ -112,8 +112,18 @@ export function useTurn(projectId: string) {
 
   return async (req: Omit<TurnRequest, 'conversation_id'> & { mode: WorkMode }) => {
     if (useUI.getState().streaming) return;
-    const conv = qc.getQueryData<ConversationDTO>(qk.conversation(projectId));
-    if (!conv) return;
+    // 刚打开项目、对话还没加载完就发送：等它加载好再发，不能把作者的话丢掉
+    let conv: ConversationDTO;
+    try {
+      conv = await qc.ensureQueryData({
+        queryKey: qk.conversation(projectId),
+        queryFn: () => get<ConversationDTO>(`/projects/${projectId}/conversation`),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (useUI.getState().streaming) return;
     const abort = new AbortController();
     setError(null);
     setStreaming({

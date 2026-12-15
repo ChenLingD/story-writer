@@ -18,6 +18,11 @@ test('界面语言：英文浏览器默认英文 → 切到中文 → 切回英�
   await expect(page.getByRole('button', { name: '+ 新建项目' })).toBeVisible();
   await setupMock(page);
 
+  // 对话加载得慢时就按发送：消息不能丢
+  await page.route('**/api/projects/*/conversation', async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
   await page.getByRole('button', { name: '+ 新建项目' }).click();
   await page.getByPlaceholder('例如：雨夜旧宅').fill('雨夜旧宅');
   await page.getByRole('button', { name: '创建' }).click();
