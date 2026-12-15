@@ -551,6 +551,23 @@ function mockReply(system: string, rawUser: string): string {
       '```',
     ].join('\n');
   const reply = `（模拟回复）我理解你的想法：「${user.slice(0, 40)}」。我们可以从主角的动机开始聊。`;
+  // 正文很长、后面还跟着好几张卡片的回复，用来测试聊天区的滚动
+  if (user.includes('模拟长回复'))
+    return [
+      '（长回复开头）先说结论。',
+      ...Array.from({ length: 12 }, (_, i) => `第${i + 1}点：雨夜里的旧宅还有一处没有交代清楚。`),
+      '（长回复结尾）',
+      '```sw:proposals',
+      JSON.stringify(
+        ['阁楼', '地窖', '后院', '门厅'].map((name) => ({
+          op: 'add',
+          kind: 'bible',
+          data: { type: 'location', name, keys: [name], content: `旧宅的${name}，常年上锁。` },
+          reason: '讨论中提到',
+        })),
+      ),
+      '```',
+    ].join('\n\n');
   // 待办：说到主角时登记一个新问题，并提议关闭"主角"必备项（Q2）
   if (/主角/.test(user)) {
     return [

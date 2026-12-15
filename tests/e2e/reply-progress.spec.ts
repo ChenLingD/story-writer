@@ -36,3 +36,46 @@ test('等 AI 回复：时间和 token 一直在跳；失败了说明原因，刷
   await expect(alert).toBeVisible();
   await expect(page.getByRole('button', { name: '↻ 重新生成' }).last()).toBeEnabled();
 });
+
+test('长回复写完后留在屏幕上，不会被下面的卡片顶走；刷新后也一样', async ({ page }) => {
+  await page.goto('/');
+  await setupMock(page);
+  await page.getByRole('button', { name: '+ 新建项目' }).click();
+  await page.getByPlaceholder('例如：雨夜旧宅').fill('滚动测试');
+  await page.getByRole('button', { name: '创建' }).click();
+  const input = page.getByPlaceholder(/和 AI 聊聊你的故事/);
+  const start = page.getByText('（长回复开头）先说结论。');
+  const end = page.getByText('（长回复结尾）');
+  const more = page.getByRole('button', { name: '↓ 下面还有内容' });
+
+  // 记下回复在每一帧是否都在页面里：换成完整消息时不能空一下
+  await page.evaluate(() => {
+    const w = window as unknown as { gaps: number; seen: boolean };
+    w.gaps = 0;
+    w.seen = false;
+    const tick = () => {
+      const has = document
+        .querySelector('[data-testid=chat-list]')
+        ?.textContent?.includes('长回复开头');
+      if (has) w.seen = true;
+      else if (w.seen) w.gaps++;
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await input.fill('模拟长回复');
+  await input.press('Enter');
+  await expect(page.getByText('阁楼').first()).toBeAttached();
+  await expect(page.getByLabel('回复进度')).toBeHidden();
+  await expect(end).toBeInViewport();
+  expect(await page.evaluate(() => (window as unknown as { gaps: number }).gaps)).toBe(0);
+  await page.screenshot(shot('reply-03-long'));
+
+  await more.click();
+  await expect(more).toBeHidden();
+  await expect(page.getByText('旧宅的门厅，常年上锁。')).toBeInViewport();
+
+  await page.reload();
+  await expect(start).toBeInViewport();
+  await expect(more).toBeVisible();
+});

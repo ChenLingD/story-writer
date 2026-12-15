@@ -28,6 +28,7 @@ import { AgendaClosed } from './AgendaClosed.tsx';
 import { ProposalList } from './ProposalCards.tsx';
 import { ReplyProgress } from './ReplyProgress.tsx';
 import { ToChapterDialog } from './ToChapterDialog.tsx';
+import { useChatScroll } from './useChatScroll.ts';
 import { WriteCard, type PendingWrite } from './WriteCard.tsx';
 
 import { countText } from '../../wordUnit.ts';
@@ -49,7 +50,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const finalize = useFinalize(projectId);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<(PendingWrite & { fromChat: boolean }) | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const { listRef, contentRef, away, toBottom } = useChatScroll();
 
   const createChapters = useMutation({
     mutationFn: () => post(`/projects/${projectId}/chapters/from-outline`),
@@ -59,10 +60,6 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     },
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
-
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [conv?.path.length, streaming?.text]);
 
   const busy = !!streaming || finalize.isPending || createChapters.isPending;
 
@@ -145,67 +142,84 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     <section className="flex min-h-0 min-w-0 flex-col">
       <FlowSteps flow={flow} />
 
-      <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-        {conv?.path.length === 0 && !streaming && <EmptyChat />}
-        {conv?.path.map((m) => (
-          <Message key={m.id} m={m} conv={conv} projectId={projectId} chapters={chapters} />
-        ))}
-        {streaming && (
-          <div className="space-y-1">
-            <div className="text-xs text-stone-400">AI · {modeLabel(streaming.mode)}</div>
-            {streaming.status && !streaming.text ? (
-              <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
-                {streaming.status}
-              </div>
-            ) : streaming.mode === 'write' ? (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950">
-                {tr('正在写入正文…')} {countText(streaming.text)} {tr('（右侧实时显示）')}
-              </div>
-            ) : (
-              <div>
-                <Markdown
-                  text={streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}
-                />
-                {streaming.text && <span className="animate-pulse text-sm">▍</span>}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="chat-list">
+          <div ref={contentRef} className="space-y-4 p-4">
+            {conv?.path.length === 0 && !streaming && <EmptyChat />}
+            {conv?.path
+              // 正在生成的这条由下面的进度区显示，写完后一次换过来
+              .filter((m) => !streaming || m.id !== streaming.assistantId)
+              .map((m) => (
+                <Message key={m.id} m={m} conv={conv} projectId={projectId} chapters={chapters} />
+              ))}
+            {streaming && (
+              <div className="space-y-1">
+                <div className="text-xs text-stone-400">AI · {modeLabel(streaming.mode)}</div>
+                {streaming.status && !streaming.text ? (
+                  <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
+                    {streaming.status}
+                  </div>
+                ) : streaming.mode === 'write' ? (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950">
+                    {tr('正在写入正文…')} {countText(streaming.text)} {tr('（右侧实时显示）')}
+                  </div>
+                ) : (
+                  <div>
+                    <Markdown
+                      text={streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}
+                    />
+                    {streaming.text && <span className="animate-pulse text-sm">▍</span>}
+                  </div>
+                )}
+                <ReplyProgress s={streaming} />
               </div>
             )}
-            <ReplyProgress s={streaming} />
+            {notice && (
+              <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
+                <span className="flex-1">{notice.text}</span>
+                {notice.actions?.map((a) => (
+                  <button
+                    key={a}
+                    className="shrink-0 underline"
+                    onClick={() => {
+                      setNotice(null);
+                      if (a === 'timeline') {
+                        setView('write');
+                        useUI.getState().setTab('timeline');
+                      } else setView(a);
+                    }}
+                  >
+                    {a === 'map'
+                      ? tr('去故事图看看')
+                      : a === 'characters'
+                        ? tr('去人物页看看')
+                        : tr('去看冲突')}
+                  </button>
+                ))}
+                <button onClick={() => setNotice(null)} aria-label={tr('关闭提示')}>
+                  ✕
+                </button>
+              </div>
+            )}
+            {error && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                <span className="flex-1">{error}</span>
+                <button onClick={() => setError(null)} aria-label={tr('关闭提示')}>
+                  ✕
+                </button>
+              </div>
+            )}
           </div>
-        )}
-        {notice && (
-          <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-200">
-            <span className="flex-1">{notice.text}</span>
-            {notice.actions?.map((a) => (
-              <button
-                key={a}
-                className="shrink-0 underline"
-                onClick={() => {
-                  setNotice(null);
-                  if (a === 'timeline') {
-                    setView('write');
-                    useUI.getState().setTab('timeline');
-                  } else setView(a);
-                }}
-              >
-                {a === 'map'
-                  ? tr('去故事图看看')
-                  : a === 'characters'
-                    ? tr('去人物页看看')
-                    : tr('去看冲突')}
-              </button>
-            ))}
-            <button onClick={() => setNotice(null)} aria-label={tr('关闭提示')}>
-              ✕
+        </div>
+        {away && (
+          <Tip content={HELP.chat_to_bottom}>
+            <button
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs shadow-md hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
+              onClick={toBottom}
+            >
+              {tr('↓ 下面还有内容')}
             </button>
-          </div>
-        )}
-        {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-            <span className="flex-1">{error}</span>
-            <button onClick={() => setError(null)} aria-label={tr('关闭提示')}>
-              ✕
-            </button>
-          </div>
+          </Tip>
         )}
       </div>
 
@@ -597,7 +611,7 @@ function Message({
 
   if (m.role === 'user') {
     return (
-      <div className="group flex flex-col items-end gap-1">
+      <div className="group flex flex-col items-end gap-1" data-message>
         <div className="text-xs text-stone-400">
           {modeLabel(m.mode)}
           {chapterIdx >= 0 && tr(' · 第{0}章', chapterIdx + 1)}
@@ -664,7 +678,7 @@ function Message({
   const text = m.parsed ? m.parsed.text : m.content;
   const isDraft = m.mode === 'brainstorm' && looksLikeChapterDraft(text);
   return (
-    <div className="group space-y-1">
+    <div className="group space-y-1" data-message data-reply>
       <div className="text-xs text-stone-400">
         AI · {modeLabel(m.mode)}
         {m.model && ` · ${m.model}`}

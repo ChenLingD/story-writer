@@ -1258,6 +1258,9 @@ export const en: Record<string, string> = {
   '撤销 Q{0}': 'Undo Q{0}',
   '等了多久，AI 已经生成了多少（估算）。\n有的模型会先思考再动笔，思考也算 token，但不会显示内容。几分钟没有任何新内容会自动停下并说明原因。':
     'How long you have waited and how much the AI has generated (estimated).\nSome models think before they write; thinking counts as tokens but is not shown. After a few minutes with nothing new it stops by itself and tells you why.',
+  '滚到最下面，看待办和设定卡片等内容。':
+    'Scroll to the bottom to see to-do items, bible cards and so on.',
+  '↓ 下面还有内容': '↓ More below',
   回复进度: 'Reply progress',
   '✍ AI 正在写': '✍ AI is writing',
   '💭 AI 正在思考': '💭 AI is thinking',

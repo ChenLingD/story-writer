@@ -191,15 +191,25 @@ export function useTurn(projectId: string) {
           else if (e.type === 'status')
             setStreaming((s) => (s ? { ...s, status: e.text, activeAt: Date.now() } : s));
           else if (e.type === 'error') setError(e.error);
+          else if (e.type === 'done')
+            // 回复直接放进对话，不指望下面的重新加载一定成功
+            qc.setQueryData<ConversationDTO>(qk.conversation(projectId), (c) =>
+              c ? { ...c, path: [...c.path.filter((m) => m.id !== e.message.id), e.message] } : c,
+            );
         },
         abort.signal,
       );
     } catch (e) {
       if (!abort.signal.aborted) setError(e instanceof Error ? e.message : String(e));
     } finally {
+      // 先换成完整的对话，再收起进度区：中间不会空一下
+      //（服务断了时重新加载可能一直没结果，最多等 3 秒）
+      await Promise.race([
+        qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
       setStreaming(null);
       await Promise.all([
-        qc.invalidateQueries({ queryKey: qk.conversation(projectId) }),
         qc.invalidateQueries({ queryKey: qk.chapters(projectId) }),
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['content', projectId] }) : null,
         req.chapter_id ? qc.invalidateQueries({ queryKey: ['versions', projectId] }) : null,
