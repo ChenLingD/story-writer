@@ -74,6 +74,18 @@ describe('篇幅与自己的模板', { timeout: 30_000 }, () => {
     expect(n).toBeLessThan(3900);
   });
 
+  it('本章字数和全书合计分开写，规划节拍时不会混淆', async () => {
+    await call('PUT', `/api/projects/${p.id}`, { target_words: 12000 });
+    const other = await call<ChapterDTO>('POST', `/api/projects/${p.id}/chapters`, { title: '二' });
+    const put = (id: string, n: number) =>
+      call('PUT', `/api/projects/${p.id}/chapters/${id}/content`, { content: '雨'.repeat(n) });
+    await put(ch.id, 394);
+    await put(other.id, 785);
+    const s = await sent(await turn({ mode: 'beats', input: '', chapter_id: ch.id }));
+    expect(s).toContain('全书各章合计已写 1179 个中文字');
+    expect(s).toContain('当前是第1章：目标约 3000 个中文字，现有正文 394 个中文字');
+  });
+
   it('长度单位随项目：中文字或英文单词，写清楚后发给模型', async () => {
     await call('PUT', `/api/projects/${p.id}/chapters/${ch.id}`, { target_words: 300 });
     const go = async () =>

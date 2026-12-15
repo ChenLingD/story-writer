@@ -266,6 +266,7 @@ export async function runTurn(
       chapterTarget,
       chapterNo: chNo,
       writtenWords: chapters.reduce((s, c) => s + c.word_count, 0),
+      chapterWritten: chapter?.word_count ?? 0,
     }),
     templates,
     bridges: chapter ? repos.impact.openBridgesFor(projectId, chapter.id).map((b) => b.text) : [],

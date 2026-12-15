@@ -16,9 +16,12 @@ export function lengthSegment(opts: {
   /** 当前章的目标字数（单章设置优先，其次项目的每章字数） */
   chapterTarget: number | null;
   chapterNo: number;
+  /** 全书各章合计 */
   writtenWords: number;
+  /** 当前章现有正文的长度 */
+  chapterWritten: number;
 }): string {
-  const { project, mode, chapterTarget, chapterNo, writtenWords } = opts;
+  const { project, mode, chapterTarget, chapterNo, writtenWords, chapterWritten } = opts;
   const lines: string[] = [];
   const u = UNIT[project.length_unit];
   if (project.target_words) {
@@ -26,12 +29,18 @@ export function lengthSegment(opts: {
       ? `，按每章字数算大约 ${Math.max(1, Math.round(project.target_words / project.chapter_words))} 章`
       : '';
     lines.push(
-      `全书目标：约 ${project.target_words} ${u.name}${n}。目前已写 ${writtenWords} ${u.name}。`,
+      `全书目标：约 ${project.target_words} ${u.name}${n}。全书各章合计已写 ${writtenWords} ${u.name}（不是某一章的字数）。`,
     );
   }
   if (project.chapter_words) lines.push(`每章默认：约 ${project.chapter_words} ${u.name}。`);
-  if (chapterTarget && chapterNo && (mode === 'beats' || mode === 'write' || mode === 'revise'))
-    lines.push(`第${chapterNo}章目标：约 ${chapterTarget} ${u.name}。`);
+  if (chapterNo && (chapterTarget || lines.length)) {
+    const goal =
+      chapterTarget && (mode === 'beats' || mode === 'write' || mode === 'revise')
+        ? `目标约 ${chapterTarget} ${u.name}，`
+        : '';
+    const has = chapterWritten ? `现有正文 ${chapterWritten} ${u.name}` : '还没有正文';
+    lines.push(`当前是第${chapterNo}章：${goal}${has}。`);
+  }
   if (chapterTarget && mode === 'beats')
     lines.push('节拍的数量和内容要撑得起这个字数，每个节拍大约能写 400–900 ' + u.name + '。');
   if (!lines.length)
