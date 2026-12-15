@@ -1,9 +1,10 @@
 import type { ChapterDTO } from '@sw/shared';
 import { Tip } from '../../components/Tooltip.tsx';
-import { Button } from '../../components/ui.tsx';
+import { Button, cx } from '../../components/ui.tsx';
 import { HELP } from '../../help.ts';
 import { useUI } from '../../store.ts';
 import { ImpactResult } from './ImpactResult.tsx';
+import { SEVERITY, countLevels, levelsText, worst } from './severity.ts';
 import { useImpact, useImpactActions } from './useImpact.ts';
 
 import { tr, trMsg } from '../../i18n';
@@ -38,6 +39,7 @@ export function ChapterHints({
     (c) => c.status === 'open' && c.chapter_id === chapter.id,
   );
   if (!unchecked.length && !bridges.length && !conflicts.length && !showResult) return null;
+  const level = worst(countLevels(conflicts));
   const goTimeline = () => useUI.getState().setTab('timeline');
 
   return (
@@ -82,10 +84,13 @@ export function ChapterHints({
         );
       })}
       {showResult && <ImpactResult projectId={projectId} label={tr('第{0}章', resultAt + 1)} />}
-      {conflicts.length > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 dark:border-red-900 dark:bg-red-950/40">
+      {level && (
+        <div
+          className={cx('flex items-center gap-2 rounded-lg border px-3 py-2', SEVERITY[level].box)}
+        >
           <span className="flex-1">
-            {tr('⚠ 这一章有')} {conflicts.length} {tr('处和前文的修改对不上。')}
+            {SEVERITY[level].icon}{' '}
+            {tr('这一章和前文的修改对不上：{0}。', levelsText(countLevels(conflicts)))}
           </span>
           <Button size="sm" onClick={goTimeline}>
             {tr('去处理')}

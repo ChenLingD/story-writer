@@ -131,7 +131,7 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     expect(c.severity).toBe('hard');
     list = await chapters();
     expect(list[0]!.impact_state).toBeNull();
-    expect(list[1]!.conflicts).toBe(1);
+    expect(list[1]!.conflicts).toEqual({ hard: 1, maybe: 0, note: 0 });
 
     const applied = await call<{ conflict: ConflictDTO; version: ChapterVersionDTO }>(
       app,
@@ -143,7 +143,7 @@ describe('修改影响分析与一致性检查（mock 模型）', () => {
     expect(applied.conflict.resolution).toBe('改了第2章');
     expect(applied.version.source).toBe('revise');
     expect(await content(1)).toBe('哥哥的遗像推门进来，说了一句话。\n\n雨停了。');
-    expect((await chapters())[1]!.conflicts).toBe(0);
+    expect((await chapters())[1]!.conflicts).toBeUndefined();
     // 改后文本身不算新的修改（第二章后面还有第三章）
     expect((await chapters())[1]!.impact_state).toBeNull();
     await expect(check(0)).rejects.toThrow(/没有还没检查的修改/);

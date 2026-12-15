@@ -8,6 +8,7 @@ import type {
 } from '@sw/shared';
 import { del, get, post, put } from '../../api.ts';
 import { qk } from '../../queries.ts';
+import { countLevels } from './severity.ts';
 import { useUI } from '../../store.ts';
 
 /** 放在章节键下面：章节列表刷新时一起刷新 */
@@ -67,22 +68,28 @@ export function useImpactActions(projectId: string) {
           projectId,
           chapterId,
           changes: r.changes,
-          conflicts: r.conflicts.length,
+          conflicts: countLevels(r.conflicts),
         },
       }),
   );
+  // 开始处理冲突后，"检查完了，有 N 处"就过时了，收起来
+  const clear = () => useUI.setState({ impactResult: null });
   return {
     check,
     dismiss: m((changeId: string) => post<ChangeRecordDTO>(`${base}/changes/${changeId}/dismiss`)),
     revert: m((changeId: string) => post(`${base}/changes/${changeId}/revert`)),
     /** 应用改法（改后文或改前文） */
-    apply: m((a: { id: string; chapter_id: string; edits: ConflictFixDTO['edits'] }) =>
-      post(`${base}/conflicts/${a.id}/apply`, { chapter_id: a.chapter_id, edits: a.edits }),
+    apply: m(
+      (a: { id: string; chapter_id: string; edits: ConflictFixDTO['edits'] }) =>
+        post(`${base}/conflicts/${a.id}/apply`, { chapter_id: a.chapter_id, edits: a.edits }),
+      clear,
     ),
-    bridge: m((a: { id: string; text?: string }) =>
-      post(`${base}/conflicts/${a.id}/bridge`, { text: a.text }),
+    bridge: m(
+      (a: { id: string; text?: string }) =>
+        post(`${base}/conflicts/${a.id}/bridge`, { text: a.text }),
+      clear,
     ),
-    keep: m((id: string) => post(`${base}/conflicts/${id}/keep`)),
+    keep: m((id: string) => post(`${base}/conflicts/${id}/keep`), clear),
     reopen: m((id: string) => post(`${base}/conflicts/${id}/reopen`)),
     updateBridge: m((a: { id: string; text?: string; status?: 'open' | 'done' }) =>
       put(`${base}/bridges/${a.id}`, { text: a.text, status: a.status }),

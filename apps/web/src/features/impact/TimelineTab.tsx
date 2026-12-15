@@ -9,20 +9,10 @@ import { useChapters } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { ConflictFix } from './ConflictFix.tsx';
 import { ImpactResult } from './ImpactResult.tsx';
+import { SEVERITIES, SEVERITY, countLevels } from './severity.ts';
 import { useImpact, useImpactActions } from './useImpact.ts';
 
 import { tr, trMsg } from '../../i18n';
-const SEVERITY: Record<ConflictDTO['severity'], { label: string; cls: string }> = {
-  hard: { label: tr('硬冲突'), cls: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
-  maybe: {
-    label: tr('可能不一致'),
-    cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  },
-  note: {
-    label: tr('留意'),
-    cls: 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300',
-  },
-};
 const STATUS_LABEL: Record<ConflictDTO['status'], string> = {
   open: tr('未处理'),
   rewritten: tr('已改正文'),
@@ -63,7 +53,13 @@ export function TimelineTab({ projectId }: { projectId: string }) {
 
   const pending =
     data?.changes.filter((c) => c.status === 'unchecked' || c.status === 'checking') ?? [];
-  const open = data?.conflicts.filter((c) => c.status === 'open') ?? [];
+  // 最重要的排最前面：先按级别，同级按章节先后
+  const rank = (c: ConflictDTO) =>
+    SEVERITIES.indexOf(c.severity) * 1e4 + chapters.findIndex((x) => x.id === c.chapter_id);
+  const open = (data?.conflicts.filter((c) => c.status === 'open') ?? []).sort(
+    (x, y) => rank(x) - rank(y),
+  );
+  const levels = countLevels(open);
   const closed = data?.conflicts.filter((c) => c.status !== 'open') ?? [];
   const bridges = data?.bridges.filter((b) => b.status === 'open') ?? [];
   const doneBridges = data?.bridges.filter((b) => b.status === 'done') ?? [];
@@ -129,6 +125,16 @@ export function TimelineTab({ projectId }: { projectId: string }) {
             )}
           </div>
         ))}
+        {open.length > 0 && (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="conflict-levels">
+            {tr('还没处理：')}
+            {SEVERITIES.filter((s) => levels[s] > 0).map((s) => (
+              <span key={s} className={cx('rounded px-1.5 py-0.5', SEVERITY[s].chip)}>
+                {SEVERITY[s].icon} {SEVERITY[s].label} {levels[s]}
+              </span>
+            ))}
+          </p>
+        )}
         {groups.map((g) => (
           <div
             key={g.change?.id ?? 'x'}
@@ -301,7 +307,9 @@ function ConflictCard({
       data-testid="conflict"
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className={cx('rounded px-1.5 py-0.5', sev.cls)}>⚠ {sev.label}</span>
+        <span className={cx('rounded px-1.5 py-0.5', sev.chip)}>
+          {sev.icon} {sev.label}
+        </span>
         <button
           className="text-sky-700 hover:underline dark:text-sky-400"
           onClick={() => jumpToText(c.chapter_id, c.quote)}

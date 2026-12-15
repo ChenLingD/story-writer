@@ -2,6 +2,7 @@ import type { TaskKind } from '@sw/shared';
 import type { BibleEntryDTO } from '@sw/shared';
 import { splitSwBlocks } from '@sw/shared';
 import { HttpError } from '../db/util.ts';
+import { isDropped } from '../llm/errors.ts';
 import type { Repos } from '../repo/index.ts';
 
 /** 结构化提取类任务（故事图、人物跟踪）共用的小工具 */
@@ -19,28 +20,31 @@ export async function callModel(
   task: TaskKind = 'extract',
 ): Promise<{ value: Obj; model: string }> {
   const route = repos.providers.resolve(task);
-  let out = '';
-  let cut: boolean;
-  const gen = route.client.stream(
-    [
-      { role: 'system', content: system },
-      { role: 'user', content: `请按要求输出 sw:${kind}。` },
-    ],
-    {
-      model: route.model,
-      temperature: route.params.temperature,
-      max_tokens: route.params.max_tokens,
-      signal,
-    },
-  );
-  for (;;) {
-    const r = await gen.next();
-    if (r.done) {
-      cut = r.value?.finish_reason === 'length';
-      break;
+  const request = async () => {
+    let out = '';
+    const gen = route.client.stream(
+      [
+        { role: 'system', content: system },
+        { role: 'user', content: `请按要求输出 sw:${kind}。` },
+      ],
+      {
+        model: route.model,
+        temperature: route.params.temperature,
+        max_tokens: route.params.max_tokens,
+        signal,
+      },
+    );
+    for (;;) {
+      const r = await gen.next();
+      if (r.done) return { out, cut: r.value?.finish_reason === 'length' };
+      out += r.value;
     }
-    out += r.value;
-  }
+  };
+  // 思考时间长，偶尔会断线：自动重来一次，还断就告诉作者
+  const { out, cut } = await request().catch((e: unknown) => {
+    if (signal?.aborted || !isDropped(e)) throw e;
+    return request();
+  });
   const block = splitSwBlocks(out).blocks.find((b) => b.kind === kind);
   if (cut && (!block || block.truncated))
     throw new HttpError(

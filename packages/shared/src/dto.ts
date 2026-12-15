@@ -52,8 +52,8 @@ export interface ChapterDTO {
   summary_state?: 'none' | 'fresh' | 'stale';
   /** 修改影响（章节列表接口返回）：改过、后面还有已写章节、还没检查；checking=分析中 */
   impact_state?: 'unchecked' | 'checking' | null;
-  /** 这一章里未处理的冲突数 */
-  conflicts?: number;
+  /** 这一章里未处理的冲突数，按级别分开 */
+  conflicts?: ConflictLevels;
 }
 
 export interface ChapterVersionDTO {
@@ -687,6 +687,8 @@ export interface ChangeRecordDTO {
   updated_at: string;
   checked_at: string | null;
 }
+/** 各级别的冲突数：硬冲突 / 可能不一致 / 留意 */
+export type ConflictLevels = Record<'hard' | 'maybe' | 'note', number>;
 export interface ConflictDTO {
   id: string;
   change_id: string;

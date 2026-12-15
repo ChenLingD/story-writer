@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { WorkMode } from '@sw/shared';
+import type { ConflictLevels, WorkMode } from '@sw/shared';
 
 export type ArtifactTab = 'text' | 'outline' | 'bible' | 'style' | 'agenda' | 'timeline';
 
@@ -64,7 +64,7 @@ export type ImpactResultState = {
   projectId: string;
   chapterId: string;
   changes: { what: string }[];
-  conflicts: number;
+  conflicts: ConflictLevels;
 };
 
 export type View = 'write' | 'map' | 'characters';

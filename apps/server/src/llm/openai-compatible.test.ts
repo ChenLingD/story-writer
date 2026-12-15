@@ -1,6 +1,9 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Repos } from '../repo/index.ts';
+import { callModel } from '../harness/extract-util.ts';
+import { describeLLMError } from './errors.ts';
 import { OpenAICompatibleProvider } from './openai-compatible.ts';
 
 describe('输出上限', () => {
@@ -48,5 +51,52 @@ describe('输出上限', () => {
     const { seen, provider } = await serve(8192);
     await expect(run(provider, 20000)).rejects.toThrow('max_tokens');
     expect(seen).toEqual([20000]);
+  });
+});
+
+describe('输出到一半断线', () => {
+  let close = () => {};
+  afterEach(() => close());
+
+  /** 前 drops 次写到一半就断开 */
+  const serve = async (drops: number) => {
+    let hits = 0;
+    const server = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        const send = (content: string) =>
+          res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`);
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        send('```sw:x\n{"a"');
+        if (++hits <= drops) {
+          setTimeout(() => res.destroy(), 30);
+          return;
+        }
+        send(': 1}\n```');
+        res.end('data: [DONE]\n\n');
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    close = () => server.close();
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const client = new OpenAICompatibleProvider(url, 'k');
+    const repos = { providers: { resolve: () => ({ client, model: 'm', params: {} }) } };
+    return {
+      run: () => callModel(repos as unknown as Repos, 's', undefined, 'x'),
+      hits: () => hits,
+    };
+  };
+
+  it('自动重来一次，不留下半截内容', async () => {
+    const s = await serve(1);
+    expect((await s.run()).value).toEqual({ a: 1 });
+    expect(s.hits()).toBe(2);
+  });
+
+  it('还断就停下，说明原因', async () => {
+    const s = await serve(9);
+    const e: unknown = await s.run().catch((x: unknown) => x);
+    expect(describeLLMError(e)).toContain('连接中途断了');
+    expect(s.hits()).toBe(2);
   });
 });

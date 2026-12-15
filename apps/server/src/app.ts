@@ -207,7 +207,7 @@ export function createApp(db: Db) {
     return c.json(
       projects.chapters(id).map((ch) => {
         const f = flags.get(ch.id);
-        const impact = { impact_state: f?.state ?? null, conflicts: f?.conflicts ?? 0 };
+        const impact = { impact_state: f?.state ?? null, conflicts: f?.conflicts };
         const row = summaries.row(ch.id, branchId);
         if (!row) return { ...ch, ...impact, summary_state: 'none' as const };
         const content = projects.headVersion(id, ch.id)?.content ?? '';

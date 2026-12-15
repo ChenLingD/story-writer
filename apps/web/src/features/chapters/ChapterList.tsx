@@ -9,6 +9,8 @@ import { STATUS } from '../../labels.ts';
 import { qk, useChapters } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 
+import { ConflictBadge } from '../impact/ConflictBadge.tsx';
+import { levelsText, worst } from '../impact/severity.ts';
 import { tr } from '../../i18n';
 export function ChapterList({ projectId }: { projectId: string }) {
   const { data: chapters = [] } = useChapters(projectId);
@@ -107,19 +109,22 @@ export function ChapterList({ projectId }: { projectId: string }) {
                   </span>
                 </Tip>
               )}
-              {!!c.conflicts && (
+              {c.conflicts && worst(c.conflicts) && (
                 <Tip
-                  content={tr('这一章有 {0} 处和前文的修改对不上，在"时间线"里处理', c.conflicts)}
+                  content={tr(
+                    '这一章和前文的修改对不上：{0}。点这里去"时间线"处理。',
+                    levelsText(c.conflicts),
+                  )}
                 >
                   <button
-                    className="text-xs text-red-600"
+                    className="shrink-0 text-xs"
                     onClick={(e) => {
                       e.stopPropagation();
                       setChapter(c.id);
                       setTab('timeline');
                     }}
                   >
-                    ⚠{c.conflicts}
+                    <ConflictBadge levels={c.conflicts} />
                   </button>
                 </Tip>
               )}

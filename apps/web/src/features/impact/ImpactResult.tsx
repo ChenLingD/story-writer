@@ -1,6 +1,7 @@
-import { Button } from '../../components/ui.tsx';
+import { Button, cx } from '../../components/ui.tsx';
 import { useUI } from '../../store.ts';
 
+import { SEVERITY, levelsText, worst } from './severity.ts';
 import { tr } from '../../i18n';
 /**
  * 检查影响的结果，显示在点按钮的地方。
@@ -11,17 +12,19 @@ export function ImpactResult({ projectId, label }: { projectId: string; label: s
   const setTab = useUI((s) => s.setTab);
   const tab = useUI((s) => s.tab);
   if (!r || r.projectId !== projectId) return null;
-  const n = r.conflicts;
+  const level = worst(r.conflicts);
+  const n = r.conflicts.hard + r.conflicts.maybe + r.conflicts.note;
   const close = () => useUI.setState({ impactResult: null });
   return (
     <div
       role="status"
       data-testid="impact-result"
-      className={
-        n
-          ? 'space-y-1.5 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm dark:border-red-900 dark:bg-red-950/40'
-          : 'space-y-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-900 dark:bg-emerald-950/40'
-      }
+      className={cx(
+        'space-y-1.5 rounded-lg border px-3 py-2 text-sm',
+        level
+          ? SEVERITY[level].box
+          : 'border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40',
+      )}
     >
       <div className="flex items-start gap-2">
         <span className="flex-1 font-medium">
@@ -32,10 +35,11 @@ export function ImpactResult({ projectId, label }: { projectId: string; label: s
               )
             : n
               ? tr(
-                  '⚠ {0}检查完了：这次修改改变了 {1} 处事实，后文有 {2} 处可能对不上。',
+                  '⚠ {0}检查完了：这次修改改变了 {1} 处事实，后文有 {2} 处可能对不上（{3}）。',
                   label,
                   r.changes.length,
                   n,
+                  levelsText(r.conflicts),
                 )
               : tr(
                   '✓ {0}检查完了：这次修改改变了 {1} 处事实，后文没发现对不上的地方。',

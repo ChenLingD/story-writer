@@ -41,6 +41,8 @@ export const enServer: Record<string, string> = {
   '只能改有冲突的这一章，或者它前面的章节':
     'You can only change the conflicting chapter or one before it',
   没有要应用的改动: 'There are no changes to apply',
+  '和模型服务的连接中途断了，没有收到完整结果。一般是网络波动，再试一次就行。':
+    'The connection to the model service dropped before the full result arrived. Usually a network hiccup; just try again.',
   模型没有按格式返回建议: "The model didn't return suggestions in the expected format",
   模型没有给出修改建议: "The model didn't suggest any changes",
   '模型没有给出改写后的文字，请重试': "The model didn't return rewritten text; please retry",

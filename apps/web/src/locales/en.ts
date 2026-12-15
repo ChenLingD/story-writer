@@ -450,8 +450,6 @@ export const en: Record<string, string> = {
     'No chapters yet. Once you have an outline, you can create them from it in one click.',
   正在检查这次修改对后文的影响: 'Checking how this edit affects later chapters',
   有修改未检查: 'Edited, not checked',
-  '这一章有 {0} 处和前文的修改对不上，在"时间线"里处理':
-    'This chapter has {0} places that no longer fit an earlier edit; resolve them under "Timeline"',
   摘要过期: 'Summary out of date',
   写作中: 'Writing',
   删除章节: 'Delete chapter',
@@ -826,8 +824,6 @@ export const en: Record<string, string> = {
   '改过，还没检查对后面已写章节的影响。':
     " was edited; its impact on later written chapters hasn't been checked.",
   '🔍 检查影响': '🔍 Check impact',
-  '⚠ 这一章有': '⚠ This chapter has',
-  '处和前文的修改对不上。': 'places that no longer fit an earlier edit.',
   去处理: 'Resolve',
   '待圆事项（规划节拍、写这一章时 AI 会看到）':
     'Loose ends (the AI sees these when planning beats and writing this chapter)',
@@ -1082,8 +1078,6 @@ export const en: Record<string, string> = {
     "Chapter heading block: its position follows chapter order and can't be dragged. Drag event cards to reposition them; drag empty space to move the whole map.",
   '这一章改过，还没检查对后文的影响（在正文页的时间线里检查）':
     "This chapter was edited and its impact on later chapters hasn't been checked (check it in the Timeline tab of the writing page)",
-  '有 {0} 处和前文的修改对不上（在正文页的时间线里处理）':
-    '{0} places no longer fit an earlier edit (resolve them in the Timeline tab of the writing page)',
   个节点: 'nodes',
   '…还有': '…and',
   个: 'more',
@@ -1977,8 +1971,6 @@ export const en: Record<string, string> = {
     'AI is checking… usually 1–3 minutes; feel free to do something else',
   '✓ {0}检查完了：这次修改没有改变故事事实（只是措辞、节奏上的调整），不影响后文。':
     "✓ {0} checked: this edit doesn't change any story facts (only wording or pacing), so later chapters are unaffected.",
-  '⚠ {0}检查完了：这次修改改变了 {1} 处事实，后文有 {2} 处可能对不上。':
-    '⚠ {0} checked: this edit changes {1} facts; {2} places in later chapters may no longer fit.',
   '✓ {0}检查完了：这次修改改变了 {1} 处事实，后文没发现对不上的地方。':
     '✓ {0} checked: this edit changes {1} facts; nothing in later chapters conflicts.',
   关闭检查结果: 'Close check result',
@@ -2038,4 +2030,13 @@ export const en: Record<string, string> = {
   给出冲突的改法: 'Suggest a fix for a conflict',
   '在时间线的冲突上点"改后文"或"改前文"，让 AI 给出改法时。':
     'When you click "Revise later text" or "Revise earlier text" on a conflict in the Timeline and ask AI for a fix.',
+  // 冲突级别
+  '⚠ {0}检查完了：这次修改改变了 {1} 处事实，后文有 {2} 处可能对不上（{3}）。':
+    '⚠ {0} checked: this edit changes {1} facts; {2} places in later chapters may no longer fit ({3}).',
+  '这一章和前文的修改对不上：{0}。点这里去"时间线"处理。':
+    'This chapter no longer fits an earlier edit: {0}. Click to handle it in the Timeline.',
+  '这一章和前文的修改对不上：{0}。': 'This chapter no longer fits an earlier edit: {0}.',
+  '和前文的修改对不上：{0}（在正文页的时间线里处理）':
+    'No longer fits an earlier edit: {0} (handle it in the Timeline on the Write page)',
+  '还没处理：': 'To handle: ',
 };

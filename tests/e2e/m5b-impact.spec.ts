@@ -70,6 +70,28 @@ test('M5b：改前面的章节 → ◷ 提示 → 检查影响 → 改后文 / �
   await expect(conflict).toContainText('哥哥推门进来，说了一句话。');
   await shot(page, 'm5b-01-conflict');
 
+  // 级别：目录和时间线用同样的分级；时间线按重要程度排序（混进两条轻的，故意放前面）
+  await page.route('**/impact', async (route) => {
+    const res = await route.fetch();
+    const data = (await res.json()) as { conflicts: { id: string; severity: string }[] };
+    const real = data.conflicts[0]!;
+    data.conflicts = [
+      { ...real, id: 'n', severity: 'note' },
+      { ...real, id: 'm', severity: 'maybe' },
+      ...data.conflicts,
+    ];
+    await route.fulfill({ response: res, json: data });
+  });
+  await page.reload();
+  await page.getByRole('tab', { name: '时间线' }).click();
+  await expect(tab.getByTestId('conflict')).toHaveText([/硬冲突/, /可能不一致/, /留意/]);
+  await expect(tab.getByTestId('conflict-levels')).toContainText('硬冲突 1');
+  await shot(page, 'm5b-01a-levels');
+  await page.unroute('**/impact');
+  await page.reload();
+  await page.getByRole('tab', { name: '时间线' }).click();
+  await expect(tab.getByTestId('conflict')).toHaveCount(1);
+
   // 3. 改后文：看对比、应用到第二章
   await conflict.getByRole('button', { name: '改后文' }).click();
   await expect(conflict.getByLabel('改成', { exact: true })).toHaveValue(

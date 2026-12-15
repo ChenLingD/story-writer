@@ -176,7 +176,7 @@ function MapInner({ projectId }: { projectId: string }) {
           compact,
           width: col.width,
           unchecked: !!chapters.find((c) => c.id === col.chapterId)?.impact_state,
-          conflicts: chapters.find((c) => c.id === col.chapterId)?.conflicts ?? 0,
+          conflicts: chapters.find((c) => c.id === col.chapterId)?.conflicts,
         },
         draggable: false,
         selectable: false,

@@ -12,6 +12,7 @@ import { StyleTab } from '../style/StyleTab.tsx';
 import { ChapterView } from './ChapterView.tsx';
 import { OutlineEditor } from './OutlineEditor.tsx';
 
+import { SEVERITY, countLevels, worst } from '../impact/severity.ts';
 import { tr } from '../../i18n';
 /** 作品本身 | 写作时参考的资料 | 待办 */
 const TABS: { key: ArtifactTab; label: string; tip: string; group: 'work' | 'ref' | 'todo' }[] = [
@@ -31,9 +32,12 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
     (agenda?.items.filter((i) => i.status === 'open').length ?? 0) +
     (agenda?.pending_proposals.length ?? 0);
   const { data: impact } = useImpact(projectId);
-  const issues =
-    (impact?.conflicts.filter((c) => c.status === 'open').length ?? 0) +
-    (impact?.changes.filter((c) => c.status === 'unchecked').length ?? 0);
+  const open = impact?.conflicts.filter((c) => c.status === 'open') ?? [];
+  const unchecked = impact?.changes.filter((c) => c.status === 'unchecked').length ?? 0;
+  const issues = open.length + unchecked;
+  // 颜色跟着最重的那一条走；有修改没检查算黄色
+  const top = worst(countLevels(open));
+  const tone = top === 'hard' ? 'hard' : top === 'maybe' || unchecked ? 'maybe' : 'note';
 
   return (
     <section className="flex min-h-0 min-w-0 flex-col">
@@ -63,7 +67,7 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
               >
                 {t.label}
                 {t.key === 'timeline' && issues > 0 && (
-                  <span className="ml-1 rounded-full bg-red-100 px-1.5 text-[10px] text-red-800 dark:bg-red-900 dark:text-red-200">
+                  <span className={cx('ml-1 rounded-full px-1.5 text-[10px]', SEVERITY[tone].chip)}>
                     {issues}
                   </span>
                 )}

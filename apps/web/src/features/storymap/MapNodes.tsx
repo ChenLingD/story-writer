@@ -4,6 +4,9 @@ import type { StoryNodeDTO } from '@sw/shared';
 import { cx } from '../../components/ui.tsx';
 import { NODE_W } from './layout.ts';
 
+import type { ConflictLevels } from '@sw/shared';
+import { ConflictBadge } from '../impact/ConflictBadge.tsx';
+import { levelsText, worst } from '../impact/severity.ts';
 import { tr } from '../../i18n';
 export interface MapActions {
   acceptNode: (id: string) => void;
@@ -138,7 +141,7 @@ export type ChapterData = {
   width: number;
   /** 修改影响：有修改未检查 / 和前文修改对不上的处数 */
   unchecked?: boolean;
-  conflicts?: number;
+  conflicts?: ConflictLevels;
 };
 export type ChapterNodeType = Node<ChapterData, 'chapter'>;
 
@@ -165,12 +168,15 @@ export function ChapterNode({ data }: NodeProps<ChapterNodeType>) {
             ◷
           </span>
         )}
-        {!!data.conflicts && (
+        {data.conflicts && worst(data.conflicts) && (
           <span
-            className="ml-1 text-red-600"
-            title={tr('有 {0} 处和前文的修改对不上（在正文页的时间线里处理）', data.conflicts)}
+            className="ml-1"
+            title={tr(
+              '和前文的修改对不上：{0}（在正文页的时间线里处理）',
+              levelsText(data.conflicts),
+            )}
           >
-            ⚠{data.conflicts}
+            <ConflictBadge levels={data.conflicts} />
           </span>
         )}
       </div>
