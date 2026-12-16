@@ -9,7 +9,9 @@ const env = { SW_PORT: '8788', SW_WEB_PORT: '5174', SW_DATA_DIR: dataDir };
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
-  use: { baseURL: 'http://127.0.0.1:5174', viewport: { width: 1440, height: 900 }, locale: 'zh-CN' },
+  use: {
+    // 偶发失败时留下现场
+    trace: 'retain-on-failure', baseURL: 'http://127.0.0.1:5174', viewport: { width: 1440, height: 900 }, locale: 'zh-CN' },
   outputDir: 'tests/e2e/.results',
   webServer: [
     { command: 'npm run start -w @sw/server', url: 'http://127.0.0.1:8788/api/health', env, reuseExistingServer: false },

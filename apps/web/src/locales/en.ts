@@ -689,8 +689,18 @@ export const en: Record<string, string> = {
     '); click "▶ Build outline" to move on — or keep chatting if you like.',
   '和 AI 聊聊你的故事…（Enter 发送，Shift+Enter 换行）':
     'Talk about your story with the AI… (Enter to send, Shift+Enter for a new line)',
-  '{0}\n输入框里的文字会作为补充要求。':
-    '{0}\nText in the input box is sent as extra instructions.',
+  '{0}\n输入框里有字时，会先问你要不要一起发。':
+    '{0}\nIf there is text in the input box, you are asked whether to send it too.',
+  输入框里还有没发的话: 'Unsent text in the input box',
+  '输入框里还有没发的话。要把它作为要求，和「{0}」一起发给 AI 吗？':
+    'There is unsent text in the input box. Send it to the AI as instructions for “{0}”?',
+  '不带，留在输入框': 'No, keep it in the box',
+  '带上，一起发': 'Yes, send it too',
+  '只做这件事。输入框里的话不发送，原样留着，可以接着写。':
+    'Only do this task. Your text is not sent and stays in the box so you can keep writing.',
+  '把输入框里的话当作要求，一起发给 AI。':
+    'Send the text in the input box to the AI as instructions.',
+  '什么都不做，输入框里的话还在。': 'Do nothing. Your text stays in the box.',
   停止生成: 'Stop generating',
   '■ 停止': '■ Stop',
   发送: 'Send',
@@ -710,8 +720,8 @@ export const en: Record<string, string> = {
   '➕ 在{0}末尾续写': '➕ Continue at the end of {0}',
   '✏️ 按要求修改{0}': '✏️ Revise {0} as instructed',
   '更多操作 ▾': 'More actions ▾',
-  '输入框里的文字会作为补充要求一起发送，也可以留空。':
-    'Text in the input box is sent along as extra instructions; it can be left empty.',
+  '有额外要求可以先写在输入框里，点了会问你要不要一起发。':
+    'Write any extra instructions in the input box first; you are asked whether to send them too.',
   从这里开始: 'Start here',
   '在下面的输入框里聊聊你想写的故事——人物、世界、冲突，想到什么说什么。':
     'Talk about the story you want to write in the box below — characters, world, conflict, whatever comes to mind.',
@@ -1219,8 +1229,8 @@ export const en: Record<string, string> = {
     "Write chapter by chapter: first plan this chapter's beats (what happens in it), then the AI writes the text from the confirmed beats.\nEdit by hand afterwards and finalize when you're happy.",
   '和 AI 聊天（Enter 发送，Shift+Enter 换行）。\n只是讨论，不会改动大纲或正文。':
     "Chat with the AI (Enter to send, Shift+Enter for a new line).\nJust discussion — it won't change the outline or text.",
-  '直接让 AI 做某件具体的事。\n输入框里的文字会作为补充要求一起发送，也可以留空。':
-    'Ask the AI to do something specific.\nText in the input box is sent along as extra instructions; it can be left empty.',
+  '直接让 AI 做某件具体的事。\n有额外要求可以先写在输入框里，点了会问你要不要一起发。':
+    'Ask the AI to do something specific.\nWrite any extra instructions in the input box first; you are asked whether to send them too.',
   '让 AI 根据目前的对话和作品简介，整理（或更新）全书大纲。\n结果以卡片显示，你确认后才会生效。':
     'Let the AI build (or update) the book outline from the chat so far and the project description.\nThe result is shown as a card and only takes effect once you confirm.',
   '让 AI 为当前章节规划 3–8 个节拍（这一章依次发生的场景）。\n结果放到正文上方，可以改完再确认。':

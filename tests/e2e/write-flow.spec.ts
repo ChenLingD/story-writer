@@ -85,6 +85,48 @@ test('说"可以写了吗" → 确认条 → 正文写到右边，并且写够�
   await page.keyboard.press('Escape');
 });
 
+test('输入框里有没写完的话时点"整理成大纲"：先问，不会自己发走', async ({ page }) => {
+  await page.goto('/');
+  await setupMock(page);
+  await page.getByRole('button', { name: '+ 新建项目' }).click();
+  await page.getByPlaceholder('例如：雨夜旧宅').fill('没写完');
+  await page.getByRole('button', { name: '创建' }).click();
+  const input = page.getByPlaceholder(/和 AI 聊聊你的故事/);
+  const list = page.getByTestId('chat-list');
+  const ask = page.getByRole('region', { name: '输入框里还有没发的话' });
+  const outline = page.getByRole('button', { name: '▶ 整理成大纲' });
+  const idle = () => expect(page.getByLabel('回复进度')).toBeHidden();
+
+  await input.fill('主角是守塔人');
+  await input.press('Enter');
+  await expect(list.getByText(/我理解你的想法/)).toBeVisible();
+  await idle();
+
+  // 取消：什么都不发生
+  await input.fill('还有一点没想好，就是');
+  await outline.click();
+  await expect(ask).toBeVisible();
+  await page.screenshot(shot('flow-06-ask-draft'));
+  await ask.getByRole('button', { name: '取消' }).click();
+  await expect(ask).toBeHidden();
+  await expect(list.locator('[data-message]')).toHaveCount(2);
+
+  // 不带：照常整理大纲，没写完的话留着，也没有发给 AI
+  await outline.click();
+  await ask.getByRole('button', { name: '不带，留在输入框' }).click();
+  await expect(list.locator('[data-message]')).toHaveCount(4);
+  await idle();
+  await expect(input).toHaveValue('还有一点没想好，就是');
+  await expect(list.getByText('还有一点没想好')).toHaveCount(0);
+
+  // 菜单也一样；带上：作为要求一起发
+  await page.getByRole('button', { name: '更多操作 ▾' }).click();
+  await page.getByRole('menuitem', { name: /整理 \/ 更新大纲/ }).click();
+  await ask.getByRole('button', { name: '带上，一起发' }).click();
+  await expect(list.getByText('还有一点没想好，就是', { exact: true })).toBeVisible();
+  await expect(input).toHaveValue('');
+});
+
 test('自己的模板：从例子新建 → 更多操作里使用', async ({ page }) => {
   await page.goto('/');
   await setupMock(page);

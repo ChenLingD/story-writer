@@ -40,7 +40,12 @@ export const HELP = {
   ),
 
   send: tr('和 AI 聊天（Enter 发送，Shift+Enter 换行）。\n只是讨论，不会改动大纲或正文。'),
-  moreActions: tr('直接让 AI 做某件具体的事。\n输入框里的文字会作为补充要求一起发送，也可以留空。'),
+  moreActions: tr(
+    '直接让 AI 做某件具体的事。\n有额外要求可以先写在输入框里，点了会问你要不要一起发。',
+  ),
+  draft_keep: tr('只做这件事。输入框里的话不发送，原样留着，可以接着写。'),
+  draft_send: tr('把输入框里的话当作要求，一起发给 AI。'),
+  draft_cancel: tr('什么都不做，输入框里的话还在。'),
   act_outline: tr(
     '让 AI 根据目前的对话和作品简介，整理（或更新）全书大纲。\n结果以卡片显示，你确认后才会生效。',
   ),

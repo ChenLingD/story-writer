@@ -41,6 +41,11 @@ import { WriteCard, type PendingWrite } from './WriteCard.tsx';
 
 import { countText } from '../../wordUnit.ts';
 import { tr, trData, trMsg } from '../../i18n';
+/** 用按钮或菜单发起的任务 */
+type Task =
+  | { kind: 'mode'; mode: WorkMode; writeAction?: 'continue'; fromMenu?: boolean }
+  | { kind: 'template'; template: CustomTemplateDTO };
+
 export function ChatPanel({ projectId }: { projectId: string }) {
   const { data: conv } = useConversation(projectId);
   const { data: chapters = [] } = useChapters(projectId);
@@ -66,6 +71,8 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     `${projectId}.write`,
     null,
   );
+  /** 点了任务按钮，但输入框里还有没发的话：先问要不要带上 */
+  const [ask, setAsk] = useState<(Task & { label: string }) | null>(null);
   const inputRef = useRef(input);
   useEffect(() => {
     inputRef.current = input;
@@ -84,11 +91,26 @@ export function ChatPanel({ projectId }: { projectId: string }) {
 
   const busy = !!streaming || finalize.isPending || createChapters.isPending;
 
-  /** 发起一次 AI 任务；输入框里的文字作为补充要求 */
-  const runMode = (mode: WorkMode, writeAction?: 'continue') => {
+  /** 点按钮发起任务。输入框里的话可能还没写完，不能自己发走：有字就先问 */
+  const request = (task: Task, label: string) => {
     if (busy) return;
-    const text = input.trim();
-    setInput('');
+    if (input.trim()) setAsk({ ...task, label });
+    else runTask(task, '');
+  };
+
+  const runTask = (task: Task, text: string) => {
+    setAsk(null);
+    if (text) setInput('');
+    if (task.kind === 'template') return runTemplate(task.template, text);
+    // 从菜单写正文：先过一下确认条（写多长、要不要先列场景）
+    if (task.fromMenu && task.mode === 'write' && !task.writeAction)
+      return setPending({ no: flow.chapterNo, text, words: null, fromChat: false });
+    runMode(task.mode, text, task.writeAction);
+  };
+
+  /** 发起一次 AI 任务，text 是作者的话或补充要求 */
+  const runMode = (mode: WorkMode, text: string, writeAction?: 'continue') => {
+    if (busy) return;
     if (mode === 'write' || mode === 'beats' || mode === 'revise') setTab('text');
     void turn({
       mode,
@@ -100,6 +122,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
 
   const sendChat = () => {
     if (busy || !input.trim()) return;
+    setAsk(null);
     // 当前章有正文、话里是在要求改正文时，按"修改正文"处理（AI 给出可确认的修改卡片）
     const edit = !!flow.chapter && flow.chapter.word_count > 0 && looksLikeChapterEdit(input);
     const intent = edit ? null : detectWriteIntent(input);
@@ -111,7 +134,9 @@ export function ChatPanel({ projectId }: { projectId: string }) {
       setInput('');
       return;
     }
-    runMode(edit ? 'revise' : 'brainstorm');
+    const text = input.trim();
+    setInput('');
+    runMode(edit ? 'revise' : 'brainstorm', text);
   };
 
   /** 作者想写的是第几章；该先定稿当前章、或章号对不上时返回 null（按普通对话处理） */
@@ -123,17 +148,8 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     return no <= chapters.length + 1 ? no : null;
   };
 
-  /** 从菜单发起：写正文先过一下确认条（写多长、要不要先列场景） */
-  const runAction = (mode: WorkMode, writeAction?: 'continue') => {
-    if (mode !== 'write' || writeAction) return runMode(mode, writeAction);
-    setPending({ no: flow.chapterNo, text: input.trim(), words: null, fromChat: false });
-    setInput('');
-  };
-
-  const runTemplate = (t: CustomTemplateDTO) => {
+  const runTemplate = (t: CustomTemplateDTO, text: string) => {
     if (busy) return;
-    const text = input.trim();
-    setInput('');
     if (t.mode === 'write' || t.mode === 'beats') setTab('text');
     void turn({
       mode: t.mode,
@@ -147,7 +163,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const runNext = (a: NextAction) => {
     switch (a.kind) {
       case 'turn':
-        return runMode(a.mode);
+        return request({ kind: 'mode', mode: a.mode }, a.label);
       case 'create_chapters':
         return createChapters.mutate();
       case 'finalize':
@@ -259,6 +275,44 @@ export function ChatPanel({ projectId }: { projectId: string }) {
             {tr('），可以点"▶ 整理成大纲"进入下一步；想继续聊也没问题。')}
           </p>
         )}
+        {ask && (
+          <div
+            role="region"
+            aria-label={tr('输入框里还有没发的话')}
+            className="mb-2 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/50"
+          >
+            <p>
+              {tr('输入框里还有没发的话。要把它作为要求，和「{0}」一起发给 AI 吗？', ask.label)}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy}
+                tip={HELP.draft_keep}
+                onClick={() => runTask(ask, '')}
+              >
+                {tr('不带，留在输入框')}
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy}
+                tip={HELP.draft_send}
+                onClick={() => runTask(ask, input.trim())}
+              >
+                {tr('带上，一起发')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                tip={HELP.draft_cancel}
+                onClick={() => setAsk(null)}
+              >
+                {tr('取消')}
+              </Button>
+            </div>
+          </div>
+        )}
         {pending && (
           <WriteCard
             key={`${pending.no}:${pending.text}`}
@@ -296,7 +350,10 @@ export function ChatPanel({ projectId }: { projectId: string }) {
         <Textarea
           rows={3}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            if (!e.target.value.trim()) setAsk(null);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -318,7 +375,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               disabled={busy}
               tip={
                 flow.next.kind === 'turn'
-                  ? tr('{0}\n输入框里的文字会作为补充要求。', flow.next.tip)
+                  ? tr('{0}\n输入框里有字时，会先问你要不要一起发。', flow.next.tip)
                   : flow.next.tip
               }
               onClick={() => runNext(flow.next!)}
@@ -330,8 +387,10 @@ export function ChatPanel({ projectId }: { projectId: string }) {
             projectId={projectId}
             flow={flow}
             disabled={busy}
-            onRun={runAction}
-            onTemplate={runTemplate}
+            onRun={(mode, label, writeAction) =>
+              request({ kind: 'mode', mode, writeAction, fromMenu: true }, label)
+            }
+            onTemplate={(template) => request({ kind: 'template', template }, template.name)}
           />
           <span className="flex-1" />
           {streaming ? (
@@ -422,7 +481,7 @@ function ActionsMenu({
   projectId: string;
   flow: StoryFlow;
   disabled: boolean;
-  onRun: (m: WorkMode, writeAction?: 'continue') => void;
+  onRun: (m: WorkMode, label: string, writeAction?: 'continue') => void;
   onTemplate: (t: CustomTemplateDTO) => void;
 }) {
   const { data: all = [] } = useTemplates();
@@ -502,7 +561,7 @@ function ActionsMenu({
           className="absolute bottom-full left-0 z-30 mb-1 max-h-[70vh] w-80 overflow-y-auto rounded-lg border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900"
         >
           <p className="border-b border-stone-100 px-3 py-1.5 text-[11px] text-stone-500 dark:border-stone-800">
-            {tr('输入框里的文字会作为补充要求一起发送，也可以留空。')}
+            {tr('有额外要求可以先写在输入框里，点了会问你要不要一起发。')}
           </p>
           {items.map((it) => (
             <button
@@ -511,7 +570,7 @@ function ActionsMenu({
               disabled={!!it.blocked}
               onClick={() => {
                 setOpen(false);
-                onRun(it.mode, it.action);
+                onRun(it.mode, it.label, it.action);
               }}
               className="block w-full px-3 py-2 text-left hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-stone-800"
             >
