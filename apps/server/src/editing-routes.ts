@@ -83,6 +83,7 @@ export function registerEditingRoutes(app: Hono, repos: Repos) {
       text,
       'revise',
       `对话修改${notes.length ? `：${notes.join('；').slice(0, 80)}` : ''}`,
+      { whole: !!rewrite },
     );
     list.forEach((p, i) => applied[i] && proposals.setStatus(p.id, 'accepted'));
     return {

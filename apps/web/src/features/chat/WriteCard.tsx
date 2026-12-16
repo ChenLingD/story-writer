@@ -102,7 +102,7 @@ export function WriteCard({
         {tr('正文会直接写进右边的章节，不会写在聊天里。')}
         {!!chapter?.word_count &&
           tr(
-            ' 这一章已有 {0}，会被新版本替换，旧的随时能撤销回来。',
+            ' 这一章已有 {0}。这次会写成新的一稿，现在这稿会留着，写完可以并排对比。',
             withUnit(chapter.word_count, unit),
           )}
         {chapter?.beats_confirmed && tr(' 会按你确认过的节拍写。')}
@@ -125,7 +125,7 @@ export function WriteCard({
           onClick={() => void start('write')}
           tip={HELP.write_direct}
         >
-          {tr('✍ 直接写正文')}
+          {chapter?.word_count ? tr('✍ 另写一稿') : tr('✍ 直接写正文')}
         </Button>
         {!chapter?.beats_confirmed && (
           <Button

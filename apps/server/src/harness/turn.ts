@@ -447,7 +447,9 @@ export async function runTurn(
             : append && existing
               ? 'AI 接写'
               : '';
-      chapterVersionId = projects.saveContent(projectId, chapter.id, content, 'ai', note).id;
+      chapterVersionId = projects.saveContent(projectId, chapter.id, content, 'ai', note, {
+        request: userText,
+      }).id;
       if (beatNo && status === 'done') projects.setBeatProgress(projectId, chapter.id, beatNo);
     }
   } else {

@@ -24,6 +24,7 @@ import {
 } from './editing/UndoRedo.tsx';
 import { SummaryPanel } from './SummaryPanel.tsx';
 import { useFinalize } from './useFinalize.ts';
+import { DraftCompare, useDrafts } from './DraftCompare.tsx';
 import { VersionHistory } from './VersionHistory.tsx';
 
 import { useUnit, withUnit } from '../../wordUnit.ts';
@@ -37,6 +38,9 @@ export function ChapterView({ projectId }: { projectId: string }) {
   const { data: chapters = [] } = useChapters(projectId);
   const { data: content } = useContent(projectId, chapterId);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const compare = useUI((s) => s.compare);
+  const setCompare = useUI((s) => s.setCompare);
+  const { data: drafts = [] } = useDrafts(projectId, chapterId);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [activeComment, setActiveComment] = useState<string | null>(null);
   const [handle, setHandle] = useState<EditorHandle | null>(null);
@@ -253,6 +257,19 @@ export function ChapterView({ projectId }: { projectId: string }) {
             {tr('💬 批注')}
             {openComments ? tr('（{0}）', openComments) : ''}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!existing}
+            onClick={async () => {
+              // 刚改的字先存下来，对比里看到的才是最新的
+              await handle?.flush();
+              setCompare(chapter.id);
+            }}
+            tip={HELP.drafts}
+          >
+            {drafts.length > 1 ? tr('📑 多稿（{0}）', drafts.length) : tr('📑 多稿')}
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)} tip={HELP.history}>
             {tr('🕘 历史')}
           </Button>
@@ -352,6 +369,13 @@ export function ChapterView({ projectId }: { projectId: string }) {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
       />
+      {compare === chapter.id && (
+        <DraftCompare
+          projectId={projectId}
+          chapterId={chapter.id}
+          onClose={() => setCompare(null)}
+        />
+      )}
     </div>
   );
 }

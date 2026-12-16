@@ -405,6 +405,31 @@ export function assembleContext(input: ContextInput): AssembledContext {
     );
   }
 
+  if (ch && input.chapterText.trim() && input.mode === 'write' && !input.append) {
+    const old = input.chapterText;
+    if (wantsAnything(input.userInput)) {
+      // 只说"换个写法"：给全文的话 AI 会照着走，几稿就都差不多。只给开头结尾，让它避开
+      segments.push(
+        seg(
+          'chapter_text',
+          `第${chNo}章上一稿的开头和结尾`,
+          `作者要你另写一稿，拿来和上一稿比较，所以要明显不同：换一个切入的时间点和场面，换场面的顺序和详略，换一批细节、动作和对话，换一种收尾。发生的事仍以大纲、节拍和作者说过的为准。不要在正文外说明改了什么。\n\n上一稿这样开头，不要再这样写：\n${old.slice(0, 300)}\n\n上一稿这样结尾，不要再这样写：\n${old.slice(-200)}`,
+          true,
+        ),
+      );
+    } else {
+      const text = old.slice(0, REVISE_MAX_CHARS);
+      segments.push(
+        seg(
+          'chapter_text',
+          `第${chNo}章上一稿`,
+          `作者要你另写一稿，拿来和这一稿比较。作者要求保留或修改的地方照做；没提到的，发生的事以大纲、节拍为准，写法要有明显不同：换切入点、场面安排、细节和句子，不要沿用原句，也不要在正文外说明改了什么。\n\n${text}`,
+          text.length < old.length,
+        ),
+      );
+    }
+  }
+
   const answered = justAnsweredText(input.agenda, input.mode);
   if (answered) segments.push(seg('agenda_answers', '作者刚在待办页回答的问题', answered));
 
@@ -480,6 +505,17 @@ export function assembleContext(input: ContextInput): AssembledContext {
   ];
   const totalTokens = segments.reduce((s, x) => s + x.tokens, 0);
   return { messages, segments, totalTokens };
+}
+
+/** 作者只说了"再写一版""换个写法"，没有具体要求 */
+function wantsAnything(input: string): boolean {
+  const rest = input
+    .replace(
+      /请|帮我|给我|麻烦|第.{1,3}章|[这本]一?章|[全整]章|重新?写|再写|另写|再来|换|[一1]?个?(?:版本|[版稿遍])|[一1]?种?写法|[一1]下|不一样的|不同的|试试|看看|把|吧|了/g,
+      '',
+    )
+    .replace(/[\p{P}\s]/gu, '');
+  return rest.length < 3;
 }
 
 function defaultUserInput(mode: WorkMode, chNo: number, title: string): string {

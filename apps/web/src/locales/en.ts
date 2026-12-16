@@ -833,7 +833,7 @@ export const en: Record<string, string> = {
   '加粗、标题符号已去掉。': 'Bold and heading marks were removed.',
   放进哪一章: 'Which chapter',
   已有正文时: 'If the chapter has text',
-  '替换（旧的留在历史里）': 'Replace (old text stays in history)',
+  '作为新的一稿（现在这稿会留着）': 'As a new draft (the current one is kept)',
   接在后面: 'Append',
   要放进正文的内容: 'Content to put into the text',
   约: 'About',
@@ -2014,8 +2014,50 @@ export const en: Record<string, string> = {
     'Put into the text of "{0}" ({1}). Check and edit it on the right, then click "✔ Mark as final" when you\'re happy.',
   '要放进去的只有 {0}，比现有正文（{1}）短很多。确认一下内容是不是完整的。':
     'You are about to put in only {0}, much shorter than the current text ({1}). Check that nothing is missing.',
-  ' 这一章已有 {0}，会被新版本替换，旧的随时能撤销回来。':
-    ' This chapter already has {0}. They will be replaced by the new version; you can undo back to them at any time.',
+  ' 这一章已有 {0}。这次会写成新的一稿，现在这稿会留着，写完可以并排对比。':
+    ' This chapter already has {0}. This becomes a new draft; the current one is kept so you can compare them side by side.',
+  '✍ 另写一稿': '✍ Write another draft',
+  '第{0}稿 · {1}': 'Draft {0} · {1}',
+  '第{0}稿': 'Draft {0}',
+  '📑 对比各稿': '📑 Compare drafts',
+  '📑 多稿（{0}）': '📑 Drafts ({0})',
+  '📑 多稿': '📑 Drafts',
+  右边看哪一稿: 'Draft shown on the right',
+  左边看哪一稿: 'Draft shown on the left',
+  '第{0}章的各稿': 'Drafts of chapter {0}',
+  '共 {0} 稿。选一稿用在正文里，其他的都留着，随时能换回来。':
+    '{0} drafts. Pick one for the chapter; the others are kept and you can switch back anytime.',
+  '现在只有一稿。在下面写上想怎么改，让 AI 另写一稿，就能并排比较。':
+    'There is only one draft so far. Say below what to change and let the AI write another to compare side by side.',
+  对比方式: 'Comparison view',
+  并排看: 'Side by side',
+  标出不同: 'Highlight differences',
+  两边一起滚动: 'Scroll both together',
+  '⧉ 复制成新的一稿': '⧉ Copy as a new draft',
+  '删除线是左边（{0}）才有的，绿色是右边（{1}）才有的。两稿写法差很多时，并排看更清楚。':
+    'Struck-through text is only in the left draft ({0}); green text is only in the right one ({1}). If the drafts differ a lot, side by side is easier to read.',
+  这一稿想怎么写: 'How to write this draft',
+  '这一稿想怎么写，比如"换成第一人称，对话保留"（可以不填）':
+    'How to write this draft, e.g. "switch to first person, keep the dialogue" (optional)',
+  '✍ 再写一稿': '✍ Write another draft',
+  ' · 正在用': ' · in use',
+  '✎ 起名': '✎ Name',
+  这一稿的名字: 'Name of this draft',
+  '比如：第一人称版': 'e.g. First-person version',
+  '✓ 正文正在用': '✓ Used in the chapter',
+  用这一稿: 'Use this draft',
+  '⚠ 写到一半中断了，不完整。': '⚠ Interrupted halfway, incomplete. ',
+  '当时的要求：{0}': 'Request: {0}',
+  '同一章的不同写法。每次让 AI 整章重写都会成为新的一稿，原来的留着。\n可以并排对比，选一稿用在正文里。':
+    'Different versions of the same chapter. Each full rewrite by the AI becomes a new draft and the old one is kept.\nCompare them side by side and pick one for the chapter.',
+  '正文换成这一稿，现在用的那稿原样留着。\n换错了可以再换回来，或者按 ↶ 撤销。':
+    'Puts this draft in the chapter. The draft used now is kept as it is.\nYou can switch back, or press ↶ to undo.',
+  '把现在的正文复制成新的一稿。接着改新的，原来那稿不变。':
+    'Copies the current text as a new draft. Keep editing the new one; the original stays unchanged.',
+  'AI 把整章重新写一遍，成为新的一稿。\n它看得到正在用的这稿，所以可以说"对话保留"这类要求。':
+    'The AI rewrites the whole chapter as a new draft.\nIt can see the draft in use, so you can ask things like "keep the dialogue".',
+  '给这一稿起个名字，方便区分，比如"第一人称版"。':
+    'Give this draft a name to tell it apart, e.g. "First-person version".',
   正文用什么语言写: 'Language of the story',
   '决定长度怎么算：中文数汉字，英文数单词。和界面语言无关，之后可以改。':
     'Decides how length is counted: Chinese characters for Chinese, words for English. Independent of the interface language; you can change it later.',

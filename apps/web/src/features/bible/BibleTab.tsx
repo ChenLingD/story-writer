@@ -151,7 +151,7 @@ export function BibleTab({ projectId }: { projectId: string }) {
           {filtered.length !== entries.length && tr('，显示 {0} 条', filtered.length)}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto" data-scroll-main>
         {selected ? (
           <EntryEditor
             key={`${selected.id}:${selected.updated_at}`}

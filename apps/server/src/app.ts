@@ -283,6 +283,20 @@ export function createApp(db: Db) {
     c.json(projects.restoreVersion(c.req.param('id'), c.req.param('cid'), c.req.param('vid'))),
   );
 
+  // ---------- 多稿：同一章的不同写法 ----------
+  const drafts = '/api/projects/:id/chapters/:cid/drafts';
+  app.get(drafts, (c) => c.json(projects.draftList(c.req.param('id'), c.req.param('cid'))));
+  app.post(drafts, (c) => c.json(projects.copyDraft(c.req.param('id'), c.req.param('cid')), 201));
+  app.put(`${drafts}/:did`, async (c) => {
+    const { name } = (await c.req.json()) as { name?: string };
+    const [pid, cid] = [c.req.param('id'), c.req.param('cid')];
+    projects.renameDraft(pid, cid, c.req.param('did'), String(name ?? ''));
+    return c.json(projects.draftList(pid, cid));
+  });
+  app.post(`${drafts}/:did/use`, (c) =>
+    c.json(projects.useDraft(c.req.param('id'), c.req.param('cid'), c.req.param('did'))),
+  );
+
   // ---------- 故事线（M3） ----------
   app.get('/api/projects/:id/branches', (c) => c.json(projects.branches(c.req.param('id'))));
   /** 从当前线分出新线并切换过去；对话复制当前路径 */

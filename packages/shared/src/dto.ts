@@ -66,6 +66,27 @@ export interface ChapterVersionDTO {
   branches?: string[];
 }
 
+/** 同一章的一稿：整章写一次是新的一稿，之后的修改都算在这一稿里 */
+export interface ChapterDraftDTO {
+  id: string;
+  chapter_id: string;
+  /** 第几稿 */
+  no: number;
+  /** 作者起的名字，没起为空 */
+  name: string;
+  /** 写这一稿时作者提的要求 */
+  request: string;
+  /** 这一稿最新的版本 */
+  version_id: string;
+  word_count: number;
+  /** 写到一半被中断 */
+  incomplete: boolean;
+  /** 正文正在用这一稿 */
+  current: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 /** 作者自己写的模板 */
 export interface CustomTemplateDTO {
   id: string;

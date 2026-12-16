@@ -105,6 +105,33 @@ export function detectWriteIntent(input: string): WriteIntent | null {
   };
 }
 
+const PART =
+  '第.{1,3}段|这一?段|那一?段|开头|结尾|这一?句|那一?句|句子|段落|对话|描写|大纲|节拍|设定|人设';
+const AGAIN = '重新?写|再写|另写|改写';
+/** 要重写的是其中一段、一句，或者是大纲之类：不是整章重写 */
+const PART_REWRITE_RE = new RegExp(
+  `(?:${AGAIN})[^，。！？,.!?\\n]{0,4}(?:${PART})|(?:${PART})[^，。！？,.!?\\n]{0,6}(?:${AGAIN})`,
+);
+const REWRITE_RE = new RegExp(
+  `(?:${AGAIN})[^，。！？\\n]{0,4}(?:${REF}|[全整]章|[一1]?个?(?:版|稿|遍))|` +
+    `(?:${REF}|[全整]章)[^，。！？\\n]{0,8}(?:重新?写|另写|再写)|` +
+    '换[^，。！？\\n]{0,3}(?:[一1]版|版本|写法)|^(?:请|帮我)?重新?写(?:一下|吧)?[，。！!,.]?$|' +
+    '\\b(?:rewrite|redo)\\b[^.!?\\n]{0,16}\\bchapter\\b|\\banother (?:version|draft)\\b',
+  'i',
+);
+/**
+ * 作者是不是要把整章重写一稿（"重写这一章，换成第一人称""再写一版"）。
+ * 只在这一章已有正文时用；改其中一段走"修改正文"。
+ */
+export function detectRewrite(input: string): WriteIntent | null {
+  const s = input.trim();
+  if (!s || s.length > 400 || !REWRITE_RE.test(s) || PART_REWRITE_RE.test(s)) return null;
+  if (/[不别](?:要|用)?重新?写|重写(?:了|过|的)|为什么|怎么重写/.test(s)) return null;
+  const no = CHAPTER_NO_RE.exec(s);
+  const n = no ? parseCnNumber((no[1] ?? no[2])!) : null;
+  return { chapter: n && n > 0 ? n : null, words: parseWordTarget(s) };
+}
+
 /**
  * 每次写多少。模型一次写出来的长度常常偏差三成，分得细一些，后面几次才有机会补回来。
  */

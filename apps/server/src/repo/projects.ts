@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type {
   BeatPlanDTO,
   BranchDTO,
+  ChapterDraftDTO,
   ChapterDTO,
   ChapterStatus,
   ChapterVersionDTO,
@@ -21,6 +22,7 @@ import {
 } from '@sw/shared';
 import { z } from 'zod';
 import { HttpError, newId, notFound, now, parseJson, presentOnly } from '../db/util.ts';
+import { DraftsRepo, startsNewDraft } from './drafts.ts';
 
 /** 同一"手动版本"可持续合并的时间窗口（ADR-0003） */
 const MANUAL_MERGE_WINDOW_MS = 10 * 60 * 1000;
@@ -52,9 +54,24 @@ export interface ContentHooks {
   changed?(projectId: string, branchId: string, chapterId: string, prevHeadId: string | null): void;
 }
 
+/** 写入正文时怎么归稿；都不填就按来源判断 */
+export interface DraftChoice {
+  /** 归到指定的一稿 */
+  id?: string;
+  /** 整章换了写法：新的一稿 */
+  whole?: boolean;
+  /** 内容相同也要存成单独的版本 */
+  copy?: boolean;
+  /** 作者提的要求，记在新的一稿上 */
+  request?: string;
+}
+
 export class ProjectRepo {
   hooks: ContentHooks = {};
-  constructor(private db: DatabaseSync) {}
+  private drafts: DraftsRepo;
+  constructor(private db: DatabaseSync) {
+    this.drafts = new DraftsRepo(db);
+  }
 
   // ---------- 项目 ----------
   list(): ProjectDTO[] {
@@ -491,6 +508,7 @@ export class ProjectRepo {
     content: string,
     source: ChapterVersionDTO['source'],
     note = '',
+    draft: DraftChoice = {},
   ): ChapterVersionDTO {
     const b = this.branch(projectId);
     const heads = this.heads(b);
@@ -500,7 +518,8 @@ export class ProjectRepo {
     const t = now();
     const wc = countWords(content);
 
-    if (head && head.content === content) return head;
+    if (head && head.content === content && !draft.copy) return head;
+    this.drafts.ensure(chapterId);
 
     if (
       source === 'manual' &&
@@ -527,6 +546,13 @@ export class ProjectRepo {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(id, chapterId, headId, content, wc, source, note, t, t);
+      const current = this.drafts.draftOf(headId);
+      const fresh =
+        draft.copy || draft.whole || startsNewDraft(source, content, head?.content ?? '');
+      this.drafts.assign(
+        id,
+        draft.id ?? (current && !fresh ? current : this.drafts.create(chapterId, t, draft.request)),
+      );
       this.setHeads(b.id, { ...heads, [chapterId]: id });
       this.setRedo(b, chapterId, []);
       const status = this.chapter(projectId, chapterId).status;
@@ -591,6 +617,7 @@ export class ProjectRepo {
     this.tx(() => {
       this.setHeads(b.id, { ...heads, [chapterId]: head.parent_version_id });
       this.setRedo(b, chapterId, [...this.redoStack(b, chapterId), head.id]);
+      this.drafts.moveTip(head.parent_version_id);
     });
     this.touch(projectId);
     this.hooks.changed?.(projectId, b.id, chapterId, head.id);
@@ -612,6 +639,7 @@ export class ProjectRepo {
     this.tx(() => {
       this.setHeads(b.id, { ...heads, [chapterId]: id });
       this.setRedo(b, chapterId, stack.slice(0, -1));
+      this.drafts.moveTip(id);
     });
     this.touch(projectId);
     this.hooks.changed?.(projectId, b.id, chapterId, heads[chapterId] ?? null);
@@ -621,7 +649,49 @@ export class ProjectRepo {
   restoreVersion(projectId: string, chapterId: string, versionId: string): ChapterVersionDTO {
     const v = this.version(versionId);
     if (v.chapter_id !== chapterId) throw new HttpError(400, '版本不属于该章节');
-    return this.saveContent(projectId, chapterId, v.content, 'restore', `恢复自 ${v.created_at}`);
+    this.drafts.ensure(chapterId);
+    const id = this.drafts.draftOf(versionId) ?? undefined;
+    return this.saveContent(projectId, chapterId, v.content, 'restore', `恢复自 ${v.created_at}`, {
+      id,
+    });
+  }
+
+  // ---------- 多稿 ----------
+  draftList(projectId: string, chapterId: string): ChapterDraftDTO[] {
+    return this.drafts.list(chapterId, this.chapter(projectId, chapterId).head_version_id);
+  }
+
+  private draft(projectId: string, chapterId: string, draftId: string): ChapterDraftDTO {
+    return this.draftList(projectId, chapterId).find((d) => d.id === draftId) ?? notFound('这一稿');
+  }
+
+  renameDraft(projectId: string, chapterId: string, draftId: string, name: string) {
+    this.draft(projectId, chapterId, draftId);
+    this.drafts.rename(draftId, name);
+  }
+
+  /** 正文换成某一稿；现在这一稿原样留着 */
+  useDraft(projectId: string, chapterId: string, draftId: string): ChapterVersionDTO {
+    const d = this.draft(projectId, chapterId, draftId);
+    const v = this.version(d.version_id);
+    if (d.current) return v;
+    return this.saveContent(
+      projectId,
+      chapterId,
+      v.content,
+      'restore',
+      `换成${d.name || `第${d.no}稿`}`,
+      { id: d.id, copy: true },
+    );
+  }
+
+  /** 把现在的正文复制成新的一稿，接着改不影响原来那稿 */
+  copyDraft(projectId: string, chapterId: string): ChapterVersionDTO {
+    const head = this.headVersion(projectId, chapterId);
+    if (!head?.content.trim()) throw new HttpError(422, '这一章还没有正文');
+    return this.saveContent(projectId, chapterId, head.content, 'manual', '复制成新的一稿', {
+      copy: true,
+    });
   }
 
   private versionSharedWithOtherBranch(

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { extractProse, looksLikeChapterDraft } from './chat-prose.ts';
-import { detectWriteIntent, parseCnNumber, parseWordTarget, writingParts } from './length.ts';
+import {
+  detectRewrite,
+  detectWriteIntent,
+  parseCnNumber,
+  parseWordTarget,
+  writingParts,
+} from './length.ts';
 import { countWords } from './text.ts';
 
 describe('字数', () => {
@@ -55,6 +61,33 @@ describe('写作意图', () => {
     `可以写了，不过我还有些想法。${'灯塔的故事要慢慢展开。'.repeat(8)}`,
   ])('不是要现在写：%s', (input) => {
     expect(detectWriteIntent(input)).toBeNull();
+  });
+});
+
+describe('整章重写', () => {
+  it.each([
+    ['重写这一章，换成第一人称，对话保留', null],
+    ['把第二章重写一遍', 2],
+    ['再写一版，节奏快一点', null],
+    ['换个版本，结局改成他没等到船', null],
+    ['整章重新写，2000字', null],
+    ['rewrite chapter 3 in first person', 3],
+  ])('%s', (input, chapter) => {
+    expect(detectRewrite(input)?.chapter).toBe(chapter);
+    expect(detectRewrite(input)).not.toBeNull();
+  });
+
+  it.each([
+    '重写第二段',
+    '把结尾重写一下',
+    '这段对话改写得更紧张',
+    '大纲重写一版',
+    '不用重写这一章',
+    '换这一章的标题',
+    '第一章重写了三次还是不满意',
+    '把第二段改成第一人称',
+  ])('不是整章重写：%s', (input) => {
+    expect(detectRewrite(input)).toBeNull();
   });
 });
 

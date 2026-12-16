@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BY_HAND } from '../../keyScroll.ts';
 import { useUI } from '../../store.ts';
 
 /** 离底部这么近就算"在底部" */
@@ -94,7 +95,7 @@ export function useChatScroll(conversationId: string | undefined) {
     const ro = new ResizeObserver(() => follow.current());
     ro.observe(content);
     ro.observe(list);
-    const acts = ['wheel', 'pointerdown', 'keydown', 'touchstart', 'touchmove'] as const;
+    const acts = ['wheel', 'pointerdown', 'keydown', 'touchstart', 'touchmove', BY_HAND] as const;
     for (const a of acts) list.addEventListener(a, touched, { passive: true });
     list.addEventListener('scroll', onScroll, { passive: true });
     return () => {

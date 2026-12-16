@@ -91,12 +91,15 @@ export function Dialog({
   title,
   children,
   wide,
+  full,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   wide?: boolean;
+  /** 占满窗口（并排对比用） */
+  full?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -115,7 +118,7 @@ export function Dialog({
         aria-label={title}
         className={cx(
           'flex max-h-full w-full flex-col overflow-hidden rounded-xl bg-stone-50 shadow-xl dark:bg-stone-900',
-          wide ? 'max-w-5xl' : 'max-w-lg',
+          full ? 'h-full max-w-[1600px]' : wide ? 'max-w-5xl' : 'max-w-lg',
         )}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -129,7 +132,9 @@ export function Dialog({
             ✕
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5" data-scroll-main>
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -158,6 +163,7 @@ export function Drawer({
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/20" onMouseDown={onClose}>
       <aside
+        data-drawer
         className={cx(
           'flex h-full w-full flex-col bg-stone-50 shadow-xl transition-[max-width] dark:bg-stone-900',
           wide ? 'max-w-3xl' : 'max-w-md',
@@ -170,7 +176,9 @@ export function Drawer({
             ✕
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4" data-scroll-main>
+          {children}
+        </div>
       </aside>
     </div>
   );

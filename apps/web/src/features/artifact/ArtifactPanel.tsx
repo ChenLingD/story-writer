@@ -83,6 +83,7 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
       </div>
       <TabIntro key={tab} tab={tab} />
       <div
+        data-scroll-main
         className={cx('min-h-0 flex-1', tab === 'bible' ? 'overflow-hidden' : 'overflow-y-auto')}
       >
         {tab === 'text' && <ChapterView projectId={projectId} />}

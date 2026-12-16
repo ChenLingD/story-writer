@@ -162,3 +162,11 @@
 | 卡面 PNG 图片 | character_images（label=face） |
 | first_mes, mes_example, tags, creator_notes | source_meta |
 | character_book.entries | 额外导入为 lore 条目 |
+
+## 多稿（schema 15）
+
+`chapter_drafts`（id, chapter_id, no, name, request, tip_version_id, created_at）：同一章的不同写法。`chapter_versions.draft_id` 指明每个版本属于哪一稿。
+
+- 整章写一次（AI 写作、导入、对话里放进来的整章、整章改写）是新的一稿；手改、局部修订、接着写都算在当前稿里。
+- `tip_version_id` 是这一稿最后停在的版本；换用某一稿 = 以它的内容新建一个"恢复"版本，仍归在那一稿，可以撤销。
+- 升级前的版本和旧备份没有 `draft_id`，第一次用到时由 `repo/drafts.ts` 的 `ensure` 归好。

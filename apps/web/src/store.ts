@@ -34,6 +34,8 @@ interface UIState {
   /** 打开设置时先显示哪一页 */
   settingsSection: string | null;
   helpOpen: boolean;
+  /** 正在对比哪一章的各稿 */
+  compare: string | null;
   contextMessageId: string | null;
   streaming: StreamingState | null;
   error: string | null;
@@ -62,6 +64,7 @@ interface UIState {
   setSettingsOpen: (v: boolean) => void;
   openSettings: (section: string) => void;
   setHelpOpen: (v: boolean) => void;
+  setCompare: (chapterId: string | null) => void;
   showContext: (id: string | null) => void;
   setStreaming: (
     s: StreamingState | null | ((cur: StreamingState | null) => StreamingState | null),
@@ -122,6 +125,7 @@ export const useUI = create<UIState>((set) => ({
   settingsOpen: false,
   settingsSection: null,
   helpOpen: false,
+  compare: null,
   contextMessageId: null,
   streaming: null,
   error: null,
@@ -148,6 +152,7 @@ export const useUI = create<UIState>((set) => ({
   setSettingsOpen: (settingsOpen) => set({ settingsOpen, settingsSection: null }),
   openSettings: (settingsSection) => set({ settingsOpen: true, settingsSection }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
+  setCompare: (compare) => set({ compare }),
   showContext: (contextMessageId) => set({ contextMessageId }),
   setStreaming: (s) => set((st) => ({ streaming: typeof s === 'function' ? s(st.streaming) : s })),
   setError: (error) => set({ error }),

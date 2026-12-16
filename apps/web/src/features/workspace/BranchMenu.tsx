@@ -64,14 +64,17 @@ export function BranchMenu({ projectId }: { projectId: string }) {
     onError: (e) => setError(e.message),
   });
 
+  /** 成功就马上关，不等数据刷新完：否则会把刚又点开的菜单关掉 */
+  const closeMenu = (list: BranchDTO[]) => {
+    setOpen(false);
+    return list;
+  };
   const fork = () =>
-    run.mutate(
-      () =>
-        post<BranchDTO[]>(`/projects/${projectId}/branches`, {
-          name: name.trim() || tr('{0} 的分支', current?.name ?? tr('主线')),
-          chapter_id: chapterId,
-        }),
-      { onSuccess: () => setOpen(false) },
+    run.mutate(() =>
+      post<BranchDTO[]>(`/projects/${projectId}/branches`, {
+        name: name.trim() || tr('{0} 的分支', current?.name ?? tr('主线')),
+        chapter_id: chapterId,
+      }).then(closeMenu),
     );
 
   return (
@@ -142,9 +145,10 @@ export function BranchMenu({ projectId }: { projectId: string }) {
                       className="min-w-0 flex-1 text-left"
                       disabled={b.current || run.isPending}
                       onClick={() =>
-                        run.mutate(
-                          () => post<BranchDTO[]>(`/projects/${projectId}/branches/${b.id}/switch`),
-                          { onSuccess: () => setOpen(false) },
+                        run.mutate(() =>
+                          post<BranchDTO[]>(`/projects/${projectId}/branches/${b.id}/switch`).then(
+                            closeMenu,
+                          ),
                         )
                       }
                     >

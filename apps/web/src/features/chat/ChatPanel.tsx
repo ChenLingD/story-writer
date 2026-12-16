@@ -10,6 +10,7 @@ import type {
 } from '@sw/shared';
 import {
   countWords,
+  detectRewrite,
   detectWriteIntent,
   looksLikeChapterDraft,
   looksLikeChapterEdit,
@@ -30,6 +31,7 @@ import {
 } from '../../queries.ts';
 import { useUI } from '../../store.ts';
 import { useFinalize } from '../artifact/useFinalize.ts';
+import { CompareLink } from '../artifact/DraftCompare.tsx';
 import { useStoryFlow, type NextAction, type StoryFlow } from '../workspace/flow.ts';
 import { BlockCard } from './BlockCards.tsx';
 import { AgendaClosed } from './AgendaClosed.tsx';
@@ -123,11 +125,16 @@ export function ChatPanel({ projectId }: { projectId: string }) {
   const sendChat = () => {
     if (busy || !input.trim()) return;
     setAsk(null);
+    // 要把写过的一章整章重写：另写一稿，原来的留着对比
+    const redo = detectRewrite(input);
+    const redoNo = redo ? (typeof redo.chapter === 'number' ? redo.chapter : flow.chapterNo) : 0;
+    const rewrite = redo && chapters[redoNo - 1]?.word_count ? redo : null;
     // 当前章有正文、话里是在要求改正文时，按"修改正文"处理（AI 给出可确认的修改卡片）
-    const edit = !!flow.chapter && flow.chapter.word_count > 0 && looksLikeChapterEdit(input);
-    const intent = edit ? null : detectWriteIntent(input);
-    const no = intent && writeTarget(intent.chapter);
-    if (no) {
+    const edit =
+      !rewrite && !!flow.chapter && flow.chapter.word_count > 0 && looksLikeChapterEdit(input);
+    const intent = rewrite ?? (edit ? null : detectWriteIntent(input));
+    const no = rewrite ? redoNo : intent && writeTarget(intent.chapter);
+    if (intent && no) {
       // 前一句还在确认条里没发：合在一起，不能丢
       const text = [pending?.text, input.trim()].filter(Boolean).join('\n');
       setPending({ no, text, words: intent.words ?? pending?.words ?? null, fromChat: true });
@@ -791,6 +798,9 @@ function Message({
             >
               {tr('查看正文')}
             </Button>
+          )}
+          {chapterIdx >= 0 && (
+            <CompareLink projectId={projectId} chapterId={chapters[chapterIdx]!.id} />
           )}
         </div>
       ) : (

@@ -46,9 +46,11 @@ export function VersionHistory({
   /** 勾选用于对比的版本（最多两个） */
   const [picked, setPicked] = useState<string[]>([]);
   const [preview, setPreview] = useState<string | null>(null);
+  // 手动修改会原地更新同一个版本，所以带上修改时间
+  const stamp = (id: string) => versions.find((v) => v.id === id)?.updated_at;
   const fetchVersion = (id: string) =>
     qc.fetchQuery({
-      queryKey: ['version', id],
+      queryKey: ['version', id, stamp(id)],
       queryFn: () => get<ChapterVersionDTO>(`${base}/versions/${id}`),
       staleTime: Infinity,
     });
@@ -63,7 +65,7 @@ export function VersionHistory({
     return null;
   })();
   const { data: diff } = useQuery({
-    queryKey: ['version-diff', pair?.join(':')],
+    queryKey: ['version-diff', pair?.map((id) => `${id}@${stamp(id)}`).join(':')],
     queryFn: async () => {
       const [a, b] = await Promise.all(pair!.map(fetchVersion));
       return { before: a!, after: b! };
@@ -71,7 +73,7 @@ export function VersionHistory({
     enabled: !!pair,
   });
   const { data: previewData } = useQuery({
-    queryKey: ['version', preview],
+    queryKey: ['version-preview', preview, preview && stamp(preview)],
     queryFn: () => fetchVersion(preview!),
     enabled: !!preview && !pair,
   });

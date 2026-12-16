@@ -125,7 +125,7 @@ export function ToChapterDialog({
                   checked={mode === 'replace'}
                   onChange={() => setMode('replace')}
                 />
-                {tr('替换（旧的留在历史里）')}
+                {tr('作为新的一稿（现在这稿会留着）')}
               </label>
               <label className="flex items-center gap-1">
                 <input
