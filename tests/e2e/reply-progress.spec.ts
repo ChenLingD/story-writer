@@ -101,3 +101,68 @@ test('长回复写完后留在屏幕上，不会被下面的卡片顶走；刷�
   await expect(mine).toBeInViewport();
   await expect(more).toBeVisible();
 });
+
+test('切到别的窗口等回复、或翻上去看旧内容：回来都能看到自己的话和回复', async ({ page }) => {
+  // 网页在后台时，浏览器不会通知 ResizeObserver，回到前台才补一次
+  await page.addInitScript(() => {
+    const w = window as unknown as { bg: (on: boolean) => void };
+    let hidden = false;
+    const waiting = new Set<() => void>();
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    const Real = window.ResizeObserver;
+    window.ResizeObserver = class extends Real {
+      constructor(cb: ResizeObserverCallback) {
+        super((entries, ro) => {
+          if (hidden) waiting.add(() => cb(entries, ro));
+          else cb(entries, ro);
+        });
+      }
+    };
+    w.bg = (on) => {
+      hidden = on;
+      if (!on) waiting.forEach((f) => f());
+      waiting.clear();
+    };
+  });
+  const background = (on: boolean) =>
+    page.evaluate((v) => (window as unknown as { bg: (on: boolean) => void }).bg(v), on);
+  await page.goto('/');
+  await setupMock(page);
+  await page.getByRole('button', { name: '+ 新建项目' }).click();
+  await page.getByPlaceholder('例如：雨夜旧宅').fill('后台测试');
+  await page.getByRole('button', { name: '创建' }).click();
+  const input = page.getByPlaceholder(/和 AI 聊聊你的故事/);
+  const list = page.getByTestId('chat-list');
+  const progress = page.getByLabel('回复进度');
+  const said = (t: string) => list.getByText(t, { exact: true });
+
+  await input.fill('模拟长回复');
+  await input.press('Enter');
+  await expect(page.getByText('阁楼').first()).toBeAttached();
+  await expect(progress).toBeHidden();
+
+  await input.fill('模拟思考一下');
+  await input.press('Enter');
+  await expect(progress).toBeVisible();
+  await background(true);
+  await expect(page.getByText(/我理解你的想法：「模拟思考一下」/)).toBeAttached();
+  await expect(progress).toBeHidden();
+  await background(false);
+  await expect(said('模拟思考一下')).toBeInViewport();
+  await expect(page.getByText(/我理解你的想法：「模拟思考一下」/)).toBeInViewport();
+
+  // 等的时候自己翻上去：不拉回来，但写完有醒目的提醒
+  await input.fill('再模拟思考');
+  await input.press('Enter');
+  await expect(progress).toBeVisible();
+  await list.hover();
+  await page.mouse.wheel(0, -2000);
+  const seen = page.getByRole('button', { name: '↓ AI 已经回复了，点这里看' });
+  await expect(seen).toBeVisible();
+  await expect(said('再模拟思考')).not.toBeInViewport();
+  await page.screenshot(shot('reply-04-unseen'));
+  await seen.click();
+  await expect(said('再模拟思考')).toBeInViewport();
+  await expect(page.getByText(/我理解你的想法：「再模拟思考」/)).toBeInViewport();
+  await expect(seen).toBeHidden();
+});

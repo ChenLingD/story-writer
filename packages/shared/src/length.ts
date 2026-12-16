@@ -65,15 +65,21 @@ const CHAPTER_NO_RE = new RegExp(
   `第\\s*(${NUM})\\s*[章集回]|\\b(?:chapter|episode)\\s*(\\d+)`,
   'i',
 );
-const THIS_CHAPTER_RE = /这一?[章集]|本[章集]|\bthis chapter\b/i;
 const NEXT_CHAPTER_RE = /下一?[章集]|\bnext chapter\b/i;
-const WRITE_VERB_RE = /写|动笔|生成|开工|开始(?:吧|了|$)|\bwrite\b|\bdraft\b|\bstart\b/i;
+const REF = `(?:第\\s*${NUM}\\s*[章集回]|[这本下]一?[章集])`;
+/** 明确要求写某一章："写第3章""第一章可以写了吗""下一章，开始吧"；"第一章写他回家"是在聊内容，不算 */
+const WRITE_CHAPTER_RE = new RegExp(
+  `(?:写|动笔|生成|开始)(?:一下|出|正文)?\\s*${REF}|` +
+    `${REF}[^。！？\\n]{0,12}?(?:写(?:了|吧|出来|正文|一下|[\\s。！？!?]*$)|动笔|开工|开始(?:写|吧|了|[\\s。！？!?]*$))|` +
+    '\\b(?:write|draft|start)\\b[^.!?\\n]{0,12}\\b(?:chapter|episode)\\b',
+  'i',
+);
 /** 整句就是"开始写正文"的说法（没提哪一章） */
 const START_WRITING_RE =
   /开始写(?!得|的)|(?:可以|直接|帮我|请|来)写(?:正文|了|吧)|写正文|动笔(?:写|吧|了)|\b(?:start|begin) writing\b/i;
 /** 在聊怎么写、聊大纲 / 设定，或者说的是已经写过的东西：不是要现在写正文 */
 const NOT_WRITE_RE =
-  /怎么写|如何写|写得|写的|写过|写到|写完|写好|写成|写进|写作(?!吧|了|$)|[不别]要?写|先不|大纲|节拍|梗概|摘要|人设|设定|为什么|建议|想法|聊聊|讨论|\bhow (?:to|should|do)\b|\boutline\b|\bwrote\b|\bwritten\b|\bdon'?t\b/i;
+  /怎么写|如何写|写得|写的|写过|写到|写完|写好|写成|写进|写作(?!吧|了|$)|[不别]要?写|先不|大纲|节拍|梗概|摘要|人设|设定|为什么|建议|想法|聊聊|讨论|的时候|\bhow (?:to|should|do)\b|\boutline\b|\bwrote\b|\bwritten\b|\bdon'?t\b/i;
 
 export interface WriteIntent {
   /** 第几章；next = 下一章；null = 没说，按当前章 */
@@ -84,14 +90,14 @@ export interface WriteIntent {
 
 /**
  * 作者在对话里是不是想现在就写某一章的正文（"那第一章可以写了吗""写第3章，三千字"）。
- * 只用来弹出"写到右边正文"的确认条，作者确认后才真的写，所以可以稍微宽松。
+ * 宁可漏掉也不要误判：误判会把作者正常聊天的话拦在确认条里，AI 收不到。
+ * 长的话多半是在聊构思，不算。
  */
 export function detectWriteIntent(input: string): WriteIntent | null {
   const s = input.trim();
-  if (!s || s.length > 200 || NOT_WRITE_RE.test(s)) return null;
+  if (!s || s.length > 80 || NOT_WRITE_RE.test(s)) return null;
   const no = CHAPTER_NO_RE.exec(s);
-  const ref = !!no || THIS_CHAPTER_RE.test(s) || NEXT_CHAPTER_RE.test(s);
-  if (!(ref && WRITE_VERB_RE.test(s)) && !START_WRITING_RE.test(s)) return null;
+  if (!WRITE_CHAPTER_RE.test(s) && !START_WRITING_RE.test(s)) return null;
   const n = no ? parseCnNumber((no[1] ?? no[2])!) : null;
   return {
     chapter: n && n > 0 ? n : NEXT_CHAPTER_RE.test(s) ? 'next' : null,

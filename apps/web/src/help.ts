@@ -18,6 +18,7 @@ export const HELP = {
   write_direct: tr('AI 马上写出整章正文，实时出现在右边。'),
   write_beats_first: tr('AI 先列出这一章依次发生的几件事，你看过、改过，确认后再写正文。'),
   write_just_chat: tr('不写正文，把这句话当普通聊天发给 AI。'),
+  write_cancel: tr('不写了，把你的原话放回输入框。'),
   template_polish: tr(
     '随便写几句想要的效果，AI 会把它改成具体、能照做的要求。你写的每一条都会保留。结果先放进输入框，点"保存模板"才生效。',
   ),

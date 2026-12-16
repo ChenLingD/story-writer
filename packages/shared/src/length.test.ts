@@ -35,6 +35,9 @@ describe('写作意图', () => {
     ['写第3章，三千字', 3, 3000],
     ['开始写正文吧', null, null],
     ['写下一章', 'next', null],
+    ['第二章写吧，三千字', 2, 3000],
+    ['下一章可以开始了', 'next', null],
+    ['帮我把第一章写出来', 1, null],
     ['write chapter 2, about 2000 words', 2, 2000],
   ])('%s', (input, chapter, words) => {
     expect(detectWriteIntent(input)).toEqual({ chapter, words });
@@ -46,6 +49,10 @@ describe('写作意图', () => {
     '先不写第一章，聊聊人物',
     '这章的大纲写一下',
     '主角是个医生',
+    '第一章写他坐船回到小岛，第二章写他找到旧信',
+    '第一章从他收到信开始讲起',
+    '我觉得这章可以埋一个伏笔，写他把钥匙交给了邻居',
+    `可以写了，不过我还有些想法。${'灯塔的故事要慢慢展开。'.repeat(8)}`,
   ])('不是要现在写：%s', (input) => {
     expect(detectWriteIntent(input)).toBeNull();
   });

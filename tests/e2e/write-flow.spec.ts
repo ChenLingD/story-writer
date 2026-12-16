@@ -59,10 +59,21 @@ test('说"可以写了吗" → 确认条 → 正文写到右边，并且写够�
     .toBeGreaterThan(1600);
   await page.screenshot(shot('flow-03-written'));
 
-  // 只是聊聊：按普通消息发送
+  // 确认条里写明这句话还没发出去；取消时原话放回输入框，不会丢
   await input.fill('写第一章');
   await input.press('Enter');
-  await card.getByRole('button', { name: '💬 只是聊聊' }).click();
+  await expect(card.getByText('你的这句话还没发给 AI')).toBeVisible();
+  await expect(card.getByText('写第一章', { exact: true })).toBeVisible();
+  // 卡片弹出来把聊天区挤矮了，最后的回复仍然看得到
+  await expect(page.getByText('✎ 已写入').last()).toBeInViewport();
+  await page.screenshot(shot('flow-05-not-sent'));
+  await card.getByRole('button', { name: '取消' }).click();
+  await expect(card).toBeHidden();
+  await expect(input).toHaveValue('写第一章');
+
+  // 当聊天发送：按普通消息发送
+  await input.press('Enter');
+  await card.getByRole('button', { name: '💬 不写正文，当聊天发送' }).click();
   await expect(card).toBeHidden();
   await expect(page.getByText(/我理解你的想法：「写第一章」/)).toBeVisible();
 

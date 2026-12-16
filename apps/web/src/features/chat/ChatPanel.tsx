@@ -71,7 +71,7 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     inputRef.current = input;
   }, [input]);
   useResumeTurn(projectId);
-  const { listRef, contentRef, away, toBottom } = useChatScroll(conv?.id);
+  const { listRef, contentRef, away, unseen, toBottom, toLatest } = useChatScroll(conv?.id);
 
   const createChapters = useMutation({
     mutationFn: () => post(`/projects/${projectId}/chapters/from-outline`),
@@ -105,7 +105,9 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     const intent = edit ? null : detectWriteIntent(input);
     const no = intent && writeTarget(intent.chapter);
     if (no) {
-      setPending({ no, text: input.trim(), words: intent.words, fromChat: true });
+      // 前一句还在确认条里没发：合在一起，不能丢
+      const text = [pending?.text, input.trim()].filter(Boolean).join('\n');
+      setPending({ no, text, words: intent.words ?? pending?.words ?? null, fromChat: true });
       setInput('');
       return;
     }
@@ -235,10 +237,15 @@ export function ChatPanel({ projectId }: { projectId: string }) {
         {away && (
           <Tip content={HELP.chat_to_bottom}>
             <button
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs shadow-md hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
-              onClick={toBottom}
+              className={cx(
+                'absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border px-3 py-1 shadow-md',
+                unseen
+                  ? 'border-emerald-700 bg-emerald-700 text-sm font-medium text-white hover:bg-emerald-800'
+                  : 'border-stone-300 bg-white text-xs hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800',
+              )}
+              onClick={unseen ? toLatest : toBottom}
             >
-              {tr('↓ 下面还有内容')}
+              {unseen ? tr('↓ AI 已经回复了，点这里看') : tr('↓ 下面还有内容')}
             </button>
           </Tip>
         )}
@@ -260,6 +267,11 @@ export function ChatPanel({ projectId }: { projectId: string }) {
             chapters={chapters}
             busy={busy}
             onClose={() => setPending(null)}
+            onCancel={() => {
+              // 作者的话还没发出去，放回输入框
+              setInput([pending.text, input].filter(Boolean).join('\n'));
+              setPending(null);
+            }}
             onFailed={() => setPending(pending)}
             onChat={
               pending.fromChat

@@ -30,6 +30,7 @@ export function WriteCard({
   chapters,
   busy,
   onClose,
+  onCancel,
   onFailed,
   onChat,
 }: {
@@ -38,6 +39,8 @@ export function WriteCard({
   chapters: ChapterDTO[];
   busy: boolean;
   onClose: () => void;
+  /** 取消：作者的原话放回输入框 */
+  onCancel: () => void;
   /** 没能发给服务：把这张卡片放回来 */
   onFailed: () => void;
   /** 作者只是想聊聊：按普通对话发送 */
@@ -87,6 +90,14 @@ export function WriteCard({
           ? tr('写第{0}章《{1}》', pending.no, chapter.title || tr('未命名'))
           : tr('新建第{0}章并开始写', pending.no)}
       </p>
+      {pending.text && (
+        <div className="space-y-1 rounded-md bg-white px-2.5 py-2 dark:bg-stone-900">
+          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+            {tr('你的这句话还没发给 AI，选一个按钮才会发送：')}
+          </p>
+          <p className="max-h-24 overflow-y-auto whitespace-pre-wrap">{pending.text}</p>
+        </div>
+      )}
       <p className="text-xs text-stone-600 dark:text-stone-400">
         {tr('正文会直接写进右边的章节，不会写在聊天里。')}
         {!!chapter?.word_count &&
@@ -128,10 +139,10 @@ export function WriteCard({
         )}
         {onChat && (
           <Button size="sm" variant="ghost" onClick={onChat} tip={HELP.write_just_chat}>
-            {tr('💬 只是聊聊')}
+            {tr('💬 不写正文，当聊天发送')}
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={onClose}>
+        <Button size="sm" variant="ghost" onClick={onCancel} tip={HELP.write_cancel}>
           {tr('取消')}
         </Button>
       </div>

@@ -1272,6 +1272,7 @@ export const en: Record<string, string> = {
     'Drop these unsaved changes and show the saved version, including anything the AI updated since.',
   放弃修改: 'Discard changes',
   '↓ 下面还有内容': '↓ More below',
+  '↓ AI 已经回复了，点这里看': '↓ The AI has replied. Click to see it',
   'AI 正在回复…': 'AI is replying…',
   回复进度: 'Reply progress',
   '✍ AI 正在写': '✍ AI is writing',
@@ -1667,7 +1668,10 @@ export const en: Record<string, string> = {
   这一章写多长: 'Length of this chapter',
   '✍ 直接写正文': '✍ Write the text now',
   '🎬 先列出这章的场景给我看': '🎬 Show me the scenes first',
-  '💬 只是聊聊': '💬 Just chatting',
+  '💬 不写正文，当聊天发送': '💬 Send as chat instead',
+  '你的这句话还没发给 AI，选一个按钮才会发送：':
+    'This has not been sent to the AI yet. Pick a button to send it:',
+  '不写了，把你的原话放回输入框。': 'Don’t write yet. Puts your words back in the input box.',
   '在左边随便聊，AI 帮你把想法变具体。':
     'Chat freely on the left; the AI helps you make your ideas concrete.',
   '点"▶ 整理成大纲"，AI 列出章节，你确认或修改。':
