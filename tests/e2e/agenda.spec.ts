@@ -14,7 +14,7 @@ test('待办：AI 登记问题 → 对话里答过的直接关闭、可撤销 �
   await page.getByPlaceholder('例如：雨夜旧宅').fill('待办测试');
   await page.getByRole('button', { name: '创建' }).click();
   const steps = page.getByRole('list', { name: '写作进度' });
-  await expect(steps).toContainText('聊构思 0/5');
+  await expect(steps).toContainText('聊构思 0/6');
 
   // AI 登记新问题，并直接定下"主角"
   const input = page.getByPlaceholder(/和 AI 聊聊你的故事/);
@@ -22,17 +22,27 @@ test('待办：AI 登记问题 → 对话里答过的直接关闭、可撤销 �
   await input.press('Enter');
   await expect(page.getByText('📝 登记了 1 个待定问题：')).toBeVisible();
   await expect(page.getByText('✔ 已定下 Q2 主角')).toBeVisible();
-  await expect(page.getByRole('tab', { name: /待办/ })).toContainText('5');
-  await expect(steps).toContainText('聊构思 1/5');
+  await expect(page.getByRole('tab', { name: /待办/ })).toContainText('6');
+  await expect(steps).toContainText('聊构思 1/6');
   await shot(page, 'agenda-01-chat');
   // 撤销后回到待定，再说一次又会定下
   await page.getByRole('button', { name: '撤销 Q2' }).click();
   await expect(page.getByText('✔ 已定下 Q2 主角')).toBeHidden();
-  await expect(steps).toContainText('聊构思 0/5');
+  await expect(steps).toContainText('聊构思 0/6');
   await input.fill('主角就定林夏');
   await input.press('Enter');
   await expect(page.getByText('✔ 已定下 Q2 主角')).toBeVisible();
-  await expect(steps).toContainText('聊构思 1/5');
+  await expect(steps).toContainText('聊构思 1/6');
+
+  // 细节先放一边：不算在待办数量里
+  await page.getByRole('tab', { name: /待办/ }).click();
+  await page
+    .getByRole('listitem', { name: /^Q7 / })
+    .getByRole('button', { name: '写到时再定' })
+    .click();
+  await page.getByRole('button', { name: /写到时再定（1）/ }).click();
+  await expect(page.getByRole('button', { name: '现在就谈' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /待办/ })).toContainText('5');
 
   // 待办页：其余必备项一项定下、其余跳过
   await page.getByRole('tab', { name: /待办/ }).click();
@@ -46,12 +56,12 @@ test('待办：AI 登记问题 → 对话里答过的直接关闭、可撤销 �
   await page.getByRole('textbox', { name: 'Q1 的结论' }).fill('雨夜旧宅里藏着家族秘密。');
   await page.getByRole('button', { name: '保存结论' }).click();
   await expect(q1.getByText('雨夜旧宅里藏着家族秘密。')).toBeVisible();
-  for (const name of ['Q3 核心冲突', 'Q4 类型与基调', 'Q5 结局方向']) {
+  for (const name of ['Q3 核心冲突', 'Q4 类型与基调', 'Q5 结局方向', 'Q6 主线走向']) {
     await page.getByRole('listitem', { name }).getByRole('button', { name: '跳过' }).click();
   }
   await expect(page.getByText('✓ 构思必备项都定下来了，可以在左边点')).toBeVisible();
-  await expect(steps).toContainText('聊构思 5/5');
-  await expect(page.getByText(/构思必备项都定下来了（5\/5）/)).toBeVisible();
+  await expect(steps).toContainText('聊构思 6/6');
+  await expect(page.getByText(/构思必备项都定下来了（6\/6）/)).toBeVisible();
 
   // 历史
   await q1.getByRole('button', { name: '历史' }).click();

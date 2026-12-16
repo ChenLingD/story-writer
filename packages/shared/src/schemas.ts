@@ -225,6 +225,8 @@ export const agendaUpdateSchema = z.object({
   detail: z.string().optional(),
   status: agendaStatusSchema.optional(),
   resolution: z.string().optional(),
+  /** writing：先不管，写到相关章节时再定 */
+  stage: agendaStageSchema.optional(),
 });
 export type AgendaUpdate = z.output<typeof agendaUpdateSchema>;
 
@@ -256,6 +258,8 @@ export const agendaBlockSchema = z.object({
     z.object({
       title: z.coerce.string().trim().min(1),
       detail: z.coerce.string().default(''),
+      /** frame：影响主线走向，现在就要定；detail：写到那一章再定 */
+      level: z.enum(['frame', 'detail']).catch('frame').default('frame'),
     }),
   ),
   resolve: lenientList(

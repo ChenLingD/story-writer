@@ -29,6 +29,9 @@ interface AgendaRow {
   resolved_at: string | null;
 }
 
+/** 同时等作者回答的 AI 提问最多这么多；再多的先收到"写到时再定" */
+const MAX_OPEN_ASKS = 3;
+
 /** 构思阶段的必备项：都定下来（或作者选择跳过）就可以整理大纲 */
 export const BRAINSTORM_CHECKLIST: { key: string; title: string; detail: string }[] = [
   {
@@ -40,6 +43,11 @@ export const BRAINSTORM_CHECKLIST: { key: string; title: string; detail: string 
   { key: 'conflict', title: '核心冲突', detail: '主要矛盾是什么，阻力或对手来自哪里。' },
   { key: 'tone', title: '类型与基调', detail: '什么类型的故事，希望读者读完是什么感受。' },
   { key: 'ending', title: '结局方向', detail: '大致往哪里收：可以只是一个倾向。' },
+  {
+    key: 'mainline',
+    title: '主线走向',
+    detail: '从开头到结局，中间经过哪几次大的转折。一两句话串起来就行。',
+  },
 ];
 
 /** 已关闭（决定或跳过）的项不再"待定" */
@@ -185,6 +193,7 @@ export class AgendaRepo {
       detail: patch.detail ?? cur.detail,
       status: patch.status ?? cur.status,
       resolution: patch.resolution ?? cur.resolution,
+      stage: cur.required ? cur.stage : (patch.stage ?? cur.stage),
     };
     const statusChanged = next.status !== cur.status;
     const t = now();
@@ -196,10 +205,20 @@ export class AgendaRepo {
     }
     this.db
       .prepare(
-        `UPDATE agenda_items SET title=?, detail=?, status=?, resolution=?, resolved_at=?,
+        `UPDATE agenda_items SET title=?, detail=?, stage=?, status=?, resolution=?, resolved_at=?,
           resolved_message_id=?, updated_at=? WHERE id=?`,
       )
-      .run(next.title, next.detail, next.status, next.resolution, resolvedAt, resolvedMsg, t, id);
+      .run(
+        next.title,
+        next.detail,
+        next.stage,
+        next.status,
+        next.resolution,
+        resolvedAt,
+        resolvedMsg,
+        t,
+        id,
+      );
     if (statusChanged) {
       const action =
         next.status === 'decided' ? 'decided' : next.status === 'dropped' ? 'dropped' : 'reopened';
@@ -249,6 +268,7 @@ export class AgendaRepo {
    * - resolve / drop：直接关闭仍未决的项，记下是哪条消息关的（作者可撤销）。已关闭的项不动，
    *   免得模型换个说法覆盖作者自己写的结论。
    * - add：直接登记；和已有问题同名的不再登记，包括已经答过、已经搁置的。
+   *   细节（level=detail），以及超过上限的问题，收到"写到时再定"（stage=writing），不催作者现在答。
    */
   applyBlock(projectId: string, messageId: string, value: unknown) {
     const parsed = agendaBlockSchema.safeParse(value);
@@ -272,13 +292,19 @@ export class AgendaRepo {
       for (const r of parsed.data.drop)
         for (const i of take(r))
           this.update(projectId, i.id, { status: 'dropped', resolution: r.reason }, messageId);
+      let asking = [...open.values()].filter(
+        (i) => i.source === 'ai' && i.stage !== 'writing',
+      ).length;
       for (const a of parsed.data.add.slice(0, 5)) {
         const key = titleKey(a.title);
         if (known.has(key)) continue;
         known.add(key);
+        const now = a.level === 'frame' && asking < MAX_OPEN_ASKS;
+        if (now) asking++;
         this.insert(projectId, {
           title: a.title,
           detail: a.detail,
+          stage: now ? 'brainstorm' : 'writing',
           source: 'ai',
           message_id: messageId,
         });
@@ -292,19 +318,20 @@ export class AgendaRepo {
     if (!ids.length) return messages;
     const rows = this.db
       .prepare(
-        `SELECT id, ref_no, title, created_message_id FROM agenda_items
+        `SELECT id, ref_no, title, stage, created_message_id FROM agenda_items
          WHERE created_message_id IN (${ids.map(() => '?').join(',')}) ORDER BY ref_no`,
       )
       .all(...ids) as unknown as {
       id: string;
       ref_no: number;
       title: string;
+      stage: AgendaStage;
       created_message_id: string;
     }[];
-    const by = new Map<string, { id: string; ref_no: number; title: string }[]>();
+    const by = new Map<string, NonNullable<MessageDTO['agenda_added']>>();
     for (const r of rows) {
       const list = by.get(r.created_message_id) ?? [];
-      list.push({ id: r.id, ref_no: r.ref_no, title: r.title });
+      list.push({ id: r.id, ref_no: r.ref_no, title: r.title, later: r.stage === 'writing' });
       by.set(r.created_message_id, list);
     }
     // 旧消息里由作者点卡片确认的结论，已经有卡片显示，不再重复

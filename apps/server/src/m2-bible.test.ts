@@ -201,7 +201,7 @@ describe('M2 设定集与上下文（mock 模型）', () => {
       '好的。',
       '',
       '```sw:proposals',
-      '[{"op": "add", "kind": "bible", "data": {"type": "faction", "name": "时间典当铺", "keys": ["铺子"], "content": "门口木牌写着“今日已打烊”。"}, "reason": "气质"}]}',
+      '[{"op": "add", "kind": "bible", "data": {"type": "faction", "name": "潮汐观测站", "keys": ["观测站"], "content": "门口木牌写着“今日大潮”。"}, "reason": "气质"}]}',
       '```',
     ].join('\n');
     db.sqlite
@@ -215,7 +215,7 @@ describe('M2 设定集与上下文（mock 模型）', () => {
     expect(m.parsed?.blocks[0]).toMatchObject({ kind: 'proposals' });
     expect(m.parsed?.blocks[0]?.error).toBeUndefined();
     expect(m.proposals).toHaveLength(1);
-    expect(m.proposals![0]!.payload).toMatchObject({ content: '门口木牌写着“今日已打烊”。' });
+    expect(m.proposals![0]!.payload).toMatchObject({ content: '门口木牌写着“今日大潮”。' });
     // 再点一次不会重复创建
     const again = await call<MessageDTO>(app, 'POST', `/api/messages/${mid}/reparse`);
     expect(again.proposals).toHaveLength(1);

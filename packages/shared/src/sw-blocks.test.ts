@@ -21,10 +21,23 @@ describe('parseLenientJson', () => {
   it('keeps Chinese curly quotes inside strings when dropping a stray closing brace', () => {
     // DeepSeek 实际输出：正文里有“”，结尾多了一个 }
     const raw =
-      '[{"op": "add", "data": {"name": "时间典当铺", "content": "门口木牌写着“今日已打烊”。"}, "reason": "气质"}]}';
+      '[{"op": "add", "data": {"name": "潮汐观测站", "content": "门口木牌写着“今日大潮”。"}, "reason": "气质"}]}';
     const r = parseLenientJson<{ data: { content: string } }[]>(raw);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.value[0]!.data.content).toBe('门口木牌写着“今日已打烊”。');
+    if (r.ok) expect(r.value[0]!.data.content).toBe('门口木牌写着“今日大潮”。');
+  });
+
+  it('escapes plain quotes the model left unescaped inside strings', () => {
+    const r = parseLenientJson(
+      '{"title": "回来", "chapters": [{"gist": "信上那句"明天会死"落了空，他说："走"。"}, {"gist": ""别走"", "n": 2}]}',
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      value: {
+        title: '回来',
+        chapters: [{ gist: '信上那句"明天会死"落了空，他说："走"。' }, { gist: '"别走"', n: 2 }],
+      },
+    });
   });
 
   it('ignores prose around the JSON', () => {

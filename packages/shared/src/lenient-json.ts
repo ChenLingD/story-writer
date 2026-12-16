@@ -3,6 +3,7 @@
  * - 代码围栏、前后多余文字
  * - 尾逗号
  * - 智能引号 / 全角引号（仅当不替换就解析不了时）
+ * - 字符串里没转义的英文引号（如 "那句"别走"落了空"）
  * - 闭合后多余的括号或文字；中间漏写或多写的右括号
  * - 被截断的输出（自动补全未闭合的字符串、括号）
  */
@@ -19,8 +20,12 @@ export function parseLenientJson<T = unknown>(input: string): LenientResult<T> {
   // 先不动引号：中文正文里的“”通常是内容（如 木牌写着“今日已打烊”），替换会把 JSON 弄坏。
   // 只有这样仍解析不了，才把智能引号当成 JSON 引号再试一次。
   let firstError = '';
-  for (const fixQuotes of [false, true]) {
-    const repaired = repairJson(text, { fixQuotes });
+  for (const opts of [
+    { fixQuotes: false },
+    { fixQuotes: false, innerQuotes: true },
+    { fixQuotes: true },
+  ]) {
+    const repaired = repairJson(text, opts);
     if (repaired === null) return { ok: false, error: '找不到 JSON 内容' };
     try {
       return { ok: true, value: JSON.parse(repaired) as T, repaired: true };
@@ -31,7 +36,17 @@ export function parseLenientJson<T = unknown>(input: string): LenientResult<T> {
   return { ok: false, error: firstError };
 }
 
-export function repairJson(input: string, opts: { fixQuotes?: boolean } = {}): string | null {
+/** 字符串里遇到的引号是不是真的结尾：后面应当紧跟 JSON 的分隔符 */
+function closesString(rest: string): boolean {
+  const next = rest.trimStart();
+  if (!next || /^[}\]:]/.test(next)) return true;
+  return /^,\s*(["{[\]}\d-]|true|false|null|$)/.test(next);
+}
+
+export function repairJson(
+  input: string,
+  opts: { fixQuotes?: boolean; innerQuotes?: boolean } = {},
+): string | null {
   let text = input.replace(/^```[a-zA-Z:_-]*\s*\n?/, '').replace(/\n?```\s*$/, '');
   if (opts.fixQuotes ?? true) text = text.replace(/[“”＂]/g, '"');
 
@@ -49,8 +64,12 @@ export function repairJson(input: string, opts: { fixQuotes?: boolean } = {}): s
     if (inString) {
       if (escaped) escaped = false;
       else if (ch === '\\') escaped = true;
-      else if (ch === '"') inString = false;
-      else if (ch === '\n') {
+      else if (ch === '"') {
+        if (opts.innerQuotes && !closesString(text.slice(i + 1, i + 40))) {
+          text = text.slice(0, i) + '\\"' + text.slice(i + 1);
+          i++;
+        } else inString = false;
+      } else if (ch === '\n') {
         // 字符串内的裸换行 → 转义
         text = text.slice(0, i) + '\\n' + text.slice(i + 1);
         i++;

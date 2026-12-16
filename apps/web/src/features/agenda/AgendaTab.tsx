@@ -34,12 +34,14 @@ const fmtTime = (iso: string) =>
 export function AgendaTab({ projectId }: { projectId: string }) {
   const { data } = useAgenda(projectId);
   const [showDone, setShowDone] = useState(false);
+  const [showLater, setShowLater] = useState(false);
   const [adding, setAdding] = useState(() => hasDraft(`${projectId}.question.`));
 
   if (!data) return <p className="p-6 text-sm text-stone-500">{tr('加载中…')}</p>;
   const { items, readiness, pending_proposals } = data;
   const required = items.filter((i) => i.required);
-  const open = items.filter((i) => !i.required && i.status === 'open');
+  const open = items.filter((i) => !i.required && i.status === 'open' && i.stage !== 'writing');
+  const later = items.filter((i) => !i.required && i.status === 'open' && i.stage === 'writing');
   const closed = items
     .filter((i) => !i.required && i.status !== 'open')
     .sort((a, b) => (b.resolved_at ?? '').localeCompare(a.resolved_at ?? ''));
@@ -117,6 +119,28 @@ export function AgendaTab({ projectId }: { projectId: string }) {
           </ul>
         )}
       </section>
+
+      {later.length > 0 && (
+        <section className="space-y-2">
+          <div>
+            <button
+              className="font-medium"
+              aria-expanded={showLater}
+              onClick={() => setShowLater(!showLater)}
+            >
+              {showLater ? '▾' : '▸'} {tr('写到时再定（{0}）', later.length)}
+            </button>
+            <HelpTip content={HELP.agenda_later} />
+          </div>
+          {showLater && (
+            <ul className="divide-y divide-stone-200 rounded-lg border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
+              {later.map((i) => (
+                <AgendaRow key={i.id} item={i} projectId={projectId} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {closed.length > 0 && (
         <section className="space-y-2">
@@ -227,6 +251,19 @@ function AgendaRow({ item, projectId }: { item: AgendaItemDTO; projectId: string
               >
                 {item.required ? tr('跳过') : tr('搁置')}
               </Button>
+              {!item.required && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    update.mutate({ stage: item.stage === 'writing' ? 'brainstorm' : 'writing' })
+                  }
+                  tip={item.stage === 'writing' ? HELP.agenda_now : HELP.agenda_to_later}
+                >
+                  {item.stage === 'writing' ? tr('现在就谈') : tr('写到时再定')}
+                </Button>
+              )}
               {item.source !== 'default' && (
                 <Button
                   size="sm"

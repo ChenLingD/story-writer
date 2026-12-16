@@ -29,7 +29,7 @@ export function ArtifactPanel({ projectId }: { projectId: string }) {
   const setTab = useUI((s) => s.setTab);
   const { data: agenda } = useAgenda(projectId);
   const todo =
-    (agenda?.items.filter((i) => i.status === 'open').length ?? 0) +
+    (agenda?.items.filter((i) => i.status === 'open' && i.stage !== 'writing').length ?? 0) +
     (agenda?.pending_proposals.length ?? 0);
   const { data: impact } = useImpact(projectId);
   const open = impact?.conflicts.filter((c) => c.status === 'open') ?? [];

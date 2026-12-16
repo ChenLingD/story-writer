@@ -52,7 +52,7 @@ describe('M1 写作闭环（mock 模型）', () => {
 
   it('新建项目时写的构思（简介）每次都发给模型', async () => {
     const p = await call<ProjectDTO>(app, 'POST', '/api/projects', {
-      title: '时间典当',
+      title: '时间当铺',
       description: '一家可以典当时间的旧铺子。',
     });
     const c = await call<ConversationDTO>(app, 'GET', `/api/projects/${p.id}/conversation`);

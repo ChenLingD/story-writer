@@ -729,8 +729,17 @@ export const en: Record<string, string> = {
   '✎ 已写入': '✎ Written to ',
   '· 约': '· about',
   查看正文: 'View text',
-  '📝 登记了': '📝 Logged',
-  '个待定问题：': 'open questions:',
+  '📝 登记了 {0} 个待定问题：': '📝 Logged {0} open question(s):',
+  '记下 {0} 个细节，写到时再定：': 'Noted {0} detail(s) to settle while writing:',
+  '写到时再定（{0}）': 'Settle while writing ({0})',
+  写到时再定: 'Settle later',
+  现在就谈: 'Discuss now',
+  '不影响主线的细节先放在这里，不用现在回答，也不算在待办数量里。\n写正文时会告诉 AI 这些还没定，由它发挥；你想定哪一条，随时可以点"定下来"。':
+    'Details that do not change the main plot wait here. No need to answer now, and they are not counted in the to-do number.\nWhen writing, the AI is told these are open and fills them in itself. Click "Settle" any time to decide one yourself.',
+  '这是细节，先不管：AI 不会再问，写到相关的章节时由它发挥。':
+    'This is a detail, leave it for now: the AI stops asking and fills it in when it writes the relevant chapter.',
+  '移回待定问题，AI 会和你讨论它。':
+    'Move it back to open questions so the AI discusses it with you.',
   查看待办: 'View to-do',
   '📄 放进正文': '📄 Put into text',
   '📋 本次发送内容': '📋 What was sent',
@@ -1234,16 +1243,16 @@ export const en: Record<string, string> = {
     'The style card: style, point of view, tense, banned words, reference samples.\nSent to the AI only when planning beats and writing.',
   '待办：还没定下来的问题，和等你确认的提议。\nAI 和你都可以登记问题；定下来的结论会一直发给 AI，不怕对话太长被忘掉。':
     'To-do: open questions, and proposals awaiting your confirmation.\nBoth the AI and you can log questions; settled decisions are always sent to the AI, so nothing gets forgotten in a long chat.',
-  'AI 和你都可以登记"还没定的事"。在聊天里回答，AI 会帮你关掉对应的问题；也可以在这里自己写结论。定下来的结论每次都会发给 AI，对话再长也不会被忘掉；所有处理过的事都留有历史。':
-    'Both the AI and you can log "things not decided yet". Answer in the chat and the AI closes the matching question for you, or write the decision here yourself. Settled decisions are sent to the AI every time, so they aren\'t forgotten however long the chat gets; everything handled keeps its history.',
+  '先定主线和框架，细节写到那一章再定。AI 和你都可以登记"还没定的事"。在聊天里回答，AI 会帮你关掉对应的问题；也可以在这里自己写结论。定下来的结论每次都会发给 AI，对话再长也不会被忘掉；所有处理过的事都留有历史。':
+    'Settle the main plot and structure first; details can wait until you write the chapter. Both the AI and you can log "things not decided yet". Answer in the chat and the AI closes the matching question for you, or write the decision here yourself. Settled decisions are sent to the AI every time, so they aren\'t forgotten however long the chat gets; everything handled keeps its history.',
   '手动登记一个还没想好的问题，之后和 AI 讨论时它会看到。':
     "Log a question you haven't figured out yet; the AI sees it when you discuss things later.",
   '所有等你点头的东西都汇总在这里：设定提议、定稿建议等。':
     'Everything waiting for your OK is collected here: bible proposals, finalize suggestions and so on.',
-  '开始写大纲前最好先定下的几件事。都定下（或选择跳过）后，会提示你进入下一步。\n不想定的可以跳过，不会卡住你。':
-    "Things best settled before writing the outline. Once all are settled (or skipped), you'll be prompted to move on.\nSkip anything you don't want to decide — it won't block you.",
-  '目前没有其他待定问题。和 AI 聊构思时，它会把冒出来的新问题登记到这里。':
-    'No other open questions right now. When you brainstorm with the AI, it logs new questions that come up here.',
+  '开始写大纲前最好先定下的几件事。都定下（或选择跳过）后，会提示你进入下一步。\n不想定的可以跳过，AI 整理大纲时会先替你拟一个走向，你再改。':
+    "Things best settled before writing the outline. Once all are settled (or skipped), you'll be prompted to move on.\nSkip anything you don't want to decide — the AI drafts a direction in the outline for you to change.",
+  '目前没有其他待定问题。和 AI 聊构思时，它会把影响主线走向的问题登记到这里。':
+    'No other open questions right now. When you brainstorm with the AI, it logs questions that affect the main plot here.',
   '写下结论并关闭这一项。结论会在之后每次对话和写作时发给 AI。':
     'Write down the decision and close this item. The decision is sent to the AI in every chat and writing step from now on.',
   '先不定这一项，不影响进入下一步；之后可以重新打开。':

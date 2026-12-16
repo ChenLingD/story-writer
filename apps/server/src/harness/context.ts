@@ -161,8 +161,20 @@ function pushAgenda(
     );
   }
 
-  if (mode !== 'brainstorm' && mode !== 'outline') return;
-  const open = agenda.items.filter((i) => i.status === 'open');
+  // 留到写的时候再定的细节
+  const later = agenda.items.filter((i) => i.status === 'open' && i.stage === 'writing');
+  const laterTitles = later
+    .slice(-15)
+    .map((i) => i.title)
+    .join('；');
+  if (mode !== 'brainstorm' && mode !== 'outline') {
+    if (later.length && mode !== 'revise')
+      segments.push(
+        seg('agenda', '还没定的细节（写到相关的地方由你发挥，用不上就不用管）', laterTitles),
+      );
+    return;
+  }
+  const open = agenda.items.filter((i) => i.status === 'open' && i.stage !== 'writing');
   const { done, total } = agenda.brainstormReady;
   const lines: string[] = [];
   let budget = AGENDA_OPEN_BUDGET;
@@ -174,16 +186,23 @@ function pushAgenda(
     lines.push(line);
   }
   const listed = lines.length;
-  const status =
+  // 跳过不等于定下：要让模型知道作者没给结论，又不能回头去追问
+  const skipped = agenda.items.filter((i) => i.required && i.status === 'dropped');
+  const status = [
     total > 0 && done === total
-      ? `构思必备项已全部确定（${done}/${total}）。`
-      : `构思必备项进度：${done}/${total}。`;
+      ? `构思必备项已处理完（${done}/${total}）。`
+      : `构思必备项进度：${done}/${total}。`,
+    skipped.length
+      ? `其中作者跳过了：${skipped.map((i) => i.title).join('、')}。不用再问，但故事里不能缺：从作者讲过的内容里归纳，没有的由你先拟一个走向。`
+      : '',
+  ].join('');
   // 作者搁置的普通问题：只列最近几个标题，免得模型换个说法再问一遍
   const shelved = agenda.items
     .filter((i) => i.status === 'dropped' && !i.required)
     .slice(-10)
     .map((i) => `[Q${i.ref_no}] ${i.title}`);
   if (shelved.length) lines.push(`作者已搁置、不用再问的：${shelved.join('；')}`);
+  if (laterTitles) lines.push(`留到写的时候再定、现在不要问的：${laterTitles}`);
   segments.push(
     seg(
       'agenda',
@@ -194,8 +213,24 @@ function pushAgenda(
   );
 }
 
-const AGENDA_REMINDER =
-  '格式提醒：这次回复里只要提出了要作者决定的新问题，或者说了登记、定下、关掉某个待定问题，末尾就要附上 sw:agenda 代码块；都没有就不用附。不要在回复里提到这条提醒。';
+/**
+ * 系统提示离得远，模型聊着聊着就会去抠细节，或者只在正文里说"登记了"却漏写代码块。
+ * 紧跟着输入再提醒一次；提醒什么，由故事现在走到哪一步决定。
+ */
+function reminderText(input: ContextInput): string {
+  if (!input.agenda || (input.mode !== 'brainstorm' && input.mode !== 'outline')) return '';
+  const format =
+    '只要提出了要作者决定的新问题，或者说了登记、定下、关掉某个待定问题，末尾就要附上 sw:agenda 代码块；都没有就不用附。不要在回复里提到这条提醒。';
+  if (input.mode === 'outline')
+    return `格式提醒：这次必须输出完整的 sw:outline 代码块，从开头一直到结局；没定的走向由你先拟，不要用提问代替。每章只写局面怎么变，不写细节。${format}`;
+  const writing = input.chapters.some((c) => c.word_count > 0);
+  const focus = writing
+    ? '故事已经写起来了：围绕作者这次说的事来聊，不要另外抛出细节问题。'
+    : input.outline.chapters.length
+      ? '现在在打磨框架：关注主线是否成立、转折够不够有力、章节之间有没有因果。细节留到写那一章时再定，不要问。'
+      : '现在在搭框架：这次要把从开头到结局的主线往前推进一步，缺的环节由你先拟走向。细节留到写的时候再定，不要问。';
+  return `格式提醒：${focus}最多问 1 个问题，而且换个答案故事走向就会不同的才问。${format}`;
+}
 
 /** 作者刚在待办页答完的问题：放在本次输入前面，模型才不会以为自己问的没人回答 */
 function justAnsweredText(agenda: ContextInput['agenda'], mode: WorkMode): string {
@@ -373,11 +408,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
   const answered = justAnsweredText(input.agenda, input.mode);
   if (answered) segments.push(seg('agenda_answers', '作者刚在待办页回答的问题', answered));
 
-  // 系统提示离得远，模型容易只在正文里说"登记了 / 关掉了"却漏写代码块，紧跟着输入再提醒一次
-  const reminder =
-    input.agenda && (input.mode === 'brainstorm' || input.mode === 'outline')
-      ? AGENDA_REMINDER
-      : '';
+  const reminder = reminderText(input);
   if (reminder) segments.push(seg('reminder', '格式提醒', reminder));
 
   // 对话历史：按预算从最新往前保留

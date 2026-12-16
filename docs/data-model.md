@@ -128,7 +128,8 @@
 
 ## 协作物
 **agenda_items**（待办）：id, project_id, ref_no（项目内编号，显示为 Q{n}，模型用它引用）, stage(`brainstorm|outline|writing`), checklist_key（阶段必备项的固定键，普通问题为空）, required BOOL, title, detail, status(`open|decided|dropped`), resolution（结论）, source(`ai|manual|default`), created_message_id, resolved_message_id, created_at, updated_at, resolved_at — UNIQUE (project_id, ref_no)
-> 构思必备 5 项在项目首次访问待办时补上（source=default，只能跳过不能删除）。
+> stage=writing 的普通问题是"写到时再定"的细节。
+> 构思必备 6 项在项目首次访问待办时补上（source=default，只能跳过不能删除）。
 
 **agenda_events**：id, item_id, action(`created|decided|dropped|reopened|edited`), note, message_id, created_at — 每项的完整历史。
 

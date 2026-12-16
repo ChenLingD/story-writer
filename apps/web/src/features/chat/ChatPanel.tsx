@@ -761,20 +761,36 @@ function Message({
             messageId={m.id}
           />
         ))}
-      {m.agenda_added && m.agenda_added.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          <span>
-            {tr('📝 登记了')} {m.agenda_added.length} {tr('个待定问题：')}
-          </span>
-          {m.agenda_added.map((a) => (
-            <span key={a.id}>
-              Q{a.ref_no} {trData(a.title)}
-            </span>
-          ))}
-          <button className="underline" onClick={() => setTab('agenda')}>
-            {tr('查看待办')}
-          </button>
-        </div>
+      {[
+        { list: m.agenda_added?.filter((a) => !a.later) ?? [], later: false },
+        { list: m.agenda_added?.filter((a) => a.later) ?? [], later: true },
+      ].map(
+        ({ list, later }) =>
+          list.length > 0 && (
+            <div
+              key={String(later)}
+              className={cx(
+                'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-1.5 text-xs',
+                later
+                  ? 'border-stone-200 text-stone-500 dark:border-stone-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200',
+              )}
+            >
+              <span>
+                {later
+                  ? tr('记下 {0} 个细节，写到时再定：', list.length)
+                  : tr('📝 登记了 {0} 个待定问题：', list.length)}
+              </span>
+              {list.map((a) => (
+                <span key={a.id}>
+                  Q{a.ref_no} {trData(a.title)}
+                </span>
+              ))}
+              <button className="underline" onClick={() => setTab('agenda')}>
+                {tr('查看待办')}
+              </button>
+            </div>
+          ),
       )}
       {m.agenda_closed && m.agenda_closed.length > 0 && (
         <AgendaClosed items={m.agenda_closed} projectId={projectId} />

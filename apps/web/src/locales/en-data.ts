@@ -20,6 +20,9 @@ export const enData: Record<string, string> = {
     'What kind of story it is, and how you want readers to feel at the end.',
   结局方向: 'Ending direction',
   '大致往哪里收：可以只是一个倾向。': 'Roughly where it ends up — a leaning is enough.',
+  主线走向: 'Main plot line',
+  '从开头到结局，中间经过哪几次大的转折。一两句话串起来就行。':
+    'The major turns between the opening and the ending. One or two sentences is enough.',
   // 人物分段模板（repo/portrait.ts）
   外貌: 'Appearance',
   '脸、眼睛、发型、肤色、年龄感等看得见的特征':
