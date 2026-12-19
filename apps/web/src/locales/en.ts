@@ -1302,8 +1302,8 @@ export const en: Record<string, string> = {
   '在目录末尾添加一个空章节。按大纲创建章节通常更方便。':
     'Add an empty chapter at the end of the list. Creating chapters from the outline is usually easier.',
   双击章节名可以重命名: 'Double-click a chapter title to rename it',
-  '这一章怎么写：\n· 规划写作：先确认节拍，再整章写（推荐）\n· 自由续写：不需要节拍，接着已有正文往下写\n· 快速：AI 自己规划节拍并直接写完':
-    'How to write this chapter:\n· Planned: confirm beats first, then write the whole chapter (recommended)\n· Freeform: no beats needed; continue from the existing text\n· Quick: the AI plans beats itself and writes it all',
+  '这一章怎么写：\n· 直接写：按大纲直接写出整章（推荐）\n· 规划写作：先确认节拍，再整章写\n· 自由续写：不需要节拍，接着已有正文往下写':
+    'How to write this chapter:\n· Direct: write the whole chapter from the outline (recommended)\n· Planned: confirm beats first, then write the whole chapter\n· Freeform: no beats needed; continue from the existing text',
   '这一章的所有版本：每次 AI 写入、手动修改都会留下记录，可以对比和恢复。':
     'All versions of this chapter: every AI write and manual edit leaves a record you can compare and restore.',
   '标记本章写完，并生成本章摘要（200–400 字）。\n摘要会代替全文发给 AI，让长篇也记得前情。':
@@ -1564,8 +1564,8 @@ export const en: Record<string, string> = {
     'A paragraph or two of writing you like; the AI imitates its feel without copying the content.',
   // labels.ts
   规划写作: 'Planned',
-  '确认大纲 → 确认本章节拍 → 整章写作（推荐）':
-    'Confirm outline → confirm chapter beats → write whole chapter (recommended)',
+  '确认大纲 → 确认本章节拍 → 整章写作':
+    'Confirm outline → confirm chapter beats → write whole chapter',
   逐节拍: 'Beat by beat',
   '确认节拍后，一次只写一个节拍，满意了再写下一个':
     "After confirming beats, write one beat at a time; move on when you're happy",
@@ -1575,8 +1575,16 @@ export const en: Record<string, string> = {
   自由续写: 'Freeform',
   '不需要节拍，根据前文和一句话指令接着写':
     'No beats needed; continue from the existing text and a one-line instruction',
-  快速: 'Quick',
-  'AI 自行规划节拍并直接写完整章': 'The AI plans beats itself and writes the whole chapter',
+  直接写: 'Direct',
+  '不用先列节拍，AI 按大纲直接写出整章（推荐）':
+    'No beats first; the AI writes the whole chapter from the outline (recommended)',
+  '按你和 AI 刚才聊的，把这一章重写成新的一稿。现在这稿会留着，写完可以并排对比。':
+    'Rewrite this chapter as a new draft based on what you just discussed. The current draft is kept so you can compare them side by side.',
+  '不重写整章，只改你们聊到的地方。AI 会列出每一处修改，你确认后才生效。':
+    'Change only what you discussed instead of rewriting. The AI lists each edit and nothing changes until you confirm.',
+  '✍ 按聊的重写第{0}章': '✍ Rewrite chapter {0} as discussed',
+  '按我们刚才聊的，重写这一章。': 'Rewrite this chapter based on what we just discussed.',
+  '✏️ 只改聊到的地方': '✏️ Only edit what we discussed',
   聊天: 'Chat',
   写作: 'Write',
   修订: 'Revise',
@@ -1861,7 +1869,7 @@ export const en: Record<string, string> = {
   按节拍写整章: 'Write a chapter from beats',
   '节拍确认之后写正文时。': 'When writing the text after the beats are confirmed.',
   直接写整章: 'Write a chapter directly',
-  '没有确认节拍、直接写正文时（包括"快速"节奏）。':
+  '没有确认节拍、直接写正文时（包括"直接写"节奏）。':
     'When writing without confirmed beats (including the "Quick" pace).',
   接着往下写: 'Continue the text',
   '在章末续写，或用"自由续写"节奏时。':

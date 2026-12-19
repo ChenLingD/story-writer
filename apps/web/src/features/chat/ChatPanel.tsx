@@ -10,6 +10,7 @@ import type {
 } from '@sw/shared';
 import {
   countWords,
+  agreesToRewrite,
   detectRewrite,
   detectWriteIntent,
   looksLikeChapterDraft,
@@ -91,6 +92,15 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     onError: (e) => setError(e instanceof Error ? e.message : String(e)),
   });
 
+  /** 这一章写过之后又聊了几句：可以按聊的重写一稿 */
+  const path = conv?.path ?? [];
+  const discussed =
+    !!flow.chapter?.word_count &&
+    flow.chapter.status !== 'final' &&
+    path
+      .slice(path.findLastIndex((m) => m.mode === 'write' || m.mode === 'revise') + 1)
+      .some((m) => m.role === 'assistant' && m.mode === 'brainstorm' && m.status === 'done');
+
   const busy = !!streaming || finalize.isPending || createChapters.isPending;
 
   /** 点按钮发起任务。输入框里的话可能还没写完，不能自己发走：有字就先问 */
@@ -126,7 +136,9 @@ export function ChatPanel({ projectId }: { projectId: string }) {
     if (busy || !input.trim()) return;
     setAsk(null);
     // 要把写过的一章整章重写：另写一稿，原来的留着对比
-    const redo = detectRewrite(input);
+    const redo =
+      detectRewrite(input) ??
+      (discussed && agreesToRewrite(input) ? { chapter: null, words: null } : null);
     const redoNo = redo ? (typeof redo.chapter === 'number' ? redo.chapter : flow.chapterNo) : 0;
     const rewrite = redo && chapters[redoNo - 1]?.word_count ? redo : null;
     // 当前章有正文、话里是在要求改正文时，按"修改正文"处理（AI 给出可确认的修改卡片）
@@ -338,6 +350,14 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               setPending(null);
             }}
             onFailed={() => setPending(pending)}
+            onEdit={
+              flow.chapter?.word_count && pending.no === flow.chapterNo
+                ? () => {
+                    setPending(null);
+                    runMode('revise', pending.text);
+                  }
+                : undefined
+            }
             onChat={
               pending.fromChat
                 ? () => {
@@ -392,6 +412,25 @@ export function ChatPanel({ projectId }: { projectId: string }) {
               onClick={() => runNext(flow.next!)}
             >
               ▶ {flow.next.label}
+            </Button>
+          )}
+          {discussed && !pending && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              tip={HELP.write_discussed}
+              onClick={() => {
+                const said = tr('按我们刚才聊的，重写这一章。');
+                setPending({
+                  no: flow.chapterNo,
+                  text: [said, input.trim()].filter(Boolean).join('\n'),
+                  words: null,
+                  fromChat: false,
+                });
+                setInput('');
+              }}
+            >
+              {tr('✍ 按聊的重写第{0}章', flow.chapterNo)}
             </Button>
           )}
           <ActionsMenu

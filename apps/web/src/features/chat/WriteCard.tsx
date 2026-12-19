@@ -33,6 +33,7 @@ export function WriteCard({
   onCancel,
   onFailed,
   onChat,
+  onEdit,
 }: {
   projectId: string;
   pending: PendingWrite;
@@ -45,6 +46,8 @@ export function WriteCard({
   onFailed: () => void;
   /** 作者只是想聊聊：按普通对话发送 */
   onChat?: () => void;
+  /** 不重写整章，只改聊到的地方 */
+  onEdit?: () => void;
 }) {
   const qc = useQueryClient();
   const turn = useTurn(projectId);
@@ -105,7 +108,7 @@ export function WriteCard({
             ' 这一章已有 {0}。这次会写成新的一稿，现在这稿会留着，写完可以并排对比。',
             withUnit(chapter.word_count, unit),
           )}
-        {chapter?.beats_confirmed && tr(' 会按你确认过的节拍写。')}
+        {chapter?.beats_confirmed && !chapter.word_count && tr(' 会按你确认过的节拍写。')}
       </p>
       <label className="flex items-center gap-2 text-xs">
         {tr('写多长')}
@@ -127,7 +130,12 @@ export function WriteCard({
         >
           {chapter?.word_count ? tr('✍ 另写一稿') : tr('✍ 直接写正文')}
         </Button>
-        {!chapter?.beats_confirmed && (
+        {onEdit && (
+          <Button size="sm" disabled={busy || starting} onClick={onEdit} tip={HELP.write_edit_only}>
+            {tr('✏️ 只改聊到的地方')}
+          </Button>
+        )}
+        {!chapter?.beats_confirmed && !chapter?.word_count && (
           <Button
             size="sm"
             disabled={busy || starting}

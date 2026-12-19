@@ -52,7 +52,7 @@ export const wordTargetSchema = z.number().int().min(100).max(10_000_000).nullab
 export const projectInputSchema = z.object({
   title: z.string().min(1),
   description: z.string().default(''),
-  default_pace: writingPaceSchema.default('planned'),
+  default_pace: writingPaceSchema.default('quick'),
   custom_system_prompt: z.string().default(''),
   /** 全书目标字数 / 每章默认字数；null = 没定 */
   target_words: wordTargetSchema.default(null),

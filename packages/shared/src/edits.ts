@@ -120,6 +120,12 @@ export function looksLikeChapterEdit(input: string): boolean {
   if (!s || s.length > 400) return false;
   if (/[?？]\s*$/.test(s) && !/(能|可以|帮我|请).{0,6}(改|删|换|精简|润色|重写)/.test(s))
     return false;
+  // 还在商量怎么改：先聊，聊定了再改
+  if (
+    /觉得|感觉|我想|想把|想让|要不要|如果|是不是|考虑|聊聊|讨论|怎么改|你看|你说/.test(s) &&
+    !/帮我|请你?|直接改/.test(s)
+  )
+    return false;
   const verb =
     /(改成|改为|改得|改一下|改改|修改|删掉|删去|删除|去掉|换成|替换|精简|压缩|扩写|展开|润色|重写|改写|调整|加一段|补一段|加上|补上|插入|写得更|弄得更)/;
   const target =

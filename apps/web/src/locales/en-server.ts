@@ -124,8 +124,8 @@ export const enServer: Record<string, string> = {
   '选中的分段还没有内容，先写一点再润色':
     'The selected sections are empty; write something before polishing',
   重新生成需要指定用户消息: 'Regenerating requires a user message',
-  '当前写作节奏需要先确认本章节拍。可以先规划节拍，或把本章节奏切换为"快速"/"自由续写"。':
-    'The current writing pace needs this chapter\'s beats confirmed first. Plan beats, or switch this chapter\'s pace to "Quick" / "Freeform".',
+  '当前写作节奏需要先确认本章节拍。可以先规划节拍，或把本章节奏切换为"直接写"/"自由续写"。':
+    'The current writing pace needs this chapter\'s beats confirmed first. Plan beats, or switch this chapter\'s pace to "Direct" / "Freeform".',
   '连接模型服务超时（网络不稳定，或需要代理才能访问）。可以点“重新生成”再试一次。':
     'Timed out connecting to the model service (unstable network, or a proxy is needed). Click "Regenerate" to try again.',
   '连不上模型服务（网络问题，或 Base URL 填错了）。检查网络后点“重新生成”再试。':

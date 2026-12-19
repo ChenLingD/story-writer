@@ -102,13 +102,13 @@ describe('同一章的多稿', () => {
   });
 
   it('AI 重写：记下作者的要求，把上一稿发给 AI', async () => {
-    const write = async (input: string) => {
+    const write = async (input: string, mode = 'write') => {
       const r = await app.request(`${base}/turns`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           conversation_id: conv,
-          mode: 'write',
+          mode,
           write_action: 'direct',
           input,
           chapter_id: ch.split('/').pop(),
@@ -134,6 +134,19 @@ describe('同一章的多稿', () => {
       .prepare('SELECT segments FROM context_snapshots ORDER BY rowid DESC LIMIT 1')
       .get() as { segments: string };
     expect(loose.segments).toContain('第1章上一稿的开头和结尾');
+
+    // 先聊了怎么改：重写时给全文，按聊的来；聊天时 AI 也看得到这一章
+    const last = () =>
+      (
+        db.sqlite
+          .prepare('SELECT segments FROM context_snapshots ORDER BY rowid DESC LIMIT 1')
+          .get() as { segments: string }
+      ).segments;
+    await write('开头太慢，我想从争吵开始', 'brainstorm');
+    expect(last()).toContain('第1章现有正文');
+    await write('重写吧');
+    expect(last()).toContain('按聊定的重写整章');
+    expect(last()).toContain('我想从争吵开始');
   });
 
   it('升级前写的版本（没有归稿）第一次打开时自动归好', async () => {

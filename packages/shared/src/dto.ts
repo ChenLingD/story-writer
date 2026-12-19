@@ -111,6 +111,7 @@ export interface BeatPlanDTO {
   confirmed: boolean;
   /** 逐节拍写作：已经写完的节拍数（M4） */
   progress: number;
+  updated_at?: string;
 }
 
 export interface MessageDTO {

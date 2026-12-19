@@ -58,6 +58,9 @@ describe('正文定位与修改', () => {
     expect(looksLikeChapterEdit('结尾写得太拖了，精简一下')).toBe(true);
     expect(looksLikeChapterEdit('林夏的哥哥后来怎么样了？')).toBe(false);
     expect(looksLikeChapterEdit('你觉得这一章怎么样')).toBe(false);
+    // 还在商量，不是命令
+    expect(looksLikeChapterEdit('我觉得开头太慢了，想改成从争吵开始')).toBe(false);
+    expect(looksLikeChapterEdit('我觉得开头太慢了，帮我精简一下开头')).toBe(true);
   });
 });
 

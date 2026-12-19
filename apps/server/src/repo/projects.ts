@@ -742,15 +742,17 @@ export class ProjectRepo {
     const b = this.branch(projectId);
     const r = this.db
       .prepare(
-        'SELECT beats, confirmed, progress FROM beat_plans WHERE chapter_id = ? AND branch_id = ?',
+        'SELECT beats, confirmed, progress, updated_at FROM beat_plans WHERE chapter_id = ? AND branch_id = ?',
       )
-      .get(chapterId, b.id) as { beats: string; confirmed: number; progress: number } | undefined;
+      .get(chapterId, b.id) as
+      { beats: string; confirmed: number; progress: number; updated_at: string } | undefined;
     const beats = beatsSchema.parse(parseJson(r?.beats, []));
     return {
       chapter_id: chapterId,
       beats,
       confirmed: r?.confirmed === 1,
       progress: Math.min(r?.progress ?? 0, beats.length),
+      updated_at: r?.updated_at,
     };
   }
 

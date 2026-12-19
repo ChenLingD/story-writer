@@ -3,9 +3,15 @@ import type { BibleType, ChapterStatus, SelectiveLogic, WorkMode, WritingPace } 
 import { tr } from './i18n';
 export const PACES: { value: WritingPace; label: string; desc: string; available: boolean }[] = [
   {
+    value: 'quick',
+    label: tr('直接写'),
+    desc: tr('不用先列节拍，AI 按大纲直接写出整章（推荐）'),
+    available: true,
+  },
+  {
     value: 'planned',
     label: tr('规划写作'),
-    desc: tr('确认大纲 → 确认本章节拍 → 整章写作（推荐）'),
+    desc: tr('确认大纲 → 确认本章节拍 → 整章写作'),
     available: true,
   },
   {
@@ -26,7 +32,6 @@ export const PACES: { value: WritingPace; label: string; desc: string; available
     desc: tr('不需要节拍，根据前文和一句话指令接着写'),
     available: true,
   },
-  { value: 'quick', label: tr('快速'), desc: tr('AI 自行规划节拍并直接写完整章'), available: true },
 ];
 
 export const paceLabel = (p: WritingPace) => PACES.find((x) => x.value === p)?.label ?? p;

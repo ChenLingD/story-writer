@@ -160,7 +160,7 @@ function NewProjectDialog({
 }) {
   const [title, setTitle] = useDraft('new-project.title', '');
   const [description, setDescription] = useDraft('new-project.description', '');
-  const [pace, setPace] = useState<WritingPace>('planned');
+  const [pace, setPace] = useState<WritingPace>('quick');
   const [size, setSize] = useState('');
   const [unit, setUnit] = useState<LengthUnit>(defaultUnit);
   const qc = useQueryClient();
@@ -179,7 +179,7 @@ function NewProjectDialog({
       void qc.invalidateQueries({ queryKey: qk.projects });
       setTitle('');
       setDescription('');
-      setPace('planned');
+      setPace('quick');
       setSize('');
       onCreated(p);
     },

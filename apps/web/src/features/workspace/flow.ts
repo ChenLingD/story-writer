@@ -37,7 +37,7 @@ export function useStoryFlow(projectId: string): StoryFlow {
   const idx = chapters.findIndex((c) => c.id === chapterId);
   const chapter = idx >= 0 ? chapters[idx]! : null;
   const no = idx + 1;
-  const pace = chapter?.pace ?? project?.default_pace ?? 'planned';
+  const pace = chapter?.pace ?? project?.default_pace ?? 'quick';
   const needsBeats = pace === 'planned' || pace === 'beat_by_beat';
 
   const o = outline?.data;

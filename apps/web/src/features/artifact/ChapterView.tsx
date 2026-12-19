@@ -145,7 +145,7 @@ export function ChapterView({ projectId }: { projectId: string }) {
   }
 
   const isWriting = streaming?.mode === 'write' && streaming.chapterId === chapter.id;
-  const pace = chapter.pace ?? project?.default_pace ?? 'planned';
+  const pace = chapter.pace ?? project?.default_pace ?? 'quick';
   const appendPace = pace === 'freeform' || pace === 'beat_by_beat' || pace === 'cowrite';
   const existing = content?.content ?? '';
 

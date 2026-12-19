@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractProse, looksLikeChapterDraft } from './chat-prose.ts';
 import {
+  agreesToRewrite,
   detectRewrite,
   detectWriteIntent,
   parseCnNumber,
@@ -84,11 +85,24 @@ describe('整章重写', () => {
     '大纲重写一版',
     '不用重写这一章',
     '换这一章的标题',
+    '我觉得开头太慢了，想改成从争吵开始',
+    '就按这个走向继续聊',
     '第一章重写了三次还是不满意',
     '把第二段改成第一人称',
   ])('不是整章重写：%s', (input) => {
     expect(detectRewrite(input)).toBeNull();
   });
+});
+
+describe('聊定之后拍板', () => {
+  it.each(['好，就这么改', '行，按这个来', '可以，就按你说的写吧', '就这样改吧。', '开始改吧'])(
+    '动手：%s',
+    (s) => expect(agreesToRewrite(s)).toBe(true),
+  );
+  it.each(['好', '好，那女儿呢', '就这么改会不会太突兀', '可以，但是结尾要留悬念', '不要这么改'])(
+    '继续聊：%s',
+    (s) => expect(agreesToRewrite(s)).toBe(false),
+  );
 });
 
 describe('对话里写出的整章', () => {

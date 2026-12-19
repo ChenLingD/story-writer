@@ -17,6 +17,10 @@ export const HELP = {
   ),
   write_direct: tr('AI 马上写出整章正文，实时出现在右边。'),
   write_beats_first: tr('AI 先列出这一章依次发生的几件事，你看过、改过，确认后再写正文。'),
+  write_discussed: tr(
+    '按你和 AI 刚才聊的，把这一章重写成新的一稿。现在这稿会留着，写完可以并排对比。',
+  ),
+  write_edit_only: tr('不重写整章，只改你们聊到的地方。AI 会列出每一处修改，你确认后才生效。'),
   write_just_chat: tr('不写正文，把这句话当普通聊天发给 AI。'),
   write_cancel: tr('不写了，把你的原话放回输入框。'),
   template_polish: tr(
@@ -104,7 +108,7 @@ export const HELP = {
   newChapter: tr('在目录末尾添加一个空章节。按大纲创建章节通常更方便。'),
   chapterRename: tr('双击章节名可以重命名'),
   pace: tr(
-    '这一章怎么写：\n· 规划写作：先确认节拍，再整章写（推荐）\n· 自由续写：不需要节拍，接着已有正文往下写\n· 快速：AI 自己规划节拍并直接写完',
+    '这一章怎么写：\n· 直接写：按大纲直接写出整章（推荐）\n· 规划写作：先确认节拍，再整章写\n· 自由续写：不需要节拍，接着已有正文往下写',
   ),
   history: tr('这一章的所有版本：每次 AI 写入、手动修改都会留下记录，可以对比和恢复。'),
   drafts: tr(

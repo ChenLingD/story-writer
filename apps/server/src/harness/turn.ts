@@ -102,7 +102,13 @@ export async function runTurn(
     req.regenerate && req.parent_id ? conversations.message(req.parent_id).target : null;
   const direct =
     req.mode === 'write' && !cont && (req.write_action ?? prior?.write_action) === 'direct';
-  const beatPlan = chapter ? projects.beats(projectId, chapter.id) : null;
+  let beatPlan = chapter ? projects.beats(projectId, chapter.id) : null;
+  // 重写一章：写上一稿时用的节拍已经过时，带着它只会写回原来的情节
+  if (direct && !req.regenerate && chapter && beatPlan) {
+    const head = projects.headVersion(projectId, chapter.id);
+    if (head?.content.trim() && (beatPlan.updated_at ?? '') < head.created_at)
+      beatPlan = { ...beatPlan, beats: [], confirmed: false };
+  }
   if (
     req.mode === 'write' &&
     !cont &&
@@ -112,7 +118,7 @@ export async function runTurn(
   ) {
     throw new HttpError(
       409,
-      '当前写作节奏需要先确认本章节拍。可以先规划节拍，或把本章节奏切换为"快速"/"自由续写"。',
+      '当前写作节奏需要先确认本章节拍。可以先规划节拍，或把本章节奏切换为"直接写"/"自由续写"。',
     );
   }
   const beatNo =

@@ -15,11 +15,12 @@ test('M1：配置模型 → 新建项目 → 构思 → 大纲 → 节拍 → �
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await page.keyboard.press('Escape');
 
-  // 2. 新建项目（默认规划写作）
+  // 2. 新建项目（默认直接写；这里选规划写作，走一遍节拍）
   await page.getByRole('button', { name: '+ 新建项目' }).click();
   await page.getByPlaceholder('例如：雨夜旧宅').fill('雨夜旧宅');
   await expect(page.getByRole('radio').first()).toBeChecked();
   await shot(page, '02-new-project');
+  await page.getByRole('radio', { name: /规划写作/ }).check();
   await page.getByRole('button', { name: '创建' }).click();
   await expect(page.getByText('《雨夜旧宅》')).toBeVisible();
   await expect(page.getByText('从这里开始')).toBeVisible();

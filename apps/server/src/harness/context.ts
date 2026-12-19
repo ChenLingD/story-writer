@@ -312,7 +312,9 @@ export function assembleContext(input: ContextInput): AssembledContext {
       seg('chapter_text', `第${chNo}章正文（段落已编号）`, text, text.length < full.length),
     );
   } else if (ch && input.chapterText && input.mode !== 'write') {
-    const tail = tailText(input.chapterText, CURRENT_TAIL_CHARS);
+    // 聊这一章时要看到全文，不然没法谈怎么改
+    const max = input.mode === 'brainstorm' ? REVISE_MAX_CHARS : CURRENT_TAIL_CHARS;
+    const tail = tailText(input.chapterText, max);
     segments.push(
       seg('chapter_text', `第${chNo}章现有正文`, tail, tail.length < input.chapterText.length),
     );
@@ -331,7 +333,11 @@ export function assembleContext(input: ContextInput): AssembledContext {
 
   if (ch && input.chapterText.trim() && input.mode === 'write' && !input.append) {
     const old = input.chapterText;
-    if (wantsAnything(input.userInput)) {
+    const lastWrite = input.history.findLastIndex((m) => m.mode === 'write');
+    const discussed = input.history
+      .slice(lastWrite + 1)
+      .some((m) => m.role === 'user' && m.mode === 'brainstorm');
+    if (wantsAnything(input.userInput) && !discussed) {
       // 只说"换个写法"：给全文的话 AI 会照着走，几稿就都差不多。只给开头结尾，让它避开
       segments.push(
         seg(
@@ -347,7 +353,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
         seg(
           'chapter_text',
           `第${chNo}章上一稿`,
-          `作者要你按新的要求另写一稿，拿来和这一稿比较。没要求保留的地方放开写，不用沿用原句。\n\n${text}`,
+          `${discussed ? '作者看过这一稿，和你聊了要怎么改。按聊定的重写整章' : '作者要你按新的要求另写一稿'}，拿来和这一稿比较。没要求保留的地方放开写，不用沿用原句。\n\n${text}`,
           text.length < old.length,
         ),
       );
@@ -359,7 +365,9 @@ export function assembleContext(input: ContextInput): AssembledContext {
 
   // 对话历史：按预算从最新往前保留
   const fixed = segments.reduce((s, x) => s + x.tokens, 0) + estimateTokens(input.userInput);
-  let remaining = budget - fixed;
+  // 本章正文不挤占对话历史的额度
+  const own = segments.reduce((n, x) => n + (x.kind === 'chapter_text' ? x.tokens : 0), 0);
+  let remaining = budget - fixed + own;
   const kept: ChatMessage[] = [];
   let dropped = 0;
   for (let i = input.history.length - 1; i >= 0; i--) {

@@ -45,7 +45,7 @@ export const PROMPT_INFO: Record<string, PromptInfo> = {
   'mode.write_quick': {
     label: tr('直接写整章'),
     group: G.write,
-    when: tr('没有确认节拍、直接写正文时（包括"快速"节奏）。'),
+    when: tr('没有确认节拍、直接写正文时（包括"直接写"节奏）。'),
   },
   'mode.write_freeform': {
     label: tr('接着往下写'),

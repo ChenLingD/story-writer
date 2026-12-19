@@ -116,6 +116,7 @@ const REWRITE_RE = new RegExp(
   `(?:${AGAIN})[^，。！？\\n]{0,4}(?:${REF}|[全整]章|[一1]?个?(?:版|稿|遍))|` +
     `(?:${REF}|[全整]章)[^，。！？\\n]{0,8}(?:重新?写|另写|再写)|` +
     '换[^，。！？\\n]{0,3}(?:[一1]版|版本|写法)|^(?:请|帮我)?重新?写(?:一下|吧)?[，。！!,.]?$|' +
+    '(?:按|照|就)[^，。！？\\n]{0,10}(?:聊的|说的|定的|讨论的|这个|这样|这么)[^，。！？\\n]{0,6}(?:重新?写|改写|写一[版稿]|改一[版稿]|改吧|改$)|' +
     '\\b(?:rewrite|redo)\\b[^.!?\\n]{0,16}\\bchapter\\b|\\banother (?:version|draft)\\b',
   'i',
 );
@@ -130,6 +131,19 @@ export function detectRewrite(input: string): WriteIntent | null {
   const no = CHAPTER_NO_RE.exec(s);
   const n = no ? parseCnNumber((no[1] ?? no[2])!) : null;
   return { chapter: n && n > 0 ? n : null, words: parseWordTarget(s) };
+}
+
+/**
+ * 聊过怎么改之后，作者拍板动手（"好，就这么改""行，按这个来"）。
+ * 只在这一章写过、又聊过之后用；还带着别的内容时当作继续聊。
+ */
+export function agreesToRewrite(input: string): boolean {
+  const s = input.trim().replace(/[。！!.~～]+$/, '');
+  return (
+    /^(?:(?:好的?|行|可以|嗯+|对|没问题|ok|okay|yes)[吧啊呀]?[，,、\s]*)?(?:那|你)?(?:就|按|照|开始)(?:按|照)?(?:这么|这样|这个|你说的|刚才(?:聊|说)的|我们(?:刚才)?(?:聊|说)的)?(?:来)?(?:重?写|改|来|办|做)(?:吧|了|一下)?$/i.test(
+      s,
+    ) || /^(?:ok(?:ay)?|yes)?[, ]*(?:let's )?(?:do it|go ahead|rewrite it)$/i.test(s)
+  );
 }
 
 /**

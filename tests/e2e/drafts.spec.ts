@@ -129,3 +129,45 @@ test('用键盘上下翻看右边的正文和左边的对话', async ({ page }) 
   await page.keyboard.press('ArrowDown');
   expect(await top()).toBeGreaterThan(900);
 });
+
+test('先聊怎么改，再按聊的重写：聊天不动正文，重写是新的一稿', async ({ page }) => {
+  await page.goto('/');
+  await setupMock(page);
+  await page.getByRole('button', { name: '+ 新建项目' }).click();
+  await page.getByPlaceholder('例如：雨夜旧宅').fill('先聊再改');
+  await page.getByRole('button', { name: '创建' }).click();
+  await expect(page.getByText('《先聊再改》')).toBeVisible();
+  const pid = await page.evaluate(() => localStorage.getItem('sw.projectId'));
+  const ch = (await (
+    await page.request.post(`/api/projects/${pid}/chapters`, { data: { title: '第一封信' } })
+  ).json()) as { id: string };
+  await page.request.put(`/api/projects/${pid}/chapters/${ch.id}/content`, {
+    data: { content: LONG.join('\n\n') },
+  });
+  await page.reload();
+  const editor = page.getByLabel('章节正文');
+  await expect(editor).toContainText('第40夜');
+  const rewrite = page.getByRole('button', { name: '✍ 按聊的重写第1章' });
+  await expect(rewrite).toHaveCount(0);
+
+  const input = page.getByPlaceholder(/和 AI 聊聊你的故事/);
+  await input.fill('我觉得开头太慢了，想改成从争吵开始');
+  await input.press('Enter');
+  await expect(page.getByText(/模拟回复/)).toBeVisible();
+  await expect(editor).toContainText('第40夜');
+
+  // 说"就这么改"和点按钮一样，都先出确认卡片
+  const card = page.getByRole('region', { name: '写正文' });
+  await input.fill('好，就这么改');
+  await input.press('Enter');
+  await expect(card).toContainText('好，就这么改');
+  await card.getByRole('button', { name: '取消' }).click();
+  await input.fill('');
+  await rewrite.click();
+  await expect(card.getByRole('button', { name: '✏️ 只改聊到的地方' })).toBeVisible();
+  await page.screenshot(shot('drafts-03-discussed'));
+  await card.getByRole('button', { name: '✍ 另写一稿' }).click();
+  await expect(editor).toContainText('雨还没有停', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: '📑 多稿（2）' })).toBeVisible();
+  await expect(rewrite).toHaveCount(0);
+});

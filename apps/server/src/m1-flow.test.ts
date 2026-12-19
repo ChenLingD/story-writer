@@ -42,12 +42,16 @@ describe('M1 写作闭环（mock 模型）', () => {
       api_key: 'sk-test-1234567890',
       default_model: 'mock-writer',
     });
-    project = await call<ProjectDTO>(app, 'POST', '/api/projects', { title: '雨夜旧宅' });
+    project = await call<ProjectDTO>(app, 'POST', '/api/projects', {
+      title: '雨夜旧宅',
+      default_pace: 'planned',
+    });
     conv = await call<ConversationDTO>(app, 'GET', `/api/projects/${project.id}/conversation`);
   });
 
-  it('新项目默认节奏为"规划写作"', () => {
-    expect(project.default_pace).toBe('planned');
+  it('新项目默认直接写，不用先确认节拍', async () => {
+    const p = await call<ProjectDTO>(app, 'POST', '/api/projects', { title: '默认' });
+    expect(p.default_pace).toBe('quick');
   });
 
   it('新建项目时写的构思（简介）每次都发给模型', async () => {

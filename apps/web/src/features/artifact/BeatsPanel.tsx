@@ -33,7 +33,7 @@ export function BeatsPanel({
   const dirty = draft !== null;
   const setBeats = (fn: (bs: Beat[]) => Beat[]) => setDraft(fn(beats));
 
-  const pace = chapter.pace ?? project?.default_pace ?? 'planned';
+  const pace = chapter.pace ?? project?.default_pace ?? 'quick';
   const needsBeats = pace === 'planned';
   const expanded = open ?? (!hasContent || !plan?.confirmed);
 
@@ -65,6 +65,9 @@ export function BeatsPanel({
   };
 
   const busy = !!streaming || saveBeats.isPending;
+
+  // 直接写、也没列过节拍：不占地方（想列时从"更多操作"里规划）
+  if (pace === 'quick' && !beats.length && !dirty) return null;
 
   return (
     <div className="border-b border-stone-200 bg-stone-100/60 px-6 py-3 text-sm dark:border-stone-800 dark:bg-stone-900/40">
