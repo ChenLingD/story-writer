@@ -30,8 +30,8 @@ describe('字数', () => {
   it('长章节分几次写', () => {
     expect(writingParts(null)).toBe(1);
     expect(writingParts(800)).toBe(1);
-    expect(writingParts(3000)).toBe(5);
-    expect(writingParts(6000)).toBe(10);
+    expect(writingParts(3000)).toBe(1);
+    expect(writingParts(6000)).toBe(2);
   });
 });
 

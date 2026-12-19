@@ -214,7 +214,11 @@ export function ChatPanel({ projectId }: { projectId: string }) {
                     <Markdown
                       text={streaming.text.replace(/```sw:[\s\S]*$/, '…（正在生成结构化内容）')}
                     />
-                    {streaming.text && <span className="animate-pulse text-sm">▍</span>}
+                    {streaming.status ? (
+                      <p className="mt-1 text-xs text-stone-500">{streaming.status}</p>
+                    ) : (
+                      streaming.text && <span className="animate-pulse text-sm">▍</span>
+                    )}
                   </div>
                 )}
                 <ReplyProgress s={streaming} />

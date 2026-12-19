@@ -174,5 +174,7 @@ export const enServerPatterns: [RegExp, string][] = [
   ],
   [/^模型没有按格式返回(.*)$/s, "The model didn't return $1 in the expected format"],
   [/^正在为第(\d+)章《(.*)》生成摘要…$/s, 'Generating summary for chapter $1 "$2"…'],
+  [/^回复写完了，正在记下定好的内容…$/, 'Reply finished. Recording what you decided…'],
+  [/^这一轮没能自动登记：(.*)$/s, "Couldn't record this round automatically: $1"],
   [/^第(\d+)章摘要生成失败，已跳过：(.*)$/s, 'Summary for chapter $1 failed and was skipped: $2'],
 ];

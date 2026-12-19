@@ -22,14 +22,15 @@ export class MockProvider implements LLMProvider {
     if (system.includes('[任务:修改影响') && system.includes('模拟额度用完'))
       return { finish_reason: 'length' };
     // 模拟思考很久 / 中途断线 / 什么都没返回，用来测试等待和失败时的显示
-    if (userText.includes('模拟思考'))
+    const chatting = !userText.startsWith('[任务:记录]');
+    if (chatting && userText.includes('模拟思考'))
       for (let i = 0; i < 12; i++) {
         opts.onThinking?.('先想想这一段该怎么写，再动笔。'.repeat(4));
         await new Promise((r) => setTimeout(r, 200));
         if (opts.signal?.aborted) return {};
       }
-    if (userText.includes('模拟断线')) throw new TypeError('terminated');
-    if (userText.includes('模拟空回复')) return { finish_reason: 'stop' };
+    if (chatting && userText.includes('模拟断线')) throw new TypeError('terminated');
+    if (chatting && userText.includes('模拟空回复')) return { finish_reason: 'stop' };
     const output = mockReply(system, userText);
     // 按小块输出，模拟流式
     for (let i = 0; i < output.length; i += 8) {
@@ -429,10 +430,16 @@ function mockTemplate(system: string): string | null {
 }
 
 function mockReply(system: string, rawUser: string): string {
-  // 只看作者说的话：去掉程序加在前后的待办回答和格式提醒
-  const user = rawUser
-    .replace(/^【你上次提问之后[\s\S]*?\n\n/, '')
-    .replace(/\n\n（格式提醒：[\s\S]*$/, '');
+  // 聊天只回文字，登记用的代码块由随后的"记录"请求给出
+  const record = /^\[任务:记录\][\s\S]*\n作者：([\s\S]*)\n\n搭档：/.exec(rawUser)?.[1];
+  if (record !== undefined)
+    return (
+      mockChat(record)
+        .match(/```sw:[\s\S]*?```/g)
+        ?.join('\n\n') ?? '无'
+    );
+  // 只看作者说的话：去掉程序加在前面的待办回答
+  const user = rawUser.replace(/^【你上次提问之后[\s\S]*?\n\n/, '');
   const template = mockTemplate(system);
   if (template) return template;
   const edit = mockEditing(system, user);
@@ -536,6 +543,12 @@ function mockReply(system: string, rawUser: string): string {
     const m = /^第(\d+)章/.exec(user);
     return `（模拟摘要）第${m?.[1] ?? '?'}章：林夏在雨夜回到旧宅，屋内陈设如旧，阁楼传来响动，悬念留到下一章。`;
   }
+  return mockChat(user)
+    .replace(/```sw:[\s\S]*?```/g, '')
+    .trim();
+}
+
+function mockChat(user: string): string {
   // 篇幅：作者说想写中篇时，给出一个可以直接采用的建议
   if (/中篇/.test(user))
     return [

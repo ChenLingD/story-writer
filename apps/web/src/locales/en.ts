@@ -1852,6 +1852,9 @@ export const en: Record<string, string> = {
   '每次请求都会带上，规定 AI 的身份和工作方式。':
     "Sent with every request; defines the AI's role and how it works.",
   构思聊天: 'Brainstorming chat',
+  聊完后登记: 'Record after chat',
+  '每次聊天回复之后，单独记下你定好的设定、结论和篇幅。':
+    'After each chat reply: a separate call records the settings, decisions and length you settled on.',
   '在左边对话框里直接发消息时。': 'When you send a message in the chat on the left.',
   '点"整理成大纲"时。': 'When you click "Build outline".',
   '让 AI 规划一章的节拍时。': 'When the AI plans the beats of a chapter.',

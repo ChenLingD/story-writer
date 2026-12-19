@@ -14,6 +14,7 @@ import { cleanProse } from './clean.ts';
 import { agendaInput, applyAgendaBlocks } from './agenda.ts';
 import { assembleContext } from './context.ts';
 import { lengthSegment, partInstruction } from './length.ts';
+import { recordTurn, withoutRecords } from './record.ts';
 import { mapContextFor } from './storymap.ts';
 import { render, type PromptKey } from './prompts.ts';
 import { describeLLMError } from '../llm/errors.ts';
@@ -362,7 +363,6 @@ export async function runTurn(
         parts,
         written: countWords(output),
         bias: asked ? countWords(output) / asked : 1,
-        beats: beatPlan?.confirmed ? beats : [],
         unit: project.length_unit,
       });
       asked += ask.words;
@@ -464,6 +464,29 @@ export async function runTurn(
     context_snapshot_id: snapshotId,
     token_usage: usage ?? null,
   });
+
+  // 聊完再登记：回复已经存好，登记失败也不影响它
+  if (req.mode === 'brainstorm' && parsed && status === 'done' && userText.trim()) {
+    await emit({ type: 'status', text: '回复写完了，正在记下定好的内容…' });
+    try {
+      const blocks = await recordTurn(repos, {
+        title: project.title,
+        before: withoutRecords(history.findLast((m) => m.role === 'assistant')?.content ?? ''),
+        author: userText,
+        partner: parsed.text,
+        bible: bible.list(projectId),
+        agenda: agenda.list(projectId),
+        signal,
+      });
+      if (blocks.length) {
+        parsed = { ...parsed, blocks: [...parsed.blocks, ...blocks] };
+        conversations.setParsed(assistantId, parsed);
+      }
+    } catch (e) {
+      if (!signal?.aborted)
+        await emit({ type: 'status', text: `这一轮没能自动登记：${describeLLMError(e)}` });
+    }
+  }
 
   // 提议：设定变更（sw:proposals）进入待确认；不直接写入设定集
   for (const b of parsed?.blocks ?? []) {

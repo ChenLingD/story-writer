@@ -30,6 +30,11 @@ export const PROMPT_INFO: Record<string, PromptInfo> = {
     group: G.plan,
     when: tr('在左边对话框里直接发消息时。'),
   },
+  'mode.record': {
+    label: tr('聊完后登记'),
+    group: G.plan,
+    when: tr('每次聊天回复之后，单独记下你定好的设定、结论和篇幅。'),
+  },
   'mode.outline': { label: tr('整理大纲'), group: G.plan, when: tr('点"整理成大纲"时。') },
   'mode.beats': { label: tr('规划节拍'), group: G.write, when: tr('让 AI 规划一章的节拍时。') },
   'mode.write': {

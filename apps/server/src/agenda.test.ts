@@ -73,21 +73,14 @@ describe('待办：未定问题与阶段必备项（mock 模型）', () => {
     expect((await call<AgendaDTO>(app, 'GET', `${base}/agenda`)).items).toHaveLength(6);
   });
 
-  it('未决问题和必备进度每次都发给模型', async () => {
-    const ev = await turn(app, project.id, {
-      conversation_id: conv.id,
-      mode: 'brainstorm',
-      input: '随便聊聊',
-    });
-    const start = ev.find((e) => e.type === 'start') as Extract<TurnEvent, { type: 'start' }>;
-    const snap = await call<{ segments: { kind: string; content: string }[] }>(
-      app,
-      'GET',
-      `/api/messages/${start.assistant_message_id}/context`,
-    );
-    const seg = snap.segments.find((s) => s.kind === 'agenda')!;
-    expect(seg.content).toContain('构思必备项进度：0/6');
-    expect(seg.content).toContain('[Q2] 主角（必备）');
+  it('还没定的问题只给作者看，聊天时不发给模型；登记由聊完后的另一次调用来做', async () => {
+    const ev = await say('主角就是林夏吧');
+    const done = ev.at(-1) as Done;
+    expect(done.message.content).not.toContain('sw:');
+    expect(done.message.agenda_closed).toHaveLength(1);
+    const ctx = await context(ev);
+    expect(ctx('agenda')).toBe('');
+    expect(ctx('task') + ctx('history') + ctx('input')).not.toContain('结局方向');
   });
 
   const context = async (ev: TurnEvent[]) => {
@@ -151,7 +144,6 @@ describe('待办：未定问题与阶段必备项（mock 模型）', () => {
     expect(ctx('agenda_answers')).toBe(
       '[Q3] 核心冲突：兄妹之间的秘密。\n[Q5] 结局方向：先不定，不用再问',
     );
-    expect(ctx('task')).toContain('先到【已定结论】里找答案');
     const next = await context(await say('继续', 'outline'));
     expect(next('agenda_answers')).toBe('');
     expect(next('decisions')).toContain('兄妹之间的秘密');
@@ -227,11 +219,6 @@ describe('待办：未定问题与阶段必备项（mock 模型）', () => {
       '要不要第二条时间线',
     ]);
 
-    const seg = (await context(await say('继续聊')))('agenda');
-    expect(seg).toContain('[Q8] 女儿最后活下来吗');
-    expect(seg).toContain('留到写的时候再定、现在不要问的：信写在什么纸上；要不要第二条时间线');
-    expect(seg).not.toContain('[Q7]');
-
     // 作者可以移回来现在谈；必备项不能移走
     const items = agenda.list(project.id);
     const paper = items.find((i) => i.title === '信写在什么纸上')!;
@@ -239,13 +226,6 @@ describe('待办：未定问题与阶段必备项（mock 模型）', () => {
     await call(app, 'PUT', `${base}/agenda/${items[0]!.id}`, { stage: 'writing' });
     expect(stage()['信写在什么纸上']).toBe('brainstorm');
     expect(agenda.list(project.id)[0]!.stage).toBe('brainstorm');
-  });
-
-  it('跟在输入后面的提醒按进度变：搭框架时推主线，整理大纲时必须交大纲', async () => {
-    expect((await context(await say('随便聊聊')))('reminder')).toContain('现在在搭框架');
-    expect((await context(await say('', 'outline')))('reminder')).toContain(
-      '必须输出完整的 sw:outline 代码块',
-    );
   });
 
   it('手动添加、决定、跳过、重新打开；必备项全部关闭后 ready', async () => {
@@ -274,21 +254,6 @@ describe('待办：未定问题与阶段必备项（mock 模型）', () => {
     expect(a.items).toHaveLength(6);
     expect(a.items.find((i) => i.ref_no === 5)!.status).toBe('dropped');
     expect(a.readiness.brainstorm).toEqual({ done: 6, total: 6, ready: true });
-
-    const ev = await turn(app, project.id, {
-      conversation_id: conv.id,
-      mode: 'brainstorm',
-      input: '还有什么要定的吗',
-    });
-    const start = ev.find((e) => e.type === 'start') as Extract<TurnEvent, { type: 'start' }>;
-    const snap = await call<{ segments: { kind: string; content: string }[] }>(
-      app,
-      'GET',
-      `/api/messages/${start.assistant_message_id}/context`,
-    );
-    expect(snap.segments.find((s) => s.kind === 'agenda')?.content).toContain(
-      '构思必备项已处理完（6/6）。其中作者跳过了：结局方向。',
-    );
   });
 
   it('旧版本留下的待确认结论仍然可以确认或忽略', async () => {

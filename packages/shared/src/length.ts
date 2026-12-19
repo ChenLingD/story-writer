@@ -133,14 +133,14 @@ export function detectRewrite(input: string): WriteIntent | null {
 }
 
 /**
- * 每次写多少。模型一次写出来的长度常常偏差三成，分得细一些，后面几次才有机会补回来。
+ * 一次最多写多少。整章一口气写完，情节才连贯；只有很长的章节才分次写。
  */
-const PART_WORDS = 600;
+const PART_WORDS = 3000;
 
 /** 目标字数要分几次写 */
 export function writingParts(target: number | null): number {
   if (!target) return 1;
-  return Math.min(20, Math.max(1, Math.round(target / PART_WORDS)));
+  return Math.min(20, Math.max(1, Math.ceil(target / PART_WORDS)));
 }
 
 export type LengthUnit = 'zh' | 'en';

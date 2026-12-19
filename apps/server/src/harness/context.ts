@@ -13,6 +13,7 @@ import type {
 } from '@sw/shared';
 import { countWords, estimateTokens, numberParagraphs, tailText } from '@sw/shared';
 import type { ChatMessage } from '../llm/types.ts';
+import { withoutRecords } from './record.ts';
 
 export interface ContextInput {
   systemBase: string;
@@ -45,12 +46,11 @@ export interface ContextInput {
   }[];
   /** 风格卡（写作、节拍时注入） */
   style?: StyleGuide | null;
-  /** 待办：未决问题与已定结论（不靠对话记忆，每次注入） */
+  /** 待办里的已定结论（不靠对话记忆，每次注入） */
   agenda?: {
     items: AgendaItemDTO[];
     /** AI 上次回复之后，作者在待办页处理掉的问题 */
     justAnswered?: AgendaItemDTO[];
-    brainstormReady: { done: number; total: number };
   };
   /** 故事图：本章事件与未回收的伏笔（规划节拍、写正文、改正文时注入） */
   storyMap?: string;
@@ -125,18 +125,13 @@ export function formatStyle(s: StyleGuide): string {
   return lines.join('\n');
 }
 
-const AGENDA_OPEN_BUDGET = 1000;
 const AGENDA_DECIDED_BUDGET = 2000;
 
 /**
- * 已定结论：所有模式都注入（最近的优先，超预算省略较早的）；
- * 未决问题：只在构思和大纲时注入，附带构思必备项进度，让模型知道还差什么。
+ * 已定结论：每次都带上（最近的优先，超预算省略较早的）。
+ * 还没定的问题不告诉模型：那是给作者看的清单，给了模型就会去追问。
  */
-function pushAgenda(
-  segments: ContextSegment[],
-  mode: WorkMode,
-  agenda: NonNullable<ContextInput['agenda']>,
-) {
+function pushDecisions(segments: ContextSegment[], agenda: NonNullable<ContextInput['agenda']>) {
   const decided = agenda.items
     .filter((i) => i.status === 'decided' && i.resolution.trim())
     .sort((a, b) => (b.resolved_at ?? '').localeCompare(a.resolved_at ?? ''));
@@ -160,76 +155,6 @@ function pushAgenda(
       ),
     );
   }
-
-  // 留到写的时候再定的细节
-  const later = agenda.items.filter((i) => i.status === 'open' && i.stage === 'writing');
-  const laterTitles = later
-    .slice(-15)
-    .map((i) => i.title)
-    .join('；');
-  if (mode !== 'brainstorm' && mode !== 'outline') {
-    if (later.length && mode !== 'revise')
-      segments.push(
-        seg('agenda', '还没定的细节（写到相关的地方由你发挥，用不上就不用管）', laterTitles),
-      );
-    return;
-  }
-  const open = agenda.items.filter((i) => i.status === 'open' && i.stage !== 'writing');
-  const { done, total } = agenda.brainstormReady;
-  const lines: string[] = [];
-  let budget = AGENDA_OPEN_BUDGET;
-  for (const i of [...open.filter((x) => x.required), ...open.filter((x) => !x.required)]) {
-    const line = `[Q${i.ref_no}] ${i.title}${i.required ? '（必备）' : ''}${i.detail ? ` —— ${i.detail}` : ''}`;
-    const t = estimateTokens(line);
-    if (t > budget) break;
-    budget -= t;
-    lines.push(line);
-  }
-  const listed = lines.length;
-  // 跳过不等于定下：要让模型知道作者没给结论，又不能回头去追问
-  const skipped = agenda.items.filter((i) => i.required && i.status === 'dropped');
-  const status = [
-    total > 0 && done === total
-      ? `构思必备项已处理完（${done}/${total}）。`
-      : `构思必备项进度：${done}/${total}。`,
-    skipped.length
-      ? `其中作者跳过了：${skipped.map((i) => i.title).join('、')}。不用再问，但故事里不能缺：从作者讲过的内容里归纳，没有的由你先拟一个走向。`
-      : '',
-  ].join('');
-  // 作者搁置的普通问题：只列最近几个标题，免得模型换个说法再问一遍
-  const shelved = agenda.items
-    .filter((i) => i.status === 'dropped' && !i.required)
-    .slice(-10)
-    .map((i) => `[Q${i.ref_no}] ${i.title}`);
-  if (shelved.length) lines.push(`作者已搁置、不用再问的：${shelved.join('；')}`);
-  if (laterTitles) lines.push(`留到写的时候再定、现在不要问的：${laterTitles}`);
-  segments.push(
-    seg(
-      'agenda',
-      `待定问题（${open.length} 个）`,
-      [status, ...(open.length ? [] : ['（目前没有待定问题）']), ...lines].join('\n'),
-      listed < open.length,
-    ),
-  );
-}
-
-/**
- * 系统提示离得远，模型聊着聊着就会去抠细节，或者只在正文里说"登记了"却漏写代码块。
- * 紧跟着输入再提醒一次；提醒什么，由故事现在走到哪一步决定。
- */
-function reminderText(input: ContextInput): string {
-  if (!input.agenda || (input.mode !== 'brainstorm' && input.mode !== 'outline')) return '';
-  const format =
-    '只要提出了要作者决定的新问题，或者说了登记、定下、关掉某个待定问题，末尾就要附上 sw:agenda 代码块；都没有就不用附。不要在回复里提到这条提醒。';
-  if (input.mode === 'outline')
-    return `格式提醒：这次必须输出完整的 sw:outline 代码块，从开头一直到结局；没定的走向由你先拟，不要用提问代替。每章只写局面怎么变，不写细节。${format}`;
-  const writing = input.chapters.some((c) => c.word_count > 0);
-  const focus = writing
-    ? '故事已经写起来了：围绕作者这次说的事来聊，不要另外抛出细节问题。'
-    : input.outline.chapters.length
-      ? '现在在打磨框架：关注主线是否成立、转折够不够有力、章节之间有没有因果。细节留到写那一章时再定，不要问。'
-      : '现在在搭框架：这次要把从开头到结局的主线往前推进一步，缺的环节由你先拟走向。细节留到写的时候再定，不要问。';
-  return `格式提醒：${focus}最多问 1 个问题，而且换个答案故事走向就会不同的才问。${format}`;
 }
 
 /** 作者刚在待办页答完的问题：放在本次输入前面，模型才不会以为自己问的没人回答 */
@@ -248,9 +173,8 @@ function historyText(m: ContextInput['history'][number]): string {
   if (m.role === 'assistant' && m.mode === 'write') {
     return `（已按要求写出章节正文，约 ${countWords(m.content)} 字，正文见章节内容）`;
   }
-  return m.content.length > HISTORY_MSG_MAX_CHARS
-    ? m.content.slice(0, HISTORY_MSG_MAX_CHARS) + '……'
-    : m.content;
+  const text = m.role === 'assistant' ? withoutRecords(m.content) : m.content;
+  return text.length > HISTORY_MSG_MAX_CHARS ? text.slice(0, HISTORY_MSG_MAX_CHARS) + '……' : text;
 }
 
 /** 组装一次请求的上下文（architecture §3.4） */
@@ -336,7 +260,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
     }
   }
 
-  if (input.agenda) pushAgenda(segments, input.mode, input.agenda);
+  if (input.agenda) pushDecisions(segments, input.agenda);
 
   const outlineText = formatOutline(input.outline);
   if (outlineText) segments.push(seg('outline', '全书大纲', outlineText));
@@ -413,7 +337,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
         seg(
           'chapter_text',
           `第${chNo}章上一稿的开头和结尾`,
-          `作者要你另写一稿，拿来和上一稿比较，所以要明显不同：换一个切入的时间点和场面，换场面的顺序和详略，换一批细节、动作和对话，换一种收尾。发生的事仍以大纲、节拍和作者说过的为准。不要在正文外说明改了什么。\n\n上一稿这样开头，不要再这样写：\n${old.slice(0, 300)}\n\n上一稿这样结尾，不要再这样写：\n${old.slice(-200)}`,
+          `作者想看另一种写法。上一稿这样开头：\n${old.slice(0, 300)}\n\n这样结尾：\n${old.slice(-200)}`,
           true,
         ),
       );
@@ -423,7 +347,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
         seg(
           'chapter_text',
           `第${chNo}章上一稿`,
-          `作者要你另写一稿，拿来和这一稿比较。作者要求保留或修改的地方照做；没提到的，发生的事以大纲、节拍为准，写法要有明显不同：换切入点、场面安排、细节和句子，不要沿用原句，也不要在正文外说明改了什么。\n\n${text}`,
+          `作者要你按新的要求另写一稿，拿来和这一稿比较。没要求保留的地方放开写，不用沿用原句。\n\n${text}`,
           text.length < old.length,
         ),
       );
@@ -432,9 +356,6 @@ export function assembleContext(input: ContextInput): AssembledContext {
 
   const answered = justAnsweredText(input.agenda, input.mode);
   if (answered) segments.push(seg('agenda_answers', '作者刚在待办页回答的问题', answered));
-
-  const reminder = reminderText(input);
-  if (reminder) segments.push(seg('reminder', '格式提醒', reminder));
 
   // 对话历史：按预算从最新往前保留
   const fixed = segments.reduce((s, x) => s + x.tokens, 0) + estimateTokens(input.userInput);
@@ -470,8 +391,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
   let bibleAdded = false;
   for (const s of segments) {
     // agenda_answers 跟在本次输入里发
-    if (['system', 'task', 'history', 'template', 'agenda_answers', 'reminder'].includes(s.kind))
-      continue;
+    if (['system', 'task', 'history', 'template', 'agenda_answers'].includes(s.kind)) continue;
     if (s.kind === 'bible') {
       if (bibleAdded) continue;
       bibleAdded = true;
@@ -497,7 +417,6 @@ export function assembleContext(input: ContextInput): AssembledContext {
       content: [
         answered && `【你上次提问之后，我已经在待办页回答了这些问题】\n${answered}`,
         userContent,
-        reminder && `（${reminder}）`,
       ]
         .filter(Boolean)
         .join('\n\n'),
