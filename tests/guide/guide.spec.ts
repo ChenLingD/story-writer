@@ -114,6 +114,8 @@ test('使用说明截图', async ({ page }) => {
   await writeCard.getByRole('button', { name: '取消' }).click();
 
   // ---------- 节拍与写作 ----------
+  await input.fill('');
+  await page.getByLabel('节奏').selectOption('planned');
   await page.getByRole('button', { name: '▶ 规划第1章节拍' }).click();
   await page.getByRole('button', { name: /采用这组节拍/ }).click();
   await expect(page.getByText('未确认')).toBeVisible();
